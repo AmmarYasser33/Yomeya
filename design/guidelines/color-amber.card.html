@@ -1,0 +1,29 @@
+<!-- @dsCard group="Colors" viewport="700x210" name="Semantic — Warning (Amber)" subtitle="AMBER = non-blocking nudge. Warnings never stop the sale." -->
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="../styles.css">
+<style>
+  body { margin: 0; padding: 22px; background: var(--bg-app); font-family: var(--font-ui); }
+  .meaning { font-size: 14px; color: var(--text-muted); margin-bottom: 12px; }
+  .meaning b { color: var(--warn); }
+  .row { display: flex; gap: 10px; }
+  .sw { flex: 1; border-radius: var(--radius-md); padding: 12px 14px; height: 84px;
+        display: flex; flex-direction: column; justify-content: flex-end; border: 1px solid rgba(0,0,0,0.06); }
+  .name { font-size: 13px; font-weight: 700; }
+  .hex { font-family: var(--font-number); font-size: 12px; opacity: 0.85; direction: ltr; }
+  .dk { color:#fff; } .lt { color: var(--amber-800); }
+</style>
+</head>
+<body>
+  <div class="meaning">تنبيه لطيف · <b>مخزون سالب، بيع تحت التكلفة</b> — informs, never blocks.</div>
+  <div class="row">
+    <div class="sw dk" style="background:var(--amber-800)"><span class="name">800</span><span class="hex">#835107</span></div>
+    <div class="sw dk" style="background:var(--amber-700)"><span class="name">text · 700</span><span class="hex">#9C6209</span></div>
+    <div class="sw dk" style="background:var(--amber-600)"><span class="name">solid · 600</span><span class="hex">#C17E12</span></div>
+    <div class="sw lt" style="background:var(--amber-100)"><span class="name">tint · 100</span><span class="hex">#FAEDCB</span></div>
+    <div class="sw lt" style="background:var(--amber-50)"><span class="name">wash · 50</span><span class="hex">#FDF7E8</span></div>
+  </div>
+</body>
+</html>

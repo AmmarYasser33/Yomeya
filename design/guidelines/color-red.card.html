@@ -1,0 +1,29 @@
+<!-- @dsCard group="Colors" viewport="700x210" name="Semantic — Money Out / Debt (Red)" subtitle="RED = money out, overdue debt >30d, destructive." -->
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="../styles.css">
+<style>
+  body { margin: 0; padding: 22px; background: var(--bg-app); font-family: var(--font-ui); }
+  .meaning { font-size: 14px; color: var(--text-muted); margin-bottom: 12px; }
+  .meaning b { color: var(--money-out); }
+  .row { display: flex; gap: 10px; }
+  .sw { flex: 1; border-radius: var(--radius-md); padding: 12px 14px; height: 84px;
+        display: flex; flex-direction: column; justify-content: flex-end; border: 1px solid rgba(0,0,0,0.06); }
+  .name { font-size: 13px; font-weight: 700; }
+  .hex { font-family: var(--font-number); font-size: 12px; opacity: 0.85; direction: ltr; }
+  .dk { color:#fff; } .lt { color: var(--red-800); }
+</style>
+</head>
+<body>
+  <div class="meaning">يخرج فلوس · <b>شراء، مصروف، سحب، دين متأخر، حذف</b> — and overdue &gt; 30 days.</div>
+  <div class="row">
+    <div class="sw dk" style="background:var(--red-800)"><span class="name">800</span><span class="hex">#8A271D</span></div>
+    <div class="sw dk" style="background:var(--red-700)"><span class="name">text · 700</span><span class="hex">#A82E22</span></div>
+    <div class="sw dk" style="background:var(--red-600)"><span class="name">solid · 600</span><span class="hex">#C0392B</span></div>
+    <div class="sw lt" style="background:var(--red-100)"><span class="name">tint · 100</span><span class="hex">#F8DDD7</span></div>
+    <div class="sw lt" style="background:var(--red-50)"><span class="name">wash · 50</span><span class="hex">#FDEEEB</span></div>
+  </div>
+</body>
+</html>

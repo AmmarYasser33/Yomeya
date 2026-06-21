@@ -1,0 +1,33 @@
+<!-- @dsCard group="Spacing" viewport="700x200" name="Control heights & elevation" subtitle="Large targets for 40+ hands; warm, soft shadows." -->
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="../styles.css">
+<style>
+  body { margin: 0; padding: 24px; background: var(--bg-app); font-family: var(--font-ui);
+         display: flex; gap: 28px; align-items: center; }
+  .group { display: flex; flex-direction: column; gap: 8px; }
+  .ctl { display: flex; align-items: center; padding: 0 16px; border-radius: var(--radius-md);
+         background: var(--surface-card); border: 1px solid var(--border-default);
+         font-size: 14px; color: var(--text-body); font-family: var(--font-number); direction: ltr; }
+  .shadows { display: flex; gap: 16px; }
+  .sh { width: 96px; height: 70px; background: var(--surface-card); border-radius: var(--radius-md);
+        display: flex; align-items: flex-end; padding: 8px; font-size: 12px; color: var(--text-muted); font-family: var(--font-ui); }
+</style>
+</head>
+<body>
+  <div class="group">
+    <div class="ctl" style="height:40px">sm · 40</div>
+    <div class="ctl" style="height:48px">md · 48</div>
+    <div class="ctl" style="height:56px">lg · 56</div>
+    <div class="ctl" style="height:64px">xl · 64</div>
+  </div>
+  <div class="shadows">
+    <div class="sh" style="box-shadow:var(--shadow-sm)">sm</div>
+    <div class="sh" style="box-shadow:var(--shadow-md)">md</div>
+    <div class="sh" style="box-shadow:var(--shadow-lg)">lg</div>
+    <div class="sh" style="box-shadow:var(--shadow-inset)">inset</div>
+  </div>
+</body>
+</html>

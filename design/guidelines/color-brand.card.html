@@ -1,0 +1,29 @@
+<!-- @dsCard group="Colors" viewport="700x190" name="Brand — Ink Indigo" subtitle="The accent: blue-black ledger ink. Distinct from money green/red." -->
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="../styles.css">
+<style>
+  body { margin: 0; padding: 22px; background: var(--bg-app); }
+  .row { display: flex; gap: 10px; }
+  .sw { flex: 1; border-radius: var(--radius-md); padding: 12px 14px; height: 96px;
+        display: flex; flex-direction: column; justify-content: flex-end;
+        border: 1px solid rgba(0,0,0,0.06); }
+  .name { font-size: 13px; font-weight: 700; }
+  .hex { font-family: var(--font-number); font-size: 12px; opacity: 0.85; direction: ltr; }
+  .lt { color: var(--ink-700); }
+  .dk { color: #fff; }
+</style>
+</head>
+<body>
+  <div class="row">
+    <div class="sw dk" style="background:var(--indigo-800)"><span class="name">indigo-800</span><span class="hex">#232C57</span></div>
+    <div class="sw dk" style="background:var(--indigo-700)"><span class="name">brand · 700</span><span class="hex">#2C376B</span></div>
+    <div class="sw dk" style="background:var(--indigo-600)"><span class="name">hover · 600</span><span class="hex">#3A4684</span></div>
+    <div class="sw dk" style="background:var(--indigo-500)"><span class="name">500</span><span class="hex">#4D5AA0</span></div>
+    <div class="sw lt" style="background:var(--indigo-100)"><span class="name">tint · 100</span><span class="hex">#E2E5F2</span></div>
+    <div class="sw lt" style="background:var(--indigo-50)"><span class="name">wash · 50</span><span class="hex">#F0F2F9</span></div>
+  </div>
+</body>
+</html>
