@@ -38,6 +38,8 @@ Three-process **Electron 40.x** app (Chromium 144 / Node 24): **Renderer** = UI,
 
 Stack: electron-vite · React + TypeScript · Tailwind (RTL) + shadcn/ui · Zustand + TanStack Query · electron-trpc + zod + superjson · better-sqlite3 + Drizzle ORM + drizzle-kit · Vitest + Testing Library + jsdom. Packaging: electron-builder (NSIS) + electron-updater.
 
+**Renderer styling (build decision):** Tailwind **v4**, CSS-first — config lives in `src/renderer/styles/index.css` (`@import "tailwindcss"` + `@source` + `@theme`); there is **no `tailwind.config.ts`**. Design-system adherence is enforced by **TypeScript prop types** (the component contracts) + oxlint's import-via-barrel rule + code review — oxlint cannot run the ESLint `no-restricted-syntax` token/prop guards, so component prop enums must be expressed as strict TS types.
+
 ## How to build it
 
 **Execution method (required).** The plans are written for `superpowers:subagent-driven-development` (recommended) or `superpowers:executing-plans` — one task at a time, **TDD** (write the test, watch it fail for the right reason, make it pass), with a **commit per task**.

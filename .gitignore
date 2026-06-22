@@ -1,6 +1,7 @@
 node_modules/
 out/
 dist/
+*.tsbuildinfo
 .superpowers/
 Yomeya Design System/
 .playwright-mcp
