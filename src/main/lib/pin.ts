@@ -11,6 +11,7 @@ export function hashPin(pin: string): string {
 
 export function verifyPin(pin: string, stored: string): boolean {
   const colonIdx = stored.indexOf(':')
+  if (colonIdx === -1) return false
   const salt = stored.slice(0, colonIdx)
   const expectedHex = stored.slice(colonIdx + 1)
   const expected = Buffer.from(expectedHex, 'hex')
