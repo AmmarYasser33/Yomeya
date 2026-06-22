@@ -3,6 +3,7 @@
     "electron.vite.config.*",
     "src/main/**/*",
     "src/preload/**/*",
+    "src/renderer/i18n/**/*",
     "tests/**/*"
   ],
   "compilerOptions": {
