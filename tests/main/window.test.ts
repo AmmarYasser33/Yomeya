@@ -9,5 +9,7 @@ describe('window security', () => {
   })
   it('denies external navigation', () => {
     expect(navigationDenied('https://evil.example')).toBe(true)
+    expect(navigationDenied('file:///app/index.html')).toBe(true)
+    expect(navigationDenied('')).toBe(true)
   })
 })
