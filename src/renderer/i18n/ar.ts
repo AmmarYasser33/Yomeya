@@ -1,4 +1,18 @@
 export const dict = {
+  app: {
+    wordmark: 'يومية',
+    lock: 'اقفل الشاشة',
+    soon: 'لسه بنجهّزها',
+  },
+  topBar: {
+    drawer: 'الدرج',
+  },
+  lock: {
+    title: 'اكتب الرقم السري',
+    hint: 'أربع أرقام تفتح بيهم البرنامج',
+    saleOnly: 'افتح على البيع بس',
+    wrong: 'الرقم غلط — جرّب تاني',
+  },
   nav: {
     sale: 'البيع',
     inventory: 'الأصناف والمخزون',
@@ -9,6 +23,17 @@ export const dict = {
     close: 'تقفيل اليومية',
     reports: 'التقارير',
     settings: 'الإعدادات',
+  },
+  screenQuestion: {
+    sale: 'عايز أبيع دلوقتي',
+    inventory: 'عندي إيه، بكام، وفاضل كام؟',
+    customers: 'مين واخد مني كام ومن امتى؟',
+    suppliers: 'أنا عليّ كام لمين؟',
+    expenses: 'صرفت إيه على المحل؟',
+    drawer: 'الفلوس جت منين وراحت فين؟',
+    close: 'اليوم ده طلع إيه؟',
+    reports: 'المحل كسبان ولا خسران؟',
+    settings: 'بياناتي في أمان؟',
   },
   common: {
     save: 'حفظ',
