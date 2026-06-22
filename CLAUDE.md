@@ -1,0 +1,68 @@
+# CLAUDE.md — Yomeya («يومية»)
+
+Offline-first Windows desktop POS + simplified accounting for small Egyptian retail shops. Arabic-first (Egyptian dialect), RTL. v1 scope: **single branch, single user (the shop owner), no VAT on invoices.** The pitch: *دفتر صاحب المحل — بس بيحسب لوحده، وعمره ما بيضيع* ("the shopkeeper's ledger that does the math itself and never gets lost").
+
+## Project state (read this first)
+
+**Pre-implementation.** There is no scaffold yet — no `package.json`, no `src/`. Those are created by the first task of the kernel plan. What exists today is the spec set (below) and five reviewed implementation plans under [docs/superpowers/plans/](docs/superpowers/plans/). Do not assume any source file, build command, or npm script exists until the kernel plan has been executed.
+
+## Where truth lives (ranked authority)
+
+On a cross-domain conflict, the higher source wins. Within their own domain, behaviour and visual/voice/API are each authoritative.
+
+1. **[yomeya-product-plan.md](yomeya-product-plan.md)** — *behaviour authority*: what every flow must DO. Settled product decisions are coded ق-1…ق-23. ("Why.")
+2. **[DESIGN.md](DESIGN.md)** — *visual / voice / API authority, BINDING*: design tokens, the Egyptian-Arabic voice, component APIs, the keyboard map. The `design/` prototype and `design-reference/` screenshots are a **disposable reference, not a spec** — the prototype fakes its behaviour (any-4-digit unlock, hardcoded catalog, no persistence, no double-entry), so for returns, quick-sale COGS, and drawer-correction flows you must derive behaviour from the product plan, not copy the prototype.
+3. **[TECH.md](TECH.md)** — *architecture & data model*: tables, transactions, technical decisions ت-1…ت-16. Yields to the product plan on conflict.
+4. **[ACCOUNTING.md](ACCOUNTING.md)** — *financial-correctness reference*: the reverse-translation/audit bridge (states the real double-entry the UI deliberately hides). Carries the numbered accounting decision register.
+5. **The five plans** — the build script derived from all of the above; see *How to build it*.
+
+Once code exists, the **code is the truth**; reconcile the docs to it and flag disagreements rather than silently following a stale spec.
+
+## Non-negotiable invariants
+
+These protect money and trust. Breaking one is a defect regardless of what a task says.
+
+- **Money is `INTEGER` قرش everywhere** — DB columns, IPC payloads, and every money component prop (`MoneyAmount`, `StatCard`, `TotalPanel`, …). No float in any financial path (parsing, accumulation, storage). The only sanctioned float is the single `/100` inside display formatting.
+- **Time is `INTEGER` unix-ms UTC.** The business-day boundary is **6am in the fixed IANA zone `Africa/Cairo`** (DST via the zone DB — never the machine TZ, never a hardcoded offset). Only the time helper derives `business_date`.
+- **Every money operation is one atomic transaction**, and **financials are append-only**: never `UPDATE`/`DELETE` on `invoices` or `cash_movements` — corrections are reversing entries. Balances (customer / supplier / drawer / quantity) are cached columns written **inside the same transaction**; reports are SQL over the movements — no nightly recompute, no "save" button.
+- **Process boundary:** the Renderer is **UI only** — it never touches Node or the database. All logic, DB, and I/O live in Main. Preload exposes **only** the tRPC bridge. Every IPC input is zod-validated and returns the unified error envelope.
+- **All UI text comes from typed i18n keys** (`i18n/ar.ts`); **zero Arabic string literals in components**; code identifiers are English.
+- **Design:** semantic tokens only (no raw hex/px). Three colour meanings — **green = in, red = out/overdue/destructive, amber = non-blocking warning**. Icons are always paired with an Arabic label. No gradients/blur/bounce. Minimum window **1366×768**.
+- **Security (non-negotiable):** `contextIsolation: true`, `sandbox: true`, `nodeIntegration: false`; strict CSP `default-src 'self'` (no CDN — all fonts/icons/assets bundled); `will-navigate` denied and `setWindowOpenHandler` returns `{ action: 'deny' }`; single window. The app is fully offline; the only deliberate network I/O is Main-side (Google Drive backup, license, update) — never from the renderer.
+- **`branch_id`** sits on the aggregate-root tables from day one (one seeded branch, hidden from the UI) — multi-branch readiness without the UI.
+- **Doc-silence:** shipped code and commit messages reference **no** spec document and **no** decision code (ق / ت / ث / §). Comments are lean — only the non-obvious earns one. (This rule governs shipped code, not this file.)
+
+## Architecture
+
+Three-process **Electron 40.x** app (Chromium 144 / Node 24): **Renderer** = UI, **Main** = all logic/DB/services, **Preload** = tRPC bridge only. SQLite (better-sqlite3 + Drizzle) is the single source of truth — one DB file = one complete backup.
+
+Stack: electron-vite · React + TypeScript · Tailwind (RTL) + shadcn/ui · Zustand + TanStack Query · electron-trpc + zod + superjson · better-sqlite3 + Drizzle ORM + drizzle-kit · Vitest + Testing Library + jsdom. Packaging: electron-builder (NSIS) + electron-updater.
+
+## How to build it
+
+**Execution method (required).** The plans are written for `superpowers:subagent-driven-development` (recommended) or `superpowers:executing-plans` — one task at a time, **TDD** (write the test, watch it fail for the right reason, make it pass), with a **commit per task**.
+
+**Order.** Plan 00 (kernel) runs **first and sequentially** — it stands up the scaffold and freezes the cross-plan interfaces. Plans 1–4 then build **against those frozen interfaces** and are parallelizable:
+
+| Plan | File | Scope |
+| --- | --- | --- |
+| 00 — kernel | [00-kernel](docs/superpowers/plans/2026-06-21-yomeya-00-kernel.md) | scaffold, full schema (16 tables), tRPC/i18n/design contracts, app shell |
+| 1 — foundation | [01-foundation](docs/superpowers/plans/2026-06-21-yomeya-01-foundation.md) | cash sale + return, inventory, drawer + day-close, 3-destination backup, trial/read-only mode |
+| 2 — books | [02-books](docs/superpowers/plans/2026-06-21-yomeya-02-books.md) | customer book (credit/mixed + collection), supplier book + purchases (weighted-avg cost), expenses |
+| 3 — understanding | [03-understanding](docs/superpowers/plans/2026-06-21-yomeya-03-understanding.md) | six read-only reports + CSV export, cross-checked against the Plan 2 invariant suite |
+| 4 — polish | [04-polish](docs/superpowers/plans/2026-06-21-yomeya-04-polish.md) | thermal receipt printing, offline Ed25519 license, auto-update with rollback-safe migration, onboarding |
+
+**Commands** (the scaffold that makes these runnable — `package.json` and configs — is created by Plan 00, Task 1; they do not run before that):
+
+- Tests: `npx vitest run <path>` — e.g. `npx vitest run tests/main/lib/money.test.ts`
+- Migrations: `npx drizzle-kit generate`
+
+The full frozen procedure matrix (every signature the plans implement/consume) is produced at the **end of Plan 00** as `docs/superpowers/plans/contracts/manifest.md` — it does not exist yet.
+
+**External, non-blocking prerequisite:** real Google Drive backup and its restore-drill need Google OAuth credentials. Phase 1 builds against the interface and stubs the network, so this never blocks code.
+
+## Conventions
+
+- **Docs follow every change — keep them in sync.** Before a task is done (and before each commit), check whether the change ripples into any doc surface and update it in the *same* change: the relevant plan, the spec set ([yomeya-product-plan.md](yomeya-product-plan.md) / [TECH.md](TECH.md) / [ACCOUNTING.md](ACCOUNTING.md) / [DESIGN.md](DESIGN.md)), and **this `CLAUDE.md`** — e.g. when the scaffold lands and the `npx …` commands become real npm scripts, when `contracts/manifest.md` is produced, or when a phase completes. Grep the docs for any renamed symbol before finishing. If code and a reviewed spec diverge, update the doc **or** flag the conflict — never let them drift silently.
+- **Per-task code commits** during execution. Commit messages obey doc-silence (no spec/decision references).
+- **The plan documents under `docs/superpowers/plans/` are not committed to git** (owner instruction, stated in the kernel plan). Commit the code they produce, not the plans.
