@@ -1,5 +1,5 @@
 // tests/main/db/client.test.ts
-import { describe, it, expect } from 'vitest'
+import { it, expect } from 'vitest'
 import { openDb, runMigrations, getSchemaVersion, setSchemaVersion } from '../../../src/main/db/client'
 
 it('applies foreign_keys + tracks schema version', () => {

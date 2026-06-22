@@ -1,5 +1,5 @@
 import Database from 'better-sqlite3'
-import { describe, it, expect, beforeEach } from 'vitest'
+import { it, expect, beforeEach } from 'vitest'
 import { readFileSync, readdirSync } from 'fs'
 
 function freshDb() {
