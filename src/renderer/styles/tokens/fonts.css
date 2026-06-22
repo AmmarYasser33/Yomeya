@@ -1,0 +1,94 @@
+/* ============================================================
+   Yomeya — Webfonts
+   Cairo (primary UI) + IBM Plex Sans Arabic (secondary / data)
+   Both are Arabic-first families with full Latin coverage,
+   so Latin digits 0-9 and currency suffixes render in-family.
+   ============================================================ */
+
+/* ---- Cairo : primary UI typeface ---- */
+@font-face {
+  font-family: "Cairo";
+  font-weight: 300;
+  font-style: normal;
+  font-display: swap;
+  src: url("../assets/fonts/Cairo-Light.ttf") format("truetype");
+}
+@font-face {
+  font-family: "Cairo";
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+  src: url("../assets/fonts/Cairo-Regular.ttf") format("truetype");
+}
+@font-face {
+  font-family: "Cairo";
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+  src: url("../assets/fonts/Cairo-Medium.ttf") format("truetype");
+}
+@font-face {
+  font-family: "Cairo";
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+  src: url("../assets/fonts/Cairo-SemiBold.ttf") format("truetype");
+}
+@font-face {
+  font-family: "Cairo";
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+  src: url("../assets/fonts/Cairo-Bold.ttf") format("truetype");
+}
+@font-face {
+  font-family: "Cairo";
+  font-weight: 800;
+  font-style: normal;
+  font-display: swap;
+  src: url("../assets/fonts/Cairo-ExtraBold.ttf") format("truetype");
+}
+@font-face {
+  font-family: "Cairo";
+  font-weight: 900;
+  font-style: normal;
+  font-display: swap;
+  src: url("../assets/fonts/Cairo-Black.ttf") format("truetype");
+}
+
+/* ---- IBM Plex Sans Arabic : secondary / numeric data ---- */
+@font-face {
+  font-family: "IBM Plex Sans Arabic";
+  font-weight: 300;
+  font-style: normal;
+  font-display: swap;
+  src: url("../assets/fonts/IBMPlexSansArabic-Light.ttf") format("truetype");
+}
+@font-face {
+  font-family: "IBM Plex Sans Arabic";
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+  src: url("../assets/fonts/IBMPlexSansArabic-Regular.ttf") format("truetype");
+}
+@font-face {
+  font-family: "IBM Plex Sans Arabic";
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+  src: url("../assets/fonts/IBMPlexSansArabic-Medium.ttf") format("truetype");
+}
+@font-face {
+  font-family: "IBM Plex Sans Arabic";
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+  src: url("../assets/fonts/IBMPlexSansArabic-SemiBold.ttf") format("truetype");
+}
+@font-face {
+  font-family: "IBM Plex Sans Arabic";
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+  src: url("../assets/fonts/IBMPlexSansArabic-Bold.ttf") format("truetype");
+}

@@ -1,0 +1,15 @@
+@import "tailwindcss";
+@source "../**/*.{ts,tsx,html}";
+
+/* Token files — order matters: fonts first (face declarations),
+   then color/type/spacing/elevation primitives, then base reset
+   which consumes the tokens. */
+@import "./tokens/fonts.css";
+@import "./tokens/colors.css";
+@import "./tokens/typography.css";
+@import "./tokens/spacing.css";
+@import "./tokens/elevation.css";
+@import "./tokens/base.css";
+
+/* .yomeya-num is defined in typography.css and emitted as a CSS class.
+   Tailwind v4 will pick it up because it's in the CSS layer. */
