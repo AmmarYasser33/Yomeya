@@ -59,7 +59,7 @@ Stack: electron-vite · React + TypeScript · Tailwind (RTL) + shadcn/ui · Zust
 - Tests: `npx vitest run <path>` — e.g. `npx vitest run tests/main/lib/money.test.ts`
 - Migrations: `npx drizzle-kit generate`
 
-The full frozen procedure matrix (every signature the plans implement/consume) is produced at the **end of Plan 00** as `docs/superpowers/plans/contracts/manifest.md` — it does not exist yet.
+The full frozen procedure matrix (every signature the plans implement/consume) is produced at the **end of Plan 00** as [docs/superpowers/plans/contracts/manifest.md](docs/superpowers/plans/contracts/manifest.md) — now produced (Plan 00 complete). Sub-routers import their tRPC primitives from `src/main/trpc/trpc.ts` (the primitives base, no router imports); `src/main/trpc/router.ts` is the aggregation barrel that registers every router and re-exports the primitives.
 
 **External, non-blocking prerequisite:** real Google Drive backup and its restore-drill need Google OAuth credentials. Phase 1 builds against the interface and stubs the network, so this never blocks code.
 

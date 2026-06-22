@@ -390,7 +390,7 @@ it('prints a test page and lists printers', async () => {
 // src/main/routers/printing.ts
 import { z } from 'zod'
 import { eq } from 'drizzle-orm'
-import { router, protectedProcedure } from '../trpc/router'
+import { router, protectedProcedure } from '../trpc/trpc'
 import { appError } from '../trpc/errors'
 import { settings, invoices, invoiceLines } from '../db/schema'
 import { printReceipt, getPrinters as listVia, type PrintDeps, type PrinterConfig } from '../services/printing/print'
@@ -1007,7 +1007,7 @@ EXTEND Plan 1's `src/main/services/license/index.ts` **in place** — do NOT cre
 //       verifyKeyPem: string
 //     }
 import { z } from 'zod'
-import { publicProcedure } from '../../trpc/router'
+import { publicProcedure } from '../../trpc/trpc'
 import { appError } from '../../trpc/errors'
 import { verifyLicense, type SignedLicense } from './verify'
 import type { LicenseStore } from './store'
@@ -1603,7 +1603,7 @@ it('renders the update panel and checks for updates on click', async () => {
 
 ```ts
 // src/main/routers/updater.ts
-import { router, protectedProcedure } from '../trpc/router'
+import { router, protectedProcedure } from '../trpc/trpc'
 import { createUpdater, type UpdaterDeps, type UpdaterStatus } from '../services/updater'
 
 export function makeUpdaterRouter(updater: ReturnType<typeof createUpdater>) {
@@ -1896,7 +1896,7 @@ export function collectLogs(deps: LogDeps): { version: string; combined: string 
 // src/main/routers/onboarding.ts
 import { z } from 'zod'
 import { eq } from 'drizzle-orm'
-import { router, protectedProcedure } from '../trpc/router'
+import { router, protectedProcedure } from '../trpc/trpc'
 import { appMeta } from '../db/schema'
 import { generateStickerSheet, type StickerDeps } from '../services/onboarding/sticker'
 import { collectLogs, type LogDeps } from '../services/onboarding/logs'

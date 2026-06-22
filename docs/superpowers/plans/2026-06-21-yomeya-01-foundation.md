@@ -372,7 +372,7 @@ it('returns variant hits for a model item', async () => {
 // src/main/routers/pos.ts
 import { z } from 'zod'
 import { sql, eq, and } from 'drizzle-orm'
-import { router, publicProcedure } from '../trpc/router'
+import { router, publicProcedure } from '../trpc/trpc'
 import { items, variants, settings } from '../db/schema'
 import { normalizeArabic } from '../lib/arabic-normalize'
 
@@ -1335,7 +1335,7 @@ it('gets a model item with its variants', async () => {
 // src/main/routers/inventory.ts
 import { z } from 'zod'
 import { eq, like } from 'drizzle-orm'
-import { router, protectedProcedure } from '../trpc/router'
+import { router, protectedProcedure } from '../trpc/trpc'
 import { appError } from '../trpc/errors'
 import { items, variants } from '../db/schema'
 import { normalizeArabic } from '../lib/arabic-normalize'
@@ -1912,7 +1912,7 @@ it('reverse refuses an unknown movement', async () => {
 // src/main/routers/cash.ts
 import { z } from 'zod'
 import { eq, asc } from 'drizzle-orm'
-import { router, protectedProcedure } from '../trpc/router'
+import { router, protectedProcedure } from '../trpc/trpc'
 import { appError } from '../trpc/errors'
 import { cashMovements } from '../db/schema'
 import { recordMovement, drawerBalance, type RecordMovementInput } from '../lib/cash-core'
@@ -2062,7 +2062,7 @@ it('writes the light drawer invariant result to app_meta on close', async () => 
 // src/main/routers/close.ts
 import { z } from 'zod'
 import { isNull, eq, desc, and } from 'drizzle-orm'
-import { router, protectedProcedure } from '../trpc/router'
+import { router, protectedProcedure } from '../trpc/trpc'
 import { cashMovements, dayCloses, appMeta } from '../db/schema'
 import { signedSum, expected as expectedFn, closeDiff, drawerBalance, assertDayOpen } from '../lib/cash-core'
 import { now, businessDate } from '../lib/time'
@@ -2557,7 +2557,7 @@ it('restore previews a manifest, then the confirmed restore swaps the live file'
 import { z } from 'zod'
 import { join } from 'path'
 import { readdirSync, existsSync } from 'fs'
-import { router, protectedProcedure } from '../../trpc/router'
+import { router, protectedProcedure } from '../../trpc/trpc'
 import { appError } from '../../trpc/errors'
 import { takeSnapshot, readManifest, restoreSnapshot, type BackupManifest } from './snapshot'
 import { fanOut, detectUsb as defaultDetectUsb } from './destinations'
@@ -2758,7 +2758,7 @@ export function trialState(db: any, nowMs: number, signedStore: SignedStore): Tr
 
 ```ts
 // src/main/services/license/index.ts
-import { router, publicProcedure } from '../../trpc/router'
+import { router, publicProcedure } from '../../trpc/trpc'
 import { trialState, recordFirstRun, type SignedStore } from './trial'
 import { now } from '../../lib/time'
 

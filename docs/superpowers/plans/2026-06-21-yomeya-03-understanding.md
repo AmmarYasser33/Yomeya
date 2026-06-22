@@ -1202,7 +1202,7 @@ it('exportCsv writes a file and returns its path', async () => {
 ```ts
 // src/main/routers/reports.ts
 import { z } from 'zod'
-import { router, protectedProcedure } from '../trpc/router'
+import { router, protectedProcedure } from '../trpc/trpc'
 import { businessDate, now } from '../lib/time'
 import {
   daySummary, monthlyPnl, topItems, lowStock, debtAging, cashStatement,

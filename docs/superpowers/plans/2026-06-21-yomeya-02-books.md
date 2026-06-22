@@ -492,7 +492,7 @@ it('collect is atomic: a mid-transaction failure leaves no movement and no balan
 import { z } from 'zod'
 import { and, eq, gt, ne, asc, inArray, sql } from 'drizzle-orm'
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3'
-import { router, protectedProcedure } from '../trpc/router'
+import { router, protectedProcedure } from '../trpc/trpc'
 import { appError } from '../trpc/errors'
 import { customers, suppliers, invoices, invoiceLines, purchases, purchaseLines, cashMovements, items, variants } from '../db/schema'
 import { now, businessDate } from '../lib/time'

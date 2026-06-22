@@ -5,7 +5,7 @@ import { Sidebar } from './Sidebar'
 import { TopBar } from './TopBar'
 import { LockScreen } from './LockScreen'
 import { useAppStore } from '../stores/root'
-import { settingsPanels } from './settings/registry'
+import { settingsPanels } from './settings'
 
 function SettingsRoute(): React.JSX.Element {
   return (
