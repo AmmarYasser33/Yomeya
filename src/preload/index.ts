@@ -1,3 +1,5 @@
-import { contextBridge } from 'electron'
+import { exposeElectronTRPC } from 'electron-trpc/main'
 
-contextBridge.exposeInMainWorld('api', {})
+if (process.contextIsolated) {
+  exposeElectronTRPC()
+}
