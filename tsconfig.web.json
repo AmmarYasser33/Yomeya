@@ -1,5 +1,5 @@
 {
-  "include": ["src/renderer/**/*", "src/main/lib/money.ts", "src/main/lib/time.ts"],
+  "include": ["src/renderer/**/*", "src/main/lib/money.ts", "src/main/lib/time.ts", "tests/renderer/**/*"],
   "compilerOptions": {
     "composite": true,
     "module": "ESNext",

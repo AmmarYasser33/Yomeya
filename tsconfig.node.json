@@ -6,6 +6,7 @@
     "src/renderer/i18n/**/*",
     "tests/**/*"
   ],
+  "exclude": ["tests/renderer/**/*"],
   "compilerOptions": {
     "composite": true,
     "module": "ESNext",

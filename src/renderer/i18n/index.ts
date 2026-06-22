@@ -19,5 +19,5 @@ export function t(key: TKey): string {
   return node as string
 }
 
-export { formatMoney } from '../../main/lib/money'
+export { formatMoney, parseMoney } from '../../main/lib/money'
 export { formatDateTime } from '../../main/lib/time'

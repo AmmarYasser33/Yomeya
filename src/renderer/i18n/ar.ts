@@ -27,4 +27,58 @@ export const dict = {
     yes: 'أيوه',
     no: 'لأ',
   },
+  components: {
+    debtAge: {
+      day: 'يوم',
+      overdue: 'متأخر',
+    },
+    backupPill: {
+      ok: 'آخر نسخة',
+      syncing: 'بيتحفظ',
+      stale: 'محتاج نسخة',
+    },
+    toast: {
+      close: 'إغلاق',
+    },
+    searchBarcode: {
+      placeholder: 'ابحث باسم الصنف أو امسح الباركود…',
+      label: 'بحث أو باركود',
+    },
+    invoiceTable: {
+      index: '#',
+      item: 'الصنف',
+      qty: 'الكمية',
+      price: 'السعر',
+      total: 'الإجمالي',
+    },
+    ledgerCard: {
+      relationCustomer: 'ليك عند',
+      relationSupplier: 'عليك لـ',
+      collect: 'سدّد',
+      pay: 'ادفع له',
+      settled: 'مسدد',
+    },
+    totalPanel: {
+      itemCount: 'عدد الأصناف',
+      discount: 'خصم',
+      total: 'الإجمالي',
+    },
+    currencySuffix: 'ج.م',
+    variantPicker: {
+      header: 'المقاس \\ اللون',
+      out: 'خلص',
+      unit: 'قطعة',
+    },
+    paymentModal: {
+      title: 'استلمت كام؟',
+      due: 'المطلوب',
+      received: 'المستلم',
+      hint: 'سيبها فاضية لو الزبون دفع بالظبط — Enter بتقفل البيعة.',
+      exact: 'مظبوط — مفيش باقي',
+      change: 'الباقي للزبون',
+      short: 'ناقص',
+      back: 'رجوع',
+      confirm: 'تمام البيعة',
+    },
+  },
 } as const
