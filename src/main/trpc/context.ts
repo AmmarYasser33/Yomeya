@@ -15,6 +15,7 @@ export function setDb(db: BetterSQLite3Database<typeof schema>): void {
 
 export function createContext({ event: _event }: CreateContextOptions): Promise<Ctx> {
   if (_db === null) throw new Error('db not initialised before createContext')
+  // token will arrive via the renderer link's per-request meta once auth wiring lands; null ⇒ no active session
   const token = null
   return Promise.resolve({ db: _db, token })
 }
