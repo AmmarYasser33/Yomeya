@@ -15,7 +15,7 @@ export function businessDate(tsMs: number): string {
   const month = get('month')
   const day = get('day')
   if (hour < 6) {
-    const prev = new Date(tsMs - 24 * 60 * 60 * 1000)
+    const prev = new Date(tsMs - 12 * 60 * 60 * 1000)
     const prevParts = cairoParts.formatToParts(prev.getTime())
     const g = (type: string) => prevParts.find((p) => p.type === type)?.value ?? ''
     return `${g('year')}-${g('month')}-${g('day')}`
