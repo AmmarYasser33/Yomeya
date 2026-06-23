@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import type { NavKey } from '../app/nav'
 export { useSaleStore } from './sale'
 export { useInventoryStore } from './inventory'
+export { useCashStore } from './cash'
 
 export type LockState = 'locked' | 'unlocked'
 

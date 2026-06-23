@@ -1,0 +1,377 @@
+import * as React from 'react'
+import { StatCard, MoneyAmount, Button, Input, Badge, BackupPill } from '../../components'
+import { parseMoney, t } from '../../i18n'
+import { KEYMAP } from '../../../main/lib/keymap'
+import { makeTrpcClient } from '../../lib/trpc'
+import type { DayClose } from '../../../main/routers/close'
+
+// ---------------------------------------------------------------------------
+// Pure helper — unit-tested in close.test.tsx
+// ---------------------------------------------------------------------------
+
+/** Maps a drawer diff (counted − expected) to a semantic tone. */
+export function diffTone(diff: number): 'in' | 'out' | 'warn' {
+  if (diff === 0) return 'in'   // مطابق — green
+  if (diff < 0) return 'out'    // عجز — red
+  return 'warn'                 // زيادة — amber (surplus is amber by design)
+}
+
+// ---------------------------------------------------------------------------
+// CloseScreen
+// ---------------------------------------------------------------------------
+
+type Step = 0 | 1 | 2
+
+interface ExpectedData {
+  opening: number
+  expected: number
+  breakdown: { in: number; out: number }
+}
+
+export function CloseScreen(): React.JSX.Element {
+  const [step, setStep] = React.useState<Step>(0)
+  const [expectedData, setExpectedData] = React.useState<ExpectedData | null>(null)
+  const [countedRaw, setCountedRaw] = React.useState('')
+  const [reason, setReason] = React.useState('')
+  const [lastClose, setLastClose] = React.useState<DayClose | null>(null)
+  const [busy, setBusy] = React.useState(false)
+
+  const clientRef = React.useRef<ReturnType<typeof makeTrpcClient> | null>(null)
+  if (clientRef.current === null) {
+    try { clientRef.current = makeTrpcClient() } catch { /* no bridge in jsdom */ }
+  }
+
+  React.useEffect(() => {
+    const client = clientRef.current
+    if (!client) return
+    ;(async () => {
+      try {
+        const data = await client.close.getExpected.query()
+        setExpectedData(data)
+      } catch { /* IPC unavailable in test */ }
+    })()
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // F9 global binding → close screen is already the target; on step 1 it commits
+  React.useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.key === KEYMAP.closeDay.key && step === 1 && countedPiastres > 0) {
+        e.preventDefault()
+        handleCommit()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step, countedRaw, reason])
+
+  const countedPiastres = countedRaw ? parseMoney(countedRaw) : 0
+  const expectedPiastres = expectedData?.expected ?? 0
+  const diff = countedPiastres - expectedPiastres
+  const tone = diffTone(diff)
+
+  const diffBg = countedRaw === ''
+    ? 'var(--surface-sunken)'
+    : tone === 'in' ? 'var(--money-in-wash)' : tone === 'out' ? 'var(--money-out-wash)' : 'var(--warn-wash)'
+  const diffFg = countedRaw === ''
+    ? 'var(--text-muted)'
+    : tone === 'in' ? 'var(--money-in)' : tone === 'out' ? 'var(--money-out)' : 'var(--warn)'
+  const diffLabel = countedRaw === ''
+    ? t('close.diff')
+    : tone === 'in' ? t('close.match') : tone === 'out' ? t('close.short') : t('close.over')
+
+  async function handleCommit() {
+    if (countedPiastres <= 0) return
+    const client = clientRef.current
+    if (!client) return
+    setBusy(true)
+    try {
+      const result = await client.close.closeDay.mutate({
+        counted: countedPiastres,
+        note: reason.trim() || undefined,
+      })
+      setLastClose(result.dayClose)
+      setStep(2)
+    } catch { /* surface to user if needed */ } finally {
+      setBusy(false)
+    }
+  }
+
+  function handleStartNew() {
+    setStep(0)
+    setCountedRaw('')
+    setReason('')
+    setLastClose(null)
+    // Reload expected for the new day
+    const client = clientRef.current
+    if (!client) return
+    ;(async () => {
+      try {
+        const data = await client.close.getExpected.query()
+        setExpectedData(data)
+      } catch { /* IPC unavailable */ }
+    })()
+  }
+
+  const stepMeta: Array<{ n: number; label: string }> = [
+    { n: 1, label: t('close.step1') },
+    { n: 2, label: t('close.step2') },
+    { n: 3, label: t('close.step3') },
+  ]
+
+  return (
+    <div
+      dir="rtl"
+      style={{
+        height: '100%',
+        boxSizing: 'border-box',
+        padding: 24,
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 18,
+        alignItems: 'center',
+        overflowY: 'auto',
+      }}
+    >
+      {/* Stepper */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginTop: 4 }}>
+        {stepMeta.map((s, i) => (
+          <React.Fragment key={s.n}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
+              <span
+                style={{
+                  width: 38,
+                  height: 38,
+                  borderRadius: '50%',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  background: i < step ? 'var(--money-in-solid)' : i === step ? 'var(--brand)' : 'var(--paper-200)',
+                  color: i <= step ? 'var(--text-on-brand)' : 'var(--text-subtle)',
+                  fontFamily: 'var(--font-number)',
+                  fontWeight: 800,
+                  fontSize: 17,
+                }}
+              >
+                {i < step ? '✓' : s.n}
+              </span>
+              <span
+                style={{
+                  fontFamily: 'var(--font-ui)',
+                  fontWeight: i === step ? 800 : 500,
+                  fontSize: 'var(--text-md)',
+                  whiteSpace: 'nowrap',
+                  color: i === step ? 'var(--text-strong)' : 'var(--text-subtle)',
+                }}
+              >
+                {s.label}
+              </span>
+            </div>
+            {i < 2 && (
+              <span
+                style={{
+                  width: 56,
+                  height: 2,
+                  background: i < step ? 'var(--money-in-solid)' : 'var(--paper-300)',
+                  borderRadius: 2,
+                }}
+              />
+            )}
+          </React.Fragment>
+        ))}
+      </div>
+
+      {/* STEP 0 — expected breakdown */}
+      {step === 0 && (
+        <div style={{
+          width: 620,
+          background: 'var(--surface-card)',
+          border: '1px solid var(--border-subtle)',
+          borderRadius: 'var(--radius-lg)',
+          boxShadow: 'var(--shadow-sm)',
+          padding: '20px 24px',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 0,
+        }}>
+          <div style={{ fontFamily: 'var(--font-ui)', fontSize: 'var(--text-lg)', fontWeight: 'var(--weight-bold)', color: 'var(--text-strong)', marginBottom: 16 }}>
+            {t('close.step1')}
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 0 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '13px 4px', borderBottom: '1px solid var(--border-subtle)' }}>
+              <span style={{ fontFamily: 'var(--font-ui)', fontSize: 'var(--text-md)', color: 'var(--text-body)' }}>
+                {t('close.opening')}
+              </span>
+              <MoneyAmount value={expectedData?.opening ?? 0} size="md" tone="neutral" weight={700} />
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '13px 4px', borderBottom: '1px solid var(--border-subtle)' }}>
+              <span style={{ fontFamily: 'var(--font-ui)', fontSize: 'var(--text-md)', color: 'var(--text-body)' }}>
+                {t('close.inflows')}
+              </span>
+              <MoneyAmount value={expectedData?.breakdown.in ?? 0} size="md" tone="in" weight={700} />
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '13px 4px', borderBottom: '1px solid var(--border-subtle)' }}>
+              <span style={{ fontFamily: 'var(--font-ui)', fontSize: 'var(--text-md)', color: 'var(--text-body)' }}>
+                {t('close.outflows')}
+              </span>
+              <MoneyAmount value={-(expectedData?.breakdown.out ?? 0)} size="md" tone="out" weight={700} />
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px 4px 6px' }}>
+              <span style={{ fontFamily: 'var(--font-ui)', fontSize: 'var(--text-lg)', fontWeight: 800, color: 'var(--text-strong)' }}>
+                {t('close.expected')}
+              </span>
+              <MoneyAmount value={expectedPiastres} size="lg" weight={800} />
+            </div>
+          </div>
+          <Button
+            variant="primary"
+            size="lg"
+            fullWidth
+            style={{ marginTop: 18 }}
+            onClick={() => setStep(1)}
+          >
+            {t('close.goCount')}
+          </Button>
+        </div>
+      )}
+
+      {/* STEP 1 — count + diff */}
+      {step === 1 && (
+        <div style={{
+          width: 620,
+          background: 'var(--surface-card)',
+          border: '1px solid var(--border-subtle)',
+          borderRadius: 'var(--radius-lg)',
+          boxShadow: 'var(--shadow-sm)',
+          padding: '20px 24px',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 16,
+        }}>
+          <div style={{ fontFamily: 'var(--font-ui)', fontSize: 'var(--text-lg)', fontWeight: 'var(--weight-bold)', color: 'var(--text-strong)' }}>
+            {t('close.step2')}
+          </div>
+
+          {/* Hero count input */}
+          <div style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            height: 86,
+            padding: '0 22px',
+            background: 'var(--surface-raised)',
+            border: '1px solid var(--border-default)',
+            borderRadius: 'var(--radius-md)',
+            boxShadow: 'var(--shadow-inset)',
+          }}>
+            <span style={{ fontFamily: 'var(--font-ui)', fontSize: 'var(--text-lg)', color: 'var(--text-muted)' }}>
+              {t('close.counted')}
+            </span>
+            <input
+              autoFocus
+              inputMode="decimal"
+              value={countedRaw}
+              onChange={(e) => setCountedRaw(e.target.value)}
+              placeholder="0.00"
+              style={{
+                border: 'none',
+                outline: 'none',
+                background: 'transparent',
+                direction: 'ltr',
+                textAlign: 'left',
+                width: 260,
+                fontFamily: 'var(--font-number)',
+                fontVariantNumeric: 'tabular-nums lining-nums',
+                fontSize: 52,
+                fontWeight: 800,
+                color: 'var(--text-strong)',
+              }}
+            />
+          </div>
+
+          {/* Diff callout */}
+          <div style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            padding: '14px 18px',
+            borderRadius: 'var(--radius-md)',
+            background: diffBg,
+          }}>
+            <span style={{ fontFamily: 'var(--font-ui)', fontSize: 'var(--text-lg)', fontWeight: 700, color: diffFg }}>
+              {diffLabel}
+            </span>
+            <MoneyAmount value={Math.abs(diff)} size="lg" tone={countedRaw === '' ? 'muted' : tone === 'warn' ? 'neutral' : tone} />
+          </div>
+
+          {/* Optional reason — shown only when there is a non-zero diff */}
+          {countedRaw !== '' && diff !== 0 && (
+            <Input
+              label={t('close.reason')}
+              placeholder={t('close.reasonPlaceholder')}
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+            />
+          )}
+
+          <div style={{ display: 'flex', gap: 12 }}>
+            <Button variant="secondary" size="lg" onClick={() => setStep(0)} style={{ flex: 1 }}>
+              {t('close.back')}
+            </Button>
+            <Button
+              variant="success"
+              size="lg"
+              fKey={KEYMAP.closeDay.key}
+              disabled={countedPiastres <= 0 || busy}
+              onClick={handleCommit}
+              style={{ flex: 2 }}
+            >
+              {t('close.confirm')}
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {/* STEP 2 — day summary */}
+      {step === 2 && lastClose && (
+        <div style={{ width: 760, display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12 }}>
+            <Badge tone="success" solid>{t('close.doneToday')}</Badge>
+            {/* BackupPill: backup router is not yet built (V1.4.3); using static placeholder status */}
+            <BackupPill status="ok" />
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 12 }}>
+            <StatCard
+              label={t('close.summaryExpected')}
+              value={lastClose.expected}
+              money
+              tone="neutral"
+            />
+            <StatCard
+              label={t('close.summaryCounted')}
+              value={lastClose.counted}
+              money
+              tone="in"
+            />
+            <StatCard
+              label={t('close.summaryDiff')}
+              value={Math.abs(lastClose.diff)}
+              money
+              tone={diffTone(lastClose.diff) === 'in' ? 'in' : 'out'}
+              sub={lastClose.note ?? undefined}
+            />
+          </div>
+          <Button
+            variant="primary"
+            size="lg"
+            fullWidth
+            onClick={handleStartNew}
+          >
+            {t('close.startNew')}
+          </Button>
+        </div>
+      )}
+    </div>
+  )
+}

@@ -6,6 +6,9 @@ import { TopBar } from './TopBar'
 import { LockScreen } from './LockScreen'
 import { useAppStore } from '../stores/root'
 import { settingsPanels } from './settings'
+import { DrawerScreen } from '../screens/drawer/DrawerScreen'
+import { CloseScreen } from '../screens/close/CloseScreen'
+import { KEYMAP } from '../../main/lib/keymap'
 
 function SettingsRoute(): React.JSX.Element {
   return (
@@ -20,11 +23,31 @@ function SettingsRoute(): React.JSX.Element {
 function RouteContent(): React.JSX.Element {
   const route = useAppStore((s) => s.route)
   if (route === 'settings') return <SettingsRoute />
+  if (route === 'drawer') return <DrawerScreen />
+  if (route === 'close') return <CloseScreen />
   return <EmptyState title={t('app.soon')} />
+}
+
+function useGlobalKeys() {
+  const setRoute = useAppStore((s) => s.setRoute)
+  const lockState = useAppStore((s) => s.lockState)
+  React.useEffect(() => {
+    if (lockState !== 'unlocked') return
+    function onKey(e: KeyboardEvent) {
+      if (e.key === KEYMAP.closeDay.key) {
+        e.preventDefault()
+        setRoute('close')
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [lockState, setRoute])
 }
 
 export function Shell(): React.JSX.Element {
   const lockState = useAppStore((s) => s.lockState)
+
+  useGlobalKeys()
 
   if (lockState === 'locked') {
     return (
