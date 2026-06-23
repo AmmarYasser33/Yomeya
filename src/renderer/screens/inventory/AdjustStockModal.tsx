@@ -123,7 +123,7 @@ export function AdjustStockModal({
               value={deltaRaw}
               inputMode="numeric"
               onChange={(e) => setDeltaRaw(e.target.value)}
-              placeholder="+5 أو -2"
+              placeholder={t('inventory.form.deltaPlaceholder')}
               autoFocus
             />
 

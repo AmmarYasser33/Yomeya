@@ -194,6 +194,9 @@ export const dict = {
       reason: 'السبب',
       note: 'ملاحظة',
       confirmAdjust: 'سجّل التعديل',
+      namePlaceholder: 'شاي العروسة 250جم',
+      barcodePlaceholder: 'امسحه بالماسح أو اكتبه',
+      deltaPlaceholder: '+5 أو -2',
     },
     colName: 'الصنف',
     colQty: 'الكمية',
@@ -204,5 +207,6 @@ export const dict = {
     modelExpand: 'التشكيلات (مقاس × لون)',
     adjustDone: 'اتسجل تعديل المخزون',
     nameHint: 'الاسم وسعر البيع بس اللي لازمين — أي حاجة تانية تتظبط وانت شغال.',
+    defaultUnit: 'قطعة',
   },
 } as const

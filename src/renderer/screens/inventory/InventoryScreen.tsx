@@ -243,7 +243,7 @@ export function InventoryScreen(): React.JSX.Element {
                                 display: 'inline-flex',
                                 alignItems: 'center',
                                 gap: 6,
-                                border: '1px solid var(--indigo-200)',
+                                border: '1px solid var(--brand)',
                                 background: 'var(--brand-wash)',
                                 color: 'var(--brand)',
                                 borderRadius: 'var(--radius-sm)',
@@ -271,7 +271,7 @@ export function InventoryScreen(): React.JSX.Element {
                             fontWeight: 700,
                             color:
                               item.qty < 0
-                                ? 'var(--warn)'
+                                ? 'var(--money-out)'
                                 : item.qty === 0
                                   ? 'var(--money-out)'
                                   : 'var(--text-strong)',

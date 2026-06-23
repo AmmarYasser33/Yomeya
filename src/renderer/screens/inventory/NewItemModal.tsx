@@ -49,7 +49,7 @@ export function NewItemModal({ open, onClose, onDone }: NewItemModalProps): Reac
     try {
       await client.inventory.createItem.mutate({
         name: name.trim(),
-        unit: 'قطعة',
+        unit: t('inventory.defaultUnit'),
         price: pricePiastres,
         costAvg: costPiastres > 0 ? costPiastres : undefined,
         qty: qtyRaw ? parseInt(qtyRaw, 10) : undefined,
@@ -117,7 +117,7 @@ export function NewItemModal({ open, onClose, onDone }: NewItemModalProps): Reac
               label={t('inventory.form.name')}
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="شاي العروسة 250جم"
+              placeholder={t('inventory.form.namePlaceholder')}
               autoFocus
             />
 
@@ -163,7 +163,7 @@ export function NewItemModal({ open, onClose, onDone }: NewItemModalProps): Reac
               value={barcode}
               inputMode="numeric"
               onChange={(e) => setBarcode(e.target.value)}
-              placeholder="امسحه بالماسح أو اكتبه"
+              placeholder={t('inventory.form.barcodePlaceholder')}
             />
 
             {/* Below-cost callout — amber/warn, non-blocking */}
