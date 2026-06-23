@@ -3,8 +3,10 @@ import { z } from 'zod'
 import { eq, like } from 'drizzle-orm'
 import { router, protectedProcedure } from '../trpc/trpc'
 import { appError } from '../trpc/errors'
-import { items, variants } from '../db/schema'
+import { items, variants, stockAdjustments } from '../db/schema'
 import { normalizeArabic } from '../lib/arabic-normalize'
+import { valueDelta } from '../lib/cost'
+import { now } from '../lib/time'
 
 export interface ItemRow {
   id: number; name: string; type: 'simple' | 'model'; unit: string
@@ -117,6 +119,34 @@ export const inventoryRouter = router({
         count++
       }
       return { id: item.id, variantCount: count }
+    })
+  }),
+
+  adjustStock: protectedProcedure.input(z.object({
+    itemId: z.number().int().positive().optional(), variantId: z.number().int().positive().optional(),
+    qtyDelta: z.number().int().refine((n) => n !== 0, 'nonzero'),
+    reason: z.enum(['damage', 'count', 'other']), note: z.string().optional(),
+  })).mutation(({ ctx, input }): { id: number } => {
+    if ((input.itemId == null) === (input.variantId == null)) throw appError('VALIDATION', 'inventory.targetRequired')
+    return ctx.db.transaction((tx: any) => {
+      let snapshot: number
+      if (input.itemId) {
+        const it = tx.select().from(items).where(eq(items.id, input.itemId)).get()
+        if (!it) throw appError('NOT_FOUND', 'inventory.itemMissing')
+        snapshot = it.costAvg
+        tx.update(items).set({ qty: it.qty + input.qtyDelta }).where(eq(items.id, input.itemId)).run()
+      } else {
+        const v = tx.select().from(variants).where(eq(variants.id, input.variantId!)).get()
+        if (!v) throw appError('NOT_FOUND', 'inventory.variantMissing')
+        snapshot = v.costAvg
+        tx.update(variants).set({ qty: v.qty + input.qtyDelta }).where(eq(variants.id, input.variantId!)).run()
+      }
+      const row = tx.insert(stockAdjustments).values({
+        branchId: 1, itemId: input.itemId ?? null, variantId: input.variantId ?? null,
+        qtyDelta: input.qtyDelta, unitCostSnapshot: snapshot, valueDelta: valueDelta(input.qtyDelta, snapshot),
+        reason: input.reason, note: input.note ?? null, createdAt: now(),
+      }).returning({ id: stockAdjustments.id }).get()
+      return { id: row.id }
     })
   }),
 })
