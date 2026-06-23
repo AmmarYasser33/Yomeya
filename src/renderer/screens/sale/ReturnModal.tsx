@@ -1,7 +1,7 @@
 import * as React from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
 import { Button, MoneyAmount } from '../../components'
-import { t } from '../../i18n'
+import { parseMoney, t } from '../../i18n'
 import { makeTrpcClient } from '../../lib/trpc'
 import type { InvoiceDetail } from '../../../main/routers/pos'
 
@@ -11,10 +11,10 @@ interface ReturnModalProps {
   onDone: () => void
 }
 
-type ReturnMode = 'invoice' | 'free'
+type ReturnMode = 'full' | 'partial' | 'free'
 
 export function ReturnModal({ open, onClose, onDone }: ReturnModalProps): React.JSX.Element {
-  const [mode, setMode] = React.useState<ReturnMode>('invoice')
+  const [mode, setMode] = React.useState<ReturnMode>('full')
   const [invoiceQuery, setInvoiceQuery] = React.useState('')
   const [invoices, setInvoices] = React.useState<InvoiceDetail[]>([])
   const [selInvoice, setSelInvoice] = React.useState<InvoiceDetail | null>(null)
@@ -46,14 +46,27 @@ export function ReturnModal({ open, onClose, onDone }: ReturnModalProps): React.
 
   const selLine = selInvoice ? selInvoice.lines[selLineIdx] : null
   const refund = selLine ? returnQty * selLine.unitPrice : 0
-  const freePricePiastres = freePrice ? Math.round(parseFloat(freePrice) * 100) : 0
+  const fullRefund = selInvoice
+    ? selInvoice.lines.reduce((sum, l) => sum + l.qty * l.unitPrice, 0)
+    : 0
+  const freePricePiastres = freePrice ? parseMoney(freePrice) : 0
 
   async function handleConfirm() {
     const client = clientRef.current
     if (!client) return
     setBusy(true)
     try {
-      if (mode === 'invoice' && selInvoice && selLine) {
+      if (mode === 'full' && selInvoice) {
+        await client.pos.saveReturn.mutate({
+          branchId: 1,
+          refInvoiceId: selInvoice.id,
+          lines: selInvoice.lines.map((l) => ({
+            itemId: l.itemId ?? undefined,
+            variantId: l.variantId ?? undefined,
+            qty: l.qty,
+          })),
+        })
+      } else if (mode === 'partial' && selInvoice && selLine) {
         await client.pos.saveReturn.mutate({
           branchId: 1,
           refInvoiceId: selInvoice.id,
@@ -70,6 +83,12 @@ export function ReturnModal({ open, onClose, onDone }: ReturnModalProps): React.
     } catch { /* surface to user if needed */ } finally {
       setBusy(false)
     }
+  }
+
+  const modeLabel: Record<ReturnMode, string> = {
+    full: t('pos.returnFull'),
+    partial: t('pos.returnPartial'),
+    free: t('pos.returnFree'),
   }
 
   return (
@@ -114,7 +133,7 @@ export function ReturnModal({ open, onClose, onDone }: ReturnModalProps): React.
 
           {/* Mode tabs */}
           <div style={{ display: 'flex', gap: 8, padding: '16px 24px 0' }}>
-            {(['invoice', 'free'] as ReturnMode[]).map((m) => (
+            {(['full', 'partial', 'free'] as ReturnMode[]).map((m) => (
               <button
                 key={m}
                 onClick={() => setMode(m)}
@@ -129,121 +148,13 @@ export function ReturnModal({ open, onClose, onDone }: ReturnModalProps): React.
                   cursor: 'pointer',
                 }}
               >
-                {m === 'invoice' ? t('pos.returnPartial') : t('pos.returnFree')}
+                {modeLabel[m]}
               </button>
             ))}
           </div>
 
           <div style={{ padding: '16px 24px', display: 'flex', flexDirection: 'column', gap: 16 }}>
-            {mode === 'invoice' ? (
-              <>
-                {/* Invoice search */}
-                <input
-                  value={invoiceQuery}
-                  onChange={(e) => setInvoiceQuery(e.target.value)}
-                  placeholder={t('pos.searchPlaceholder')}
-                  style={{
-                    width: '100%',
-                    height: 44,
-                    padding: '0 14px',
-                    border: '1px solid var(--border-default)',
-                    borderRadius: 'var(--radius-md)',
-                    fontFamily: 'var(--font-ui)',
-                    background: 'var(--surface-raised)',
-                    boxSizing: 'border-box',
-                  }}
-                />
-
-                {/* Invoice line list */}
-                <div>
-                  <div style={{ fontFamily: 'var(--font-ui)', fontSize: 'var(--text-sm)', fontWeight: 700, color: 'var(--text-muted)', marginBottom: 8 }}>
-                    {t('pos.returnFrom')}
-                  </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 200, overflowY: 'auto' }}>
-                    {invoices.flatMap((inv) =>
-                      inv.lines.map((line, li) => {
-                        const isSelected = selInvoice?.id === inv.id && selLineIdx === li
-                        return (
-                          <button
-                            key={`${inv.id}-${li}`}
-                            onClick={() => { setSelInvoice(inv); setSelLineIdx(li); setReturnQty(1) }}
-                            style={{
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'space-between',
-                              gap: 10,
-                              padding: '12px 14px',
-                              borderRadius: 'var(--radius-md)',
-                              cursor: 'pointer',
-                              textAlign: 'start',
-                              border: `1.5px solid ${isSelected ? 'var(--brand)' : 'var(--border-default)'}`,
-                              background: isSelected ? 'var(--brand-wash)' : 'var(--surface-card)',
-                            }}
-                          >
-                            <span style={{ fontFamily: 'var(--font-ui)', fontWeight: isSelected ? 700 : 500, color: isSelected ? 'var(--brand)' : 'var(--text-strong)' }}>
-                              {line.name || line.description}
-                            </span>
-                            <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                              <span style={{ fontFamily: 'var(--font-ui)', fontSize: 13, color: 'var(--text-subtle)' }}>
-                                {t('pos.invoiceHash')}{inv.no}
-                              </span>
-                              <MoneyAmount value={line.unitPrice} size="sm" weight={600} />
-                            </span>
-                          </button>
-                        )
-                      }),
-                    )}
-                  </div>
-                </div>
-
-                {/* Qty stepper */}
-                {selLine && (
-                  <div>
-                    <div style={{ fontFamily: 'var(--font-ui)', fontSize: 'var(--text-sm)', fontWeight: 700, color: 'var(--text-muted)', marginBottom: 8 }}>
-                      {t('pos.returnQty')}
-                    </div>
-                    <div style={{ display: 'flex', gap: 8 }}>
-                      {[1, 2, 3, 4].map((q) => (
-                        <button
-                          key={q}
-                          onClick={() => setReturnQty(q)}
-                          style={{
-                            width: 52,
-                            height: 44,
-                            border: `1.5px solid ${returnQty === q ? 'var(--brand)' : 'var(--border-default)'}`,
-                            borderRadius: 'var(--radius-md)',
-                            background: returnQty === q ? 'var(--brand-wash)' : 'var(--surface-card)',
-                            fontFamily: 'var(--font-number)',
-                            fontWeight: 700,
-                            color: returnQty === q ? 'var(--brand)' : 'var(--text-body)',
-                            cursor: 'pointer',
-                          }}
-                        >
-                          {q}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {/* Refund callout */}
-                {selLine && (
-                  <div style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    padding: '14px 18px',
-                    borderRadius: 'var(--radius-md)',
-                    background: 'var(--money-out-wash)',
-                  }}>
-                    <span style={{ fontFamily: 'var(--font-ui)', color: 'var(--money-out)', fontWeight: 700 }}>
-                      {t('pos.returnRefund')}
-                    </span>
-                    <MoneyAmount value={refund} tone="out" size="md" />
-                  </div>
-                )}
-              </>
-            ) : (
+            {mode === 'free' ? (
               <>
                 {/* Free return */}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -298,6 +209,181 @@ export function ReturnModal({ open, onClose, onDone }: ReturnModalProps): React.
                     />
                   </div>
                 </div>
+              </>
+            ) : (
+              <>
+                {/* Invoice search (shared by full + partial) */}
+                <input
+                  value={invoiceQuery}
+                  onChange={(e) => setInvoiceQuery(e.target.value)}
+                  placeholder={t('pos.searchPlaceholder')}
+                  style={{
+                    width: '100%',
+                    height: 44,
+                    padding: '0 14px',
+                    border: '1px solid var(--border-default)',
+                    borderRadius: 'var(--radius-md)',
+                    fontFamily: 'var(--font-ui)',
+                    background: 'var(--surface-raised)',
+                    boxSizing: 'border-box',
+                  }}
+                />
+
+                {mode === 'full' ? (
+                  <>
+                    {/* Full-return: invoice selector */}
+                    <div>
+                      <div style={{ fontFamily: 'var(--font-ui)', fontSize: 'var(--text-sm)', fontWeight: 700, color: 'var(--text-muted)', marginBottom: 8 }}>
+                        {t('pos.returnFrom')}
+                      </div>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 200, overflowY: 'auto' }}>
+                        {invoices.map((inv) => {
+                          const isSelected = selInvoice?.id === inv.id
+                          return (
+                            <button
+                              key={inv.id}
+                              onClick={() => { setSelInvoice(inv) }}
+                              style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                gap: 10,
+                                padding: '12px 14px',
+                                borderRadius: 'var(--radius-md)',
+                                cursor: 'pointer',
+                                textAlign: 'start',
+                                border: `1.5px solid ${isSelected ? 'var(--brand)' : 'var(--border-default)'}`,
+                                background: isSelected ? 'var(--brand-wash)' : 'var(--surface-card)',
+                              }}
+                            >
+                              <span style={{ fontFamily: 'var(--font-ui)', fontWeight: isSelected ? 700 : 500, color: isSelected ? 'var(--brand)' : 'var(--text-strong)' }}>
+                                {t('pos.invoiceHash')}{inv.no}
+                              </span>
+                              <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                                <span style={{ fontFamily: 'var(--font-ui)', fontSize: 'var(--text-sm)', color: 'var(--text-subtle)' }}>
+                                  {inv.lines.length}
+                                </span>
+                                <MoneyAmount
+                                  value={inv.lines.reduce((s, l) => s + l.qty * l.unitPrice, 0)}
+                                  size="sm"
+                                  weight={600}
+                                />
+                              </span>
+                            </button>
+                          )
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Full-return refund callout */}
+                    {selInvoice && (
+                      <div style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        padding: '14px 18px',
+                        borderRadius: 'var(--radius-md)',
+                        background: 'var(--money-out-wash)',
+                      }}>
+                        <span style={{ fontFamily: 'var(--font-ui)', color: 'var(--money-out)', fontWeight: 700 }}>
+                          {t('pos.returnRefund')}
+                        </span>
+                        <MoneyAmount value={fullRefund} tone="out" size="md" />
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    {/* Partial: line-level selector */}
+                    <div>
+                      <div style={{ fontFamily: 'var(--font-ui)', fontSize: 'var(--text-sm)', fontWeight: 700, color: 'var(--text-muted)', marginBottom: 8 }}>
+                        {t('pos.returnFrom')}
+                      </div>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 200, overflowY: 'auto' }}>
+                        {invoices.flatMap((inv) =>
+                          inv.lines.map((line, li) => {
+                            const isSelected = selInvoice?.id === inv.id && selLineIdx === li
+                            return (
+                              <button
+                                key={`${inv.id}-${li}`}
+                                onClick={() => { setSelInvoice(inv); setSelLineIdx(li); setReturnQty(1) }}
+                                style={{
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'space-between',
+                                  gap: 10,
+                                  padding: '12px 14px',
+                                  borderRadius: 'var(--radius-md)',
+                                  cursor: 'pointer',
+                                  textAlign: 'start',
+                                  border: `1.5px solid ${isSelected ? 'var(--brand)' : 'var(--border-default)'}`,
+                                  background: isSelected ? 'var(--brand-wash)' : 'var(--surface-card)',
+                                }}
+                              >
+                                <span style={{ fontFamily: 'var(--font-ui)', fontWeight: isSelected ? 700 : 500, color: isSelected ? 'var(--brand)' : 'var(--text-strong)' }}>
+                                  {line.name || line.description}
+                                </span>
+                                <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                                  <span style={{ fontFamily: 'var(--font-ui)', fontSize: 'var(--text-sm)', color: 'var(--text-subtle)' }}>
+                                    {t('pos.invoiceHash')}{inv.no}
+                                  </span>
+                                  <MoneyAmount value={line.unitPrice} size="sm" weight={600} />
+                                </span>
+                              </button>
+                            )
+                          }),
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Qty stepper — ranges over actual remaining qty */}
+                    {selLine && (
+                      <div>
+                        <div style={{ fontFamily: 'var(--font-ui)', fontSize: 'var(--text-sm)', fontWeight: 700, color: 'var(--text-muted)', marginBottom: 8 }}>
+                          {t('pos.returnQty')}
+                        </div>
+                        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                          {Array.from({ length: selLine.qty }, (_, i) => i + 1).map((q) => (
+                            <button
+                              key={q}
+                              onClick={() => setReturnQty(q)}
+                              style={{
+                                width: 52,
+                                height: 44,
+                                border: `1.5px solid ${returnQty === q ? 'var(--brand)' : 'var(--border-default)'}`,
+                                borderRadius: 'var(--radius-md)',
+                                background: returnQty === q ? 'var(--brand-wash)' : 'var(--surface-card)',
+                                fontFamily: 'var(--font-number)',
+                                fontWeight: 700,
+                                color: returnQty === q ? 'var(--brand)' : 'var(--text-body)',
+                                cursor: 'pointer',
+                              }}
+                            >
+                              {q}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Refund callout */}
+                    {selLine && (
+                      <div style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        padding: '14px 18px',
+                        borderRadius: 'var(--radius-md)',
+                        background: 'var(--money-out-wash)',
+                      }}>
+                        <span style={{ fontFamily: 'var(--font-ui)', color: 'var(--money-out)', fontWeight: 700 }}>
+                          {t('pos.returnRefund')}
+                        </span>
+                        <MoneyAmount value={refund} tone="out" size="md" />
+                      </div>
+                    )}
+                  </>
+                )}
               </>
             )}
 
