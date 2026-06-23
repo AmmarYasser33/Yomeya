@@ -4,7 +4,7 @@ Offline-first Windows desktop POS + simplified accounting for small Egyptian ret
 
 ## Project state (read this first)
 
-**Pre-implementation.** There is no scaffold yet — no `package.json`, no `src/`. Those are created by the first task of the kernel plan. What exists today is the spec set (below) and five reviewed implementation plans under [docs/superpowers/plans/](docs/superpowers/plans/). Do not assume any source file, build command, or npm script exists until the kernel plan has been executed.
+**Plan 00 (the kernel) is built** — on branch `yomeya-kernel` (not yet merged to `main`). The scaffold (electron-vite + React/TS), the full 16-table SQLite schema, the tRPC/i18n/design-system contracts, the 16 ported components, and the app shell all exist, and the Wave-0 exit gate passes (`tsc` ×2, 48 vitest tests, oxlint, `npm run build`). The frozen procedure matrix is published at [contracts/manifest.md](docs/superpowers/plans/contracts/manifest.md). **Plans 1–4 build against that frozen manifest and are parallelizable.** Toolchain note: dev/test runs on **Node 22** (better-sqlite3 has no Node-24 prebuilt here and no C++ build tools are installed); running/packaging the Electron app will additionally need `@electron/rebuild`.
 
 ## Where truth lives (ranked authority)
 
@@ -54,10 +54,13 @@ Stack: electron-vite · React + TypeScript · Tailwind (RTL) + shadcn/ui · Zust
 | 3 — understanding | [03-understanding](docs/superpowers/plans/2026-06-21-yomeya-03-understanding.md) | six read-only reports + CSV export, cross-checked against the Plan 2 invariant suite |
 | 4 — polish | [04-polish](docs/superpowers/plans/2026-06-21-yomeya-04-polish.md) | thermal receipt printing, offline Ed25519 license, auto-update with rollback-safe migration, onboarding |
 
-**Commands** (the scaffold that makes these runnable — `package.json` and configs — is created by Plan 00, Task 1; they do not run before that):
+**Commands** (the scaffold is in place; these run today):
 
-- Tests: `npx vitest run <path>` — e.g. `npx vitest run tests/main/lib/money.test.ts`
+- Tests: `npx vitest run <path>` — e.g. `npx vitest run tests/main/lib/money.test.ts` (full suite: `npx vitest run`)
+- Typecheck: `npx tsc -p tsconfig.node.json --noEmit && npx tsc -p tsconfig.web.json --noEmit` (the bare `tsc --noEmit` on the root is a no-op — solution-style config with project references)
+- Lint: `npx oxlint --config .oxlintrc.json src/renderer`
 - Migrations: `npx drizzle-kit generate`
+- Build: `npm run build`
 
 The full frozen procedure matrix (every signature the plans implement/consume) is produced at the **end of Plan 00** as [docs/superpowers/plans/contracts/manifest.md](docs/superpowers/plans/contracts/manifest.md) — now produced (Plan 00 complete). Sub-routers import their tRPC primitives from `src/main/trpc/trpc.ts` (the primitives base, no router imports); `src/main/trpc/router.ts` is the aggregation barrel that registers every router and re-exports the primitives.
 
