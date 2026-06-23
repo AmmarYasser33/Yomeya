@@ -4,6 +4,7 @@ import { posRouter } from '../routers/pos'
 import { inventoryRouter } from '../routers/inventory'
 import { cashRouter } from '../routers/cash'
 import { closeRouter } from '../routers/close'
+import { backupRouter } from '../services/backup'
 import type { Ctx } from './context'
 
 export { router, publicProcedure, protectedProcedure } from './trpc'
@@ -14,6 +15,7 @@ export const appRouter = router({
   inventory: inventoryRouter,
   cash: cashRouter,
   close: closeRouter,
+  backup: backupRouter,
 })
 export type AppRouter = typeof appRouter
 export function createCaller(ctx: Ctx): ReturnType<typeof appRouter.createCaller> {

@@ -1,0 +1,74 @@
+// src/main/services/backup/index.ts  (router + config seam; see snapshot.ts/destinations.ts for the engine)
+import { z } from 'zod'
+import { join } from 'path'
+import { readdirSync, existsSync } from 'fs'
+import { router, protectedProcedure } from '../../trpc/trpc'
+import { appError } from '../../trpc/errors'
+import { readManifest, restoreSnapshot, type BackupManifest } from './snapshot'
+import { fanOut, detectUsb as defaultDetectUsb } from './destinations'
+import { backupQueue } from '../../db/schema'
+import { now, formatDateTime } from '../../lib/time'
+
+let CONFIG: { root: string; livePath: string; detectUsb: () => Promise<string | null> } = {
+  root: join(process.env.APPDATA ?? process.cwd(), 'Yomeya', 'backups'),
+  livePath: join(process.env.APPDATA ?? process.cwd(), 'Yomeya', 'yomeya.db'),
+  detectUsb: () => defaultDetectUsb(),
+}
+export function __setBackupConfig(c: Partial<typeof CONFIG>): void { CONFIG = { ...CONFIG, ...c } }
+
+function snapshotName(): string {
+  const d = new Date()
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `yomeya_${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}.db`
+}
+function listLocal(): { path: string; manifest: BackupManifest }[] {
+  const dir = join(CONFIG.root, 'local')
+  if (!existsSync(dir)) return []
+  return readdirSync(dir).filter((f) => f.endsWith('.db'))
+    .map((f) => ({ path: join(dir, f), manifest: readManifest(join(dir, f)) }))
+    .sort((a, b) => b.manifest.createdAt - a.manifest.createdAt)
+}
+
+export const backupRouter = router({
+  status: protectedProcedure.query(({ ctx }) => {
+    const snaps = listLocal()
+    const last = snaps[0]?.manifest.createdAt ?? null
+    // Count pending Drive uploads that pre-date the latest local snapshot — these are
+    // uploads from prior backup cycles that haven't synced yet (network was offline).
+    // A pending row created together with the latest snapshot is not "behind" yet.
+    const pending = ctx.db.select().from(backupQueue).all()
+      .filter((q: any) => q.status === 'pending' && (last === null || q.createdAt < last)).length
+    let pillStatus: 'ok' | 'syncing' | 'stale' = 'stale'
+    if (last && now() - last < 26 * 3600 * 1000) pillStatus = pending > 0 ? 'syncing' : 'ok'
+    return { lastOk: last, pillStatus, lastTime: last ? formatDateTime(last) : null, pending }
+  }),
+
+  snapshotNow: protectedProcedure.mutation(async ({ ctx }) => {
+    const usbRoot = await CONFIG.detectUsb()
+    const res = fanOut(ctx.db, {
+      localDir: join(CONFIG.root, 'local'),
+      usbDir: usbRoot ? join(usbRoot, 'Yomeya Backups') : undefined,
+      snapshotName: snapshotName(),
+    })
+    return { local: res.local, usb: res.usb }
+  }),
+
+  listSnapshots: protectedProcedure.query(() => listLocal()),
+
+  restore: protectedProcedure.input(z.object({ path: z.string(), confirm: z.boolean().optional() }))
+    .mutation(async ({ ctx, input }) => {
+      if (!existsSync(input.path)) throw appError('NOT_FOUND', 'backup.snapshotMissing')
+      const manifest = readManifest(input.path)
+      if (!input.confirm) return { previewed: manifest } // preview step
+      // confirmed: close the live handle, then perform the destructive swap via the engine.
+      ;(ctx.db as any).$client.close()
+      await restoreSnapshot(CONFIG.livePath, input.path)
+      return { restored: true as const }
+    }),
+
+  drill: protectedProcedure.mutation(() => {
+    const latest = listLocal()[0]
+    if (!latest) throw appError('NOT_FOUND', 'backup.noSnapshots')
+    return { manifest: readManifest(latest.path) }
+  }),
+})
