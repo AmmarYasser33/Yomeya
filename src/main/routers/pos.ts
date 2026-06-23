@@ -8,6 +8,7 @@ import { appError } from '../trpc/errors'
 import { now } from '../lib/time'
 import { recordMovement, bumpCounter, addToCustomerBalance } from '../lib/cash-core'
 import { invoiceSubtotal, discountAmount, distributeDiscount, provisionalCost } from '../lib/sale-math'
+import { weightedAverage } from '../lib/cost'
 
 export interface SaleLineDraft { itemId?: number; variantId?: number; description?: string; qty: number; unitPrice: number }
 export interface SaleDraft {
@@ -54,6 +55,20 @@ export const saleDraftSchema = z.object({
   // `total` is not a schema field; the body below computes it and throws pos.errors.unbalanced.
   .refine((d) => d.onCredit === 0, { message: 'pos.cashOnly', path: ['onCredit'] })
   .refine((d) => d.customerId == null, { message: 'pos.cashOnly', path: ['customerId'] })
+
+const returnDraftSchema = z.object({
+  branchId: z.number().int().positive(),
+  refInvoiceId: z.number().int().positive().optional(),
+  lines: z.array(z.object({
+    itemId: z.number().int().positive().optional(),
+    variantId: z.number().int().positive().optional(),
+    description: z.string().min(1).optional(),
+    qty: z.number().int().positive(),
+  })).default([]),
+  freeLines: z.array(z.object({
+    description: z.string().min(1), qty: z.number().int().positive(), unitPrice: z.number().int().nonnegative(),
+  })).optional(),
+})
 
 function settingValue(db: any, key: string): string | null {
   const row = db.select().from(settings).where(eq(settings.key, key)).get()
@@ -232,6 +247,124 @@ export const posRouter = router({
       // credit leg — wired now so Phase 2 only relaxes the schema refine, never the money path
       if (input.onCredit > 0 && input.customerId != null) {
         addToCustomerBalance(tx, input.customerId, input.onCredit)
+      }
+      return inserted.id
+    })
+
+    return { invoice: loadInvoiceDetail(ctx.db, id) }
+  }),
+
+  saveReturn: publicProcedure.input(returnDraftSchema).mutation(({ ctx, input }): { invoice: InvoiceDetail } => {
+    const hasRef = input.refInvoiceId != null
+    if (!hasRef && !(input.freeLines && input.freeLines.length > 0)) throw appError('VALIDATION', 'pos.emptyReturn')
+
+    const ts = now()
+    const id = ctx.db.transaction((tx: any) => {
+      // resolve return lines into { …, qty<0, unitPrice (gross, for display), unitCost, lineRefund<0 }.
+      // lineRefund is the NET amount being refunded for this return line — prorated from the ORIGINAL
+      // line's stored net total (which is already net of the distributed invoice discount), so a
+      // discounted sale never over-refunds. For a free (invoice-less) line, net = qty*unitPrice.
+      type RL = {
+        itemId: number | null; variantId: number | null; description: string | null
+        qty: number; unitPrice: number; unitCost: number; lineRefund: number
+      }
+      const resolved: RL[] = []
+      // credit-routing inputs (Phase 2): default to cash-only; set from the referenced sale below.
+      let origCustomerId: number | null = null
+      let origOnCredit = 0
+      let priorCreditReturned = 0
+
+      if (hasRef) {
+        const orig = tx.select().from(invoices).where(eq(invoices.id, input.refInvoiceId!)).get()
+        if (!orig || orig.kind !== 'sale') throw appError('NOT_FOUND', 'pos.invoiceMissing')
+        const origLines = tx.select().from(invoiceLines).where(eq(invoiceLines.invoiceId, orig.id)).all()
+        // already-returned quantities for this ref
+        const priorReturns = tx.select().from(invoices).where(eq(invoices.refInvoiceId, orig.id)).all()
+        origCustomerId = orig.customerId
+        origOnCredit = orig.onCredit
+        // credit already refunded against this invoice = −Σ(on_credit) of its prior return invoices.
+        priorCreditReturned = priorReturns.reduce((s: number, pr: any) => s + (pr.onCredit < 0 ? -pr.onCredit : 0), 0)
+        const returnedQty = new Map<string, number>()
+        for (const pr of priorReturns) {
+          for (const pl of tx.select().from(invoiceLines).where(eq(invoiceLines.invoiceId, pr.id)).all()) {
+            const key = `${pl.itemId ?? ''}|${pl.variantId ?? ''}|${pl.description ?? ''}`
+            returnedQty.set(key, (returnedQty.get(key) ?? 0) + Math.abs(pl.qty))
+          }
+        }
+        for (const want of input.lines) {
+          const match = origLines.find((ol: any) =>
+            (want.itemId ?? null) === ol.itemId && (want.variantId ?? null) === ol.variantId)
+          if (!match) throw appError('NOT_FOUND', 'pos.lineMissing')
+          const key = `${match.itemId ?? ''}|${match.variantId ?? ''}|${match.description ?? ''}`
+          const soldQty = Math.abs(match.qty)
+          const alreadyReturned = returnedQty.get(key) ?? 0
+          const remaining = soldQty - alreadyReturned
+          if (want.qty > remaining) throw appError('VALIDATION', 'pos.returnOverCap')
+          // Prorate the line's stored NET total over the units NOT yet returned, then take this
+          // return's share; integer floor with the residue on the LAST unit so a full return of the
+          // line refunds exactly its net total (no over- or under-refund on discounted sales).
+          const netTotal = match.total // already net of the distributed invoice discount
+          const refundedSoFar = alreadyReturned === 0
+            ? 0
+            : Math.floor((netTotal * alreadyReturned) / soldQty)
+          const refundedAfter = Math.floor((netTotal * (alreadyReturned + want.qty)) / soldQty)
+          const lineNet = refundedAfter - refundedSoFar // exact remainder lands on the final units
+          resolved.push({
+            itemId: match.itemId, variantId: match.variantId, description: match.description,
+            qty: -want.qty, unitPrice: match.unitPrice, unitCost: match.unitCost, lineRefund: -lineNet,
+          })
+        }
+      }
+      for (const fl of input.freeLines ?? []) {
+        resolved.push({
+          itemId: null, variantId: null, description: fl.description,
+          qty: -fl.qty, unitPrice: fl.unitPrice, unitCost: 0, lineRefund: -(fl.qty * fl.unitPrice),
+        })
+      }
+      if (resolved.length === 0) throw appError('VALIDATION', 'pos.emptyReturn')
+
+      const subtotal = resolved.reduce((s, l) => s + l.lineRefund, 0) // negative (net of discount)
+      const total = subtotal
+      // Split the refund: when the original sale was on credit, refund the credit part FIRST (ACCOUNTING
+      // بند 4) — capped at the credit still outstanding on that invoice — and only the remainder as cash.
+      // A cash original (origOnCredit === 0 ⇒ remainingCredit 0) routes everything to cash, so this is
+      // byte-identical to Phase 1 until credit sales exist.
+      const refund = -total // positive magnitude
+      const remainingCredit = Math.max(0, origOnCredit - priorCreditReturned)
+      const creditPart = origCustomerId != null ? Math.min(refund, remainingCredit) : 0
+      const cashPart = refund - creditPart
+      const no = bumpCounter(tx, input.branchId, 'return')
+      const inserted = tx.insert(invoices).values({
+        branchId: input.branchId, no, kind: 'return', refInvoiceId: input.refInvoiceId ?? null,
+        customerId: creditPart > 0 ? origCustomerId : null, subtotal, discountKind: null, discountValue: null,
+        // mirror-negative header; CHECK paidCash + on_credit = total holds: -cashPart + -creditPart = total.
+        total, paidCash: -cashPart, onCredit: -creditPart, createdAt: ts,
+      }).returning({ id: invoices.id }).get()
+
+      for (const l of resolved) {
+        tx.insert(invoiceLines).values({
+          invoiceId: inserted.id, itemId: l.itemId, variantId: l.variantId, description: l.description,
+          qty: l.qty, unitPrice: l.unitPrice, unitCost: l.unitCost, total: l.lineRefund,
+        }).run()
+        const retQty = -l.qty // positive units back into stock
+        if (l.itemId) {
+          const it = tx.select().from(items).where(eq(items.id, l.itemId)).get()
+          const newAvg = weightedAverage(it.qty, it.costAvg, retQty, l.unitCost)
+          tx.update(items).set({ qty: it.qty + retQty, costAvg: newAvg }).where(eq(items.id, l.itemId)).run()
+        } else if (l.variantId) {
+          const v = tx.select().from(variants).where(eq(variants.id, l.variantId)).get()
+          const newAvg = weightedAverage(v.qty, v.costAvg, retQty, l.unitCost)
+          tx.update(variants).set({ qty: v.qty + retQty, costAvg: newAvg }).where(eq(variants.id, l.variantId)).run()
+        }
+      }
+
+      // credit part shrinks the customer's book (a negative charge); cash part leaves the drawer.
+      if (creditPart > 0 && origCustomerId != null) addToCustomerBalance(tx, origCustomerId, -creditPart)
+      if (cashPart > 0) {
+        recordMovement(tx, {
+          branchId: input.branchId, type: 'return_refund', amount: cashPart, // positive outflow
+          refKind: 'invoice', refId: inserted.id, createdAt: ts,
+        })
       }
       return inserted.id
     })
