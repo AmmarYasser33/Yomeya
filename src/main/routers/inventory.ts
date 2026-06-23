@@ -66,4 +66,57 @@ export const inventoryRouter = router({
         searchName: it.searchName, bulkUnit: it.bulkUnit, bulkFactor: it.bulkFactor, barcode: it.barcode, variants: vs,
       }
     }),
+
+  createItem: protectedProcedure.input(z.object({
+    name: z.string().min(1), unit: z.string().min(1), price: z.number().int().nonnegative(),
+    costAvg: z.number().int().nonnegative().optional(), qty: z.number().int().optional(),
+    reorderLevel: z.number().int().nonnegative().optional(), barcode: z.string().optional(),
+    bulkUnit: z.string().optional(), bulkFactor: z.number().int().positive().optional(),
+  })).mutation(({ ctx, input }): { id: number } => {
+    const row = ctx.db.insert(items).values({
+      branchId: 1, name: input.name, searchName: normalizeArabic(input.name), type: 'simple', unit: input.unit,
+      bulkUnit: input.bulkUnit ?? null, bulkFactor: input.bulkFactor ?? null, barcode: input.barcode ?? null,
+      price: input.price, costAvg: input.costAvg ?? 0, qty: input.qty ?? 0, reorderLevel: input.reorderLevel ?? 0,
+    }).returning({ id: items.id }).get()
+    return { id: row.id }
+  }),
+
+  updateItem: protectedProcedure.input(z.object({
+    id: z.number().int().positive(), name: z.string().min(1).optional(), price: z.number().int().nonnegative().optional(),
+    reorderLevel: z.number().int().nonnegative().optional(), barcode: z.string().optional(), isActive: z.boolean().optional(),
+  })).mutation(({ ctx, input }) => {
+    const it = ctx.db.select().from(items).where(eq(items.id, input.id)).get()
+    if (!it) throw appError('NOT_FOUND', 'inventory.itemMissing')
+    const set: any = {}
+    if (input.name != null) { set.name = input.name; set.searchName = normalizeArabic(input.name) }
+    if (input.price != null) set.price = input.price
+    if (input.reorderLevel != null) set.reorderLevel = input.reorderLevel
+    if (input.barcode != null) set.barcode = input.barcode
+    if (input.isActive != null) set.isActive = input.isActive ? 1 : 0
+    ctx.db.update(items).set(set).where(eq(items.id, input.id)).run()
+  }),
+
+  createModel: protectedProcedure.input(z.object({
+    name: z.string().min(1), unit: z.string().min(1), price: z.number().int().nonnegative(),
+    sizes: z.array(z.string().min(1)).min(1), colors: z.array(z.string().min(1)).min(1),
+    reorderLevel: z.number().int().nonnegative().optional(),
+    overrides: z.array(z.object({ size: z.string(), color: z.string(), priceOverride: z.number().int().nonnegative().optional(), barcode: z.string().optional() })).optional(),
+  })).mutation(({ ctx, input }): { id: number; variantCount: number } => {
+    return ctx.db.transaction((tx: any) => {
+      const item = tx.insert(items).values({
+        branchId: 1, name: input.name, searchName: normalizeArabic(input.name), type: 'model', unit: input.unit,
+        price: input.price, costAvg: 0, qty: 0, reorderLevel: input.reorderLevel ?? 0,
+      }).returning({ id: items.id }).get()
+      let count = 0
+      for (const size of input.sizes) for (const color of input.colors) {
+        const ov = input.overrides?.find((o) => o.size === size && o.color === color)
+        tx.insert(variants).values({
+          itemId: item.id, size, color, barcode: ov?.barcode ?? null,
+          priceOverride: ov?.priceOverride ?? null, costAvg: 0, qty: 0, reorderLevel: input.reorderLevel ?? null,
+        }).run()
+        count++
+      }
+      return { id: item.id, variantCount: count }
+    })
+  }),
 })
