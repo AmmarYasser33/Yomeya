@@ -4,6 +4,12 @@ import { cashMovements, dayCloses, counters, customers } from '../db/schema'
 import { appError } from '../trpc/errors'
 import { businessDate } from './time'
 
+export const OUTFLOW_TYPES = ['purchase_cash', 'supplier_payment', 'expense', 'owner_draw', 'return_refund'] as const
+
+export function signedAmount(type: string, amount: number): number {
+  return (OUTFLOW_TYPES as readonly string[]).includes(type) ? -amount : amount
+}
+
 export interface RecordMovementInput {
   branchId: number
   type: 'sale_cash' | 'customer_payment' | 'opening_deposit' | 'purchase_cash'
@@ -57,12 +63,11 @@ export function recordMovement(tx: any, input: RecordMovementInput): { id: numbe
 }
 
 export function drawerBalance(db: any, branchId: number): { piastres: number } {
-  // Outflow types (stored as positive for regular entries, negative for reversals): negate the stored amount.
-  // Inflow types and close_adjustment: use the stored amount as-is.
+  const inList = sql.join(OUTFLOW_TYPES.map((t) => sql`${t}`), sql`, `)
   const row = db.get(
     sql`SELECT COALESCE(SUM(
       CASE
-        WHEN type IN ('purchase_cash','supplier_payment','expense','owner_draw','return_refund') THEN -amount
+        WHEN type IN (${inList}) THEN -amount
         ELSE amount
       END
     ), 0) AS s FROM cash_movements WHERE branch_id = ${branchId}`,
