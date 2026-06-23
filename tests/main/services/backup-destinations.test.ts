@@ -43,6 +43,7 @@ it('detects a USB drive via an injected runner', async () => {
   const fake = () => 'E:\\\n'
   expect(await detectUsb(fake)).toBe('E:\\')
   expect(await detectUsb(() => '')).toBeNull()
+  expect(await detectUsb(() => 'E:')).toBe('E:\\')
 })
 
 it('maps a bare drive letter to a root path', async () => {

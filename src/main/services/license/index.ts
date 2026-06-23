@@ -10,7 +10,8 @@ export function __setSignedStore(s: SignedStore): void { SIGNED = s }
 
 export const licenseRouter = router({
   trialState: publicProcedure.query(({ ctx }) => {
-    recordFirstRun(ctx.db, now(), SIGNED)
-    return trialState(ctx.db, now(), SIGNED)
+    const t = now()
+    recordFirstRun(ctx.db, t, SIGNED)
+    return trialState(ctx.db, t, SIGNED)
   }),
 })

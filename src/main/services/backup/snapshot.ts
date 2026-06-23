@@ -15,9 +15,9 @@ export function takeSnapshot(db: any, destPath: string): { path: string; manifes
   client.exec(`VACUUM INTO '${destPath.replace(/'/g, "''")}'`)
 
   const snap = new Database(destPath, { readonly: true })
-  const integrity = snap.pragma('integrity_check', { simple: true })
-  if (integrity !== 'ok') { snap.close(); throw new Error('backup.integrityFailed') }
-  snap.close()
+  let integrity: unknown
+  try { integrity = snap.pragma('integrity_check', { simple: true }) } finally { snap.close() }
+  if (integrity !== 'ok') throw new Error('backup.integrityFailed')
 
   const invCount = (db.get(sql`SELECT COUNT(*) AS c FROM invoices`) as { c: number }).c
   const lastNo = (db.get(sql`SELECT COALESCE(MAX(no), 0) AS n FROM invoices WHERE kind = 'sale'`) as { n: number }).n

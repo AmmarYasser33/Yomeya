@@ -47,5 +47,6 @@ export async function detectUsb(run?: () => string): Promise<string | null> {
     execSync('powershell -NoProfile -Command "(Get-Volume | Where-Object DriveType -eq Removable | Select-Object -First 1).DriveLetter"').toString())
   const out = runner().trim()
   if (!out) return null
-  return out.endsWith('\\') ? out : (out.length === 1 ? `${out}:\\` : out)
+  const m = out.match(/^([A-Za-z])/)
+  return m ? `${m[1]}:\\` : null
 }

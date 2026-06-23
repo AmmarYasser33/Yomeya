@@ -43,7 +43,7 @@ function SaleReadOnlyBanner({ message }: { message: string }): React.JSX.Element
           fontSize: 'var(--text-lg)',
           fontWeight: 'var(--weight-semibold)',
           maxWidth: '40ch',
-          lineHeight: 1.6,
+          lineHeight: 'var(--leading-normal)',
         }}
       >
         {message}
