@@ -144,6 +144,39 @@ export const posRouter = router({
     ctx.db.delete(settings).where(eq(settings.key, 'draft_invoice')).run()
   }),
 
+  getInvoice: publicProcedure.input(z.object({ id: z.number().int().positive() }))
+    .query(({ ctx, input }): InvoiceDetail => {
+      const inv = ctx.db.select().from(invoices).where(eq(invoices.id, input.id)).get()
+      if (!inv) throw appError('NOT_FOUND', 'pos.invoiceMissing')
+      return loadInvoiceDetail(ctx.db, input.id)
+    }),
+
+  findReturnable: publicProcedure.input(z.object({ q: z.string() }))
+    .query(({ ctx, input }): InvoiceDetail[] => {
+      const raw = input.q.trim()
+      const asNo = Number(raw)
+      const norm = normalizeArabic(raw)
+      const sales = ctx.db.select().from(invoices).where(eq(invoices.kind, 'sale')).all()
+      // an invoice matches when its number equals q, OR one of its lines is an item
+      // whose normalized name contains the normalized query. Empty q lists the most recent.
+      const matchedIds = new Set<number>()
+      for (const r of sales) {
+        if (raw === '' || (Number.isFinite(asNo) && r.no === asNo)) { matchedIds.add(r.id); continue }
+        if (norm === '') continue
+        const lineRows = ctx.db.select().from(invoiceLines).where(eq(invoiceLines.invoiceId, r.id)).all()
+        for (const l of lineRows) {
+          if (!l.itemId) continue
+          const it = ctx.db.select().from(items).where(eq(items.id, l.itemId)).get()
+          if (it && it.searchName.includes(norm)) { matchedIds.add(r.id); break }
+        }
+      }
+      return sales
+        .filter((r: any) => matchedIds.has(r.id))
+        .sort((a: any, b: any) => b.createdAt - a.createdAt)
+        .slice(0, 20)
+        .map((r: any) => loadInvoiceDetail(ctx.db, r.id))
+    }),
+
   // The cash-only restriction lives in saleDraftSchema's .refine(); Phase 2 relaxes only that.
   // This body writes the real customerId/onCredit and wires the credit leg so Phase 2 needs
   // no money-path change.
