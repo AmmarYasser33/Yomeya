@@ -4,6 +4,7 @@ import { createIPCHandler } from 'electron-trpc/main'
 import { WEB_PREFERENCES, WINDOW_OPTS, applyWindowGuards } from './window'
 import { appRouter } from './trpc/router'
 import { createContext } from './trpc/context'
+import { bootDatabase } from './boot'
 
 export function createWindow(): BrowserWindow {
   const win = new BrowserWindow({ ...WINDOW_OPTS, webPreferences: WEB_PREFERENCES })
@@ -16,6 +17,7 @@ export function createWindow(): BrowserWindow {
 }
 
 app.whenReady().then(() => {
+  bootDatabase(join(app.getPath('userData'), 'yomeya.db'))
   createWindow()
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow() })
 })

@@ -2,6 +2,7 @@ export const dict = {
   app: {
     wordmark: 'يومية',
     lock: 'اقفل الشاشة',
+    lockedBooks: 'الدفاتر مقفولة',
     soon: 'لسه بنجهّزها',
   },
   topBar: {
@@ -10,7 +11,7 @@ export const dict = {
   lock: {
     title: 'اكتب الرقم السري',
     hint: 'أربع أرقام تفتح بيهم البرنامج',
-    saleOnly: 'افتح على البيع بس',
+    saleOnly: 'كمّل بيع — من غير الرقم',
     wrong: 'الرقم غلط — جرّب تاني',
   },
   nav: {
@@ -69,6 +70,7 @@ export const dict = {
     done: 'خلاص',
     yes: 'أيوه',
     no: 'لأ',
+    invalidInput: 'البيانات مش مظبوطة',
   },
   components: {
     debtAge: {
