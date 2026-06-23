@@ -39,7 +39,7 @@ Shipped code and commit messages **must not reference** `DESIGN.md`, `TECH.md`, 
 
 **Process model (TECH §3, non-negotiable):** Renderer = UI only; Main = all logic, DB, services; Preload = a `contextBridge` exposing only the tRPC bridge. Locked flags: `contextIsolation: true`, `sandbox: true`, `nodeIntegration: false`, strict CSP `default-src 'self'` (no CDN — all fonts/icons/assets ship inside), zod on every IPC input, `will-navigate` denied + `setWindowOpenHandler` returns deny. Single window; printing runs in a hidden `BrowserWindow`. tRPC errors return the unified envelope `{ code, messageKey, details? }` — `messageKey` resolves to Arabic in the renderer.
 
-**Stack (TECH §2, pre-decided):** Electron 40.x · electron-vite · electron-builder + NSIS + electron-updater · React + TypeScript + Tailwind (RTL) + shadcn/ui · Zustand + TanStack Query · electron-trpc + zod + superjson · better-sqlite3 + Drizzle ORM + drizzle-kit · node-machine-id · Keygen CE (Ed25519) · electron-pos-printer + node-thermal-printer · bwip-js · googleapis · electron-log · Vitest + Playwright. Lockfile committed.
+**Stack (TECH §2, pre-decided):** Electron 42.x · electron-vite · electron-builder + NSIS + electron-updater · React + TypeScript + Tailwind (RTL) + shadcn/ui · Zustand + TanStack Query · electron-trpc + zod + superjson · better-sqlite3 + Drizzle ORM + drizzle-kit · node-machine-id · Keygen CE (Ed25519) · electron-pos-printer + node-thermal-printer · bwip-js · googleapis · electron-log · Vitest + Playwright. Lockfile committed.
 
 **Repo layout (exactly TECH §4):**
 ```

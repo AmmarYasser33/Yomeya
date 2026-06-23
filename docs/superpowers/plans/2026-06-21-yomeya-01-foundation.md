@@ -6,7 +6,7 @@
 
 **Architecture:** Each vertical is a Main-process tRPC router (zod-validated, one atomic better-sqlite3 transaction per money operation) plus a Renderer screen folder that composes the kernel's ported design primitives against the typed tRPC client and typed i18n keys. Money is INTEGER قرش end-to-end; the drawer is the single source of cash truth, written only through one exported `recordMovement` helper that Plan 2 will reuse.
 
-**Tech Stack:** Electron 40.x, electron-vite, TypeScript, React, Tailwind (RTL), shadcn/ui, Zustand, TanStack Query, electron-trpc, zod, superjson, better-sqlite3, Drizzle ORM + drizzle-kit, googleapis (Drive OAuth loopback), Vitest, Testing Library + jsdom.
+**Tech Stack:** Electron 42.x, electron-vite, TypeScript, React, Tailwind (RTL), shadcn/ui, Zustand, TanStack Query, electron-trpc, zod, superjson, better-sqlite3, Drizzle ORM + drizzle-kit, googleapis (Drive OAuth loopback), Vitest, Testing Library + jsdom.
 
 ## Global Constraints
 

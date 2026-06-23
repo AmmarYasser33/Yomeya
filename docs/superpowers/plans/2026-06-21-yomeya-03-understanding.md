@@ -6,7 +6,7 @@
 
 **Architecture:** A single new Main-process router (`routers/reports.ts`) exposes seven read-only tRPC procedures; every figure is computed on demand by SQL against the 16 frozen tables (there is NO stored revenue/COGS/ledger table). The renderer adds a `screens/reports/` folder that composes the already-ported design primitives against those procedures, importing all wire types from the tRPC `AppRouter` (never from `src/main/**`). A separate accounting-core test module proves the report equations to 100%. The three balance equations are NOT authored here: Plan 2 owns `src/main/lib/invariants.ts` (`checkInvariants(db, branchId)`) and its build-failing suite; this plan only IMPORTS `checkInvariants` for report cross-checks, and the light day-close drawer check belongs to Plan 1.
 
-**Tech Stack:** Electron 40.x, TypeScript, better-sqlite3 + Drizzle ORM, electron-trpc + zod + superjson, React + Tailwind (RTL) + the ported design primitives, TanStack Query + Zustand, Vitest + Testing Library + jsdom.
+**Tech Stack:** Electron 42.x, TypeScript, better-sqlite3 + Drizzle ORM, electron-trpc + zod + superjson, React + Tailwind (RTL) + the ported design primitives, TanStack Query + Zustand, Vitest + Testing Library + jsdom.
 
 ## Global Constraints
 

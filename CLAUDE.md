@@ -4,7 +4,7 @@ Offline-first Windows desktop POS + simplified accounting for small Egyptian ret
 
 ## Project state (read this first)
 
-**Plan 00 (the kernel) is built** — on branch `yomeya-kernel` (not yet merged to `main`). The scaffold (electron-vite + React/TS), the full 16-table SQLite schema, the tRPC/i18n/design-system contracts, the 16 ported components, and the app shell all exist, and the Wave-0 exit gate passes (`tsc` ×2, 48 vitest tests, oxlint, `npm run build`). The frozen procedure matrix is published at [contracts/manifest.md](docs/superpowers/plans/contracts/manifest.md). **Plans 1–4 build against that frozen manifest and are parallelizable.** Toolchain note: dev/test runs on **Node 22** (better-sqlite3 has no Node-24 prebuilt here and no C++ build tools are installed); running/packaging the Electron app will additionally need `@electron/rebuild`.
+**Plan 00 (the kernel) is built** — on branch `yomeya-kernel` (not yet merged to `main`). The scaffold (electron-vite + React/TS), the full 16-table SQLite schema, the tRPC/i18n/design-system contracts, the 16 ported components, and the app shell all exist, and the Wave-0 exit gate passes (`tsc` ×2, 48 vitest tests, oxlint, `npm run build`). The frozen procedure matrix is published at [contracts/manifest.md](docs/superpowers/plans/contracts/manifest.md). **Plans 1–4 build against that frozen manifest and are parallelizable.** Toolchain note: the **test suite runs on Node 22** (ABI 127) and the **app runs on Electron 42** (ABI 146); with no C++ build tools here, better-sqlite3's single native binary is switched between the two by downloading the matching prebuilt — `npm run rebuild:electron` vs `npm run rebuild:node` (driven by `scripts/rebuild-native.mjs`). The repo rests at Node-ABI (test gate green) and `predev` auto-flips to Electron, so `npm run dev` self-heals. See *Commands* for the two app-launch gotchas (`Electron uninstall`, `ELECTRON_RUN_AS_NODE`).
 
 ## Where truth lives (ranked authority)
 
@@ -34,7 +34,7 @@ These protect money and trust. Breaking one is a defect regardless of what a tas
 
 ## Architecture
 
-Three-process **Electron 40.x** app (Chromium 144 / Node 24): **Renderer** = UI, **Main** = all logic/DB/services, **Preload** = tRPC bridge only. SQLite (better-sqlite3 + Drizzle) is the single source of truth — one DB file = one complete backup.
+Three-process **Electron 42.x** app (Chromium 148 / Node 24): **Renderer** = UI, **Main** = all logic/DB/services, **Preload** = tRPC bridge only. SQLite (better-sqlite3 + Drizzle) is the single source of truth — one DB file = one complete backup.
 
 Stack: electron-vite · React + TypeScript · Tailwind (RTL) + shadcn/ui · Zustand + TanStack Query · electron-trpc + zod + superjson · better-sqlite3 + Drizzle ORM + drizzle-kit · Vitest + Testing Library + jsdom. Packaging: electron-builder (NSIS) + electron-updater.
 
@@ -56,11 +56,12 @@ Stack: electron-vite · React + TypeScript · Tailwind (RTL) + shadcn/ui · Zust
 
 **Commands** (the scaffold is in place; these run today):
 
-- Tests: `npx vitest run <path>` — e.g. `npx vitest run tests/main/lib/money.test.ts` (full suite: `npx vitest run`)
+- Tests: `npx vitest run <path>` — e.g. `npx vitest run tests/main/lib/money.test.ts` (full suite: `npx vitest run`). If you've just run the app, first `npm run rebuild:node` — the native better-sqlite3 binary stays Electron-ABI until flipped back, else every DB test fails with a `NODE_MODULE_VERSION` mismatch.
 - Typecheck: `npx tsc -p tsconfig.node.json --noEmit && npx tsc -p tsconfig.web.json --noEmit` (the bare `tsc --noEmit` on the root is a no-op — solution-style config with project references)
 - Lint: `npx oxlint --config .oxlintrc.json src/renderer`
 - Migrations: `npx drizzle-kit generate`
 - Build: `npm run build`
+- Run the app (dev): `npm run dev` — `predev` downloads better-sqlite3's Electron-ABI prebuilt first. The app also needs Electron's own binary in `node_modules/electron/dist`; if a fresh/scripts-skipped install left it absent (symptom: `Electron uninstall`), run `node node_modules/electron/install.js`. When launching from a VS Code-integrated/extension terminal, ensure `ELECTRON_RUN_AS_NODE` is **not** set — otherwise Electron runs as plain Node, `app` is `undefined`, and Main throws `Cannot read properties of undefined (reading 'whenReady')`.
 
 The full frozen procedure matrix (every signature the plans implement/consume) is produced at the **end of Plan 00** as [docs/superpowers/plans/contracts/manifest.md](docs/superpowers/plans/contracts/manifest.md) — now produced (Plan 00 complete). Sub-routers import their tRPC primitives from `src/main/trpc/trpc.ts` (the primitives base, no router imports); `src/main/trpc/router.ts` is the aggregation barrel that registers every router and re-exports the primitives.
 

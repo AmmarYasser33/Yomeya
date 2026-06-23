@@ -28,7 +28,7 @@
 
 | الطبقة         | الاختيار                                                                            | ليه                                                                                   |
 | -------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| Runtime        | **Electron 40.x latest patch** (Chromium 144 / Node 24)                             | محسوم مسبقًا — أنضج ecosystem للطابعات والـ native modules                            |
+| Runtime        | **Electron 42.x latest patch** (Chromium 148 / Node 24)                             | محسوم مسبقًا — أنضج ecosystem للطابعات والـ native modules                            |
 | Dev/Build      | **electron-vite**                                                                   | HMR فوري وفصل نظيف main/preload/renderer                                              |
 | تغليف وتوزيع   | **electron-builder** + NSIS + **electron-updater**                                  | الـ standard الفعلي لويندوز؛ generic provider بيشتغل على S3/CloudFront الموجودين عندك |
 | UI             | **React + TypeScript + Tailwind + shadcn/ui**                                       | محسوم — مع تفعيل RTL في Tailwind config                                               |

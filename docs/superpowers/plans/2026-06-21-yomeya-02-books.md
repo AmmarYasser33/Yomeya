@@ -6,7 +6,7 @@
 
 **Architecture:** Three verticals on the frozen kernel. Each adds a Main-process router (or appends handlers), a renderer screen folder, a Zustand store slice, and i18n keys — sharing only the kernel's contract layer (Drizzle schema, tRPC primitives, money/time helpers, the 16 components). Every money mutation is one atomic better-sqlite3 transaction; balances are cached columns updated inside the same txn; corrections never UPDATE/DELETE financial rows.
 
-**Tech Stack:** Electron 40.x, TypeScript, better-sqlite3 + Drizzle ORM, electron-trpc + zod + superjson, React + Tailwind (RTL) + shadcn/ui, Zustand, TanStack Query, Vitest, Testing Library + jsdom.
+**Tech Stack:** Electron 42.x, TypeScript, better-sqlite3 + Drizzle ORM, electron-trpc + zod + superjson, React + Tailwind (RTL) + shadcn/ui, Zustand, TanStack Query, Vitest, Testing Library + jsdom.
 
 ## Global Constraints
 

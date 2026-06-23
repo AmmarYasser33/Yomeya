@@ -6,7 +6,7 @@
 
 **Architecture:** Four independent verticals, each a Main-process service + tRPC router slice + (where it has UI) one or more renderer screens/settings-panels, wired into the kernel's append-only registries. Printing renders an HTML receipt in a hidden `BrowserWindow` and rasterizes it; the license service verifies a node-locked signed file locally in <50ms with zero network; the updater wraps `electron-updater` and gates every install behind a backup snapshot + a transactional migration with auto-rollback; onboarding adds a 4-step wizard, an F1 help overlay, sticker generation, and a log-export action.
 
-**Tech Stack:** Electron 40.x, electron-vite, TypeScript, React, Tailwind (RTL), tRPC (electron-trpc), zod, superjson, better-sqlite3 + Drizzle, Zustand, Vitest, Testing Library + jsdom. New libs: `electron-pos-printer`, `node-thermal-printer`, `electron-updater`, `node-machine-id`, `bwip-js`, `electron-log`, and Node's built-in `crypto` (Ed25519 verify) + `safeStorage`.
+**Tech Stack:** Electron 42.x, electron-vite, TypeScript, React, Tailwind (RTL), tRPC (electron-trpc), zod, superjson, better-sqlite3 + Drizzle, Zustand, Vitest, Testing Library + jsdom. New libs: `electron-pos-printer`, `node-thermal-printer`, `electron-updater`, `node-machine-id`, `bwip-js`, `electron-log`, and Node's built-in `crypto` (Ed25519 verify) + `safeStorage`.
 
 ## Global Constraints
 
