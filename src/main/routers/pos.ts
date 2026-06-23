@@ -325,8 +325,8 @@ export const posRouter = router({
 
       const subtotal = resolved.reduce((s, l) => s + l.lineRefund, 0) // negative (net of discount)
       const total = subtotal
-      // Split the refund: when the original sale was on credit, refund the credit part FIRST (ACCOUNTING
-      // بند 4) — capped at the credit still outstanding on that invoice — and only the remainder as cash.
+      // Split the refund: when the original sale was on credit, refund the credit part first —
+      // capped at the credit still outstanding on that invoice — and only the remainder as cash.
       // A cash original (origOnCredit === 0 ⇒ remainingCredit 0) routes everything to cash, so this is
       // byte-identical to Phase 1 until credit sales exist.
       const refund = -total // positive magnitude
