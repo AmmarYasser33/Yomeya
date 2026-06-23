@@ -10,18 +10,22 @@ interface AppState {
   lockState: LockState
   route: NavKey
   drawerBalance: number
+  readOnly: boolean
   setRoute: (route: NavKey) => void
   lock: () => void
   unlock: () => void
   setDrawerBalance: (balance: number) => void
+  setReadOnly: (readOnly: boolean) => void
 }
 
 export const useAppStore = create<AppState>((set) => ({
   lockState: 'unlocked',
   route: 'sale',
   drawerBalance: 0,
+  readOnly: false,
   setRoute: (route) => set({ route }),
   lock: () => set({ lockState: 'locked' }),
   unlock: () => set({ lockState: 'unlocked' }),
   setDrawerBalance: (drawerBalance) => set({ drawerBalance }),
+  setReadOnly: (readOnly) => set({ readOnly }),
 }))

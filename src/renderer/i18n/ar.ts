@@ -315,4 +315,8 @@ export const dict = {
     summaryCounted: 'المعدود الفعلي',
     summaryDiff: 'الفرق المسجّل',
   },
+  license: {
+    readOnly: 'انتهت الفترة التجريبية — البيع متوقف، الدفاتر والتقارير شغّالة',
+    trialDaysLeft: 'متبقي من الفترة التجريبية',
+  },
 } as const

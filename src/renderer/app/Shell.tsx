@@ -1,4 +1,5 @@
 import * as React from 'react'
+import { Lock } from 'lucide-react'
 import { t } from '../i18n'
 import { EmptyState } from '../components'
 import { Sidebar } from './Sidebar'
@@ -9,6 +10,47 @@ import { settingsPanels } from './settings'
 import { DrawerScreen } from '../screens/drawer/DrawerScreen'
 import { CloseScreen } from '../screens/close/CloseScreen'
 import { KEYMAP } from '../../main/lib/keymap'
+import { makeTrpcClient } from '../lib/trpc'
+
+// Pure helper — unit-tested in readonly.test.tsx
+export function canSell(readOnly: boolean): boolean {
+  return !readOnly
+}
+
+function SaleReadOnlyBanner({ message }: { message: string }): React.JSX.Element {
+  return (
+    <div
+      style={{
+        height: '100%',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 'var(--space-4)',
+        background: 'var(--surface-card)',
+        border: '1px solid var(--money-out-border)',
+        borderRadius: 'var(--radius-lg)',
+        padding: 'var(--space-8)',
+        color: 'var(--money-out)',
+        textAlign: 'center',
+      }}
+    >
+      <Lock size={40} aria-hidden="true" />
+      <p
+        style={{
+          margin: 0,
+          fontFamily: 'var(--font-ui)',
+          fontSize: 'var(--text-lg)',
+          fontWeight: 'var(--weight-semibold)',
+          maxWidth: '40ch',
+          lineHeight: 1.6,
+        }}
+      >
+        {message}
+      </p>
+    </div>
+  )
+}
 
 function SettingsRoute(): React.JSX.Element {
   return (
@@ -22,6 +64,12 @@ function SettingsRoute(): React.JSX.Element {
 
 function RouteContent(): React.JSX.Element {
   const route = useAppStore((s) => s.route)
+  const readOnly = useAppStore((s) => s.readOnly)
+
+  if (route === 'sale' && !canSell(readOnly)) {
+    return <SaleReadOnlyBanner message={t('license.readOnly')} />
+  }
+
   if (route === 'settings') return <SettingsRoute />
   if (route === 'drawer') return <DrawerScreen />
   if (route === 'close') return <CloseScreen />
@@ -46,6 +94,20 @@ function useGlobalKeys() {
 
 export function Shell(): React.JSX.Element {
   const lockState = useAppStore((s) => s.lockState)
+  const setReadOnly = useAppStore((s) => s.setReadOnly)
+
+  // Fetch trial state on mount; guarded so the app works before/without the bridge
+  React.useEffect(() => {
+    let cancelled = false
+    ;(async () => {
+      try {
+        const client = makeTrpcClient()
+        const state = await client.license.trialState.query()
+        if (!cancelled) setReadOnly(state.readOnly)
+      } catch { /* IPC bridge unavailable in test/jsdom */ }
+    })()
+    return () => { cancelled = true }
+  }, [setReadOnly])
 
   useGlobalKeys()
 
