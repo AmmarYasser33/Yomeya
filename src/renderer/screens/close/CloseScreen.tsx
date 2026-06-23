@@ -358,7 +358,7 @@ export function CloseScreen(): React.JSX.Element {
               label={t('close.summaryDiff')}
               value={Math.abs(lastClose.diff)}
               money
-              tone={diffTone(lastClose.diff) === 'in' ? 'in' : 'out'}
+              tone={lastClose.diff === 0 ? 'in' : lastClose.diff < 0 ? 'out' : 'neutral'}
               sub={lastClose.note ?? undefined}
             />
           </div>
