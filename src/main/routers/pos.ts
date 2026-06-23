@@ -2,8 +2,12 @@
 import { z } from 'zod'
 import { sql, eq, and } from 'drizzle-orm'
 import { router, publicProcedure } from '../trpc/trpc'
-import { items, variants, settings } from '../db/schema'
+import { items, variants, settings, invoices, invoiceLines } from '../db/schema'
 import { normalizeArabic } from '../lib/arabic-normalize'
+import { appError } from '../trpc/errors'
+import { now } from '../lib/time'
+import { recordMovement, bumpCounter, addToCustomerBalance } from '../lib/cash-core'
+import { invoiceSubtotal, discountAmount, distributeDiscount, provisionalCost } from '../lib/sale-math'
 
 export interface SaleLineDraft { itemId?: number; variantId?: number; description?: string; qty: number; unitPrice: number }
 export interface SaleDraft {
@@ -54,6 +58,30 @@ export const saleDraftSchema = z.object({
 function settingValue(db: any, key: string): string | null {
   const row = db.select().from(settings).where(eq(settings.key, key)).get()
   return row ? row.value : null
+}
+
+export function loadInvoiceDetail(db: any, id: number): InvoiceDetail {
+  const inv = db.select().from(invoices).where(eq(invoices.id, id)).get()
+  const lineRows = db.select().from(invoiceLines).where(eq(invoiceLines.invoiceId, id)).all()
+  const lines: InvoiceDetailLine[] = lineRows.map((l: any) => {
+    let name = l.description ?? ''
+    if (l.itemId) name = db.select().from(items).where(eq(items.id, l.itemId)).get()?.name ?? ''
+    else if (l.variantId) {
+      const v = db.select().from(variants).where(eq(variants.id, l.variantId)).get()
+      const p = v ? db.select().from(items).where(eq(items.id, v.itemId)).get() : null
+      name = [p?.name, v?.size, v?.color].filter(Boolean).join(' ')
+    }
+    return {
+      id: l.id, itemId: l.itemId, variantId: l.variantId, description: l.description,
+      qty: l.qty, unitPrice: l.unitPrice, unitCost: l.unitCost, total: l.total, name,
+    }
+  })
+  return {
+    id: inv.id, no: inv.no, kind: inv.kind, refInvoiceId: inv.refInvoiceId,
+    customerId: inv.customerId, subtotal: inv.subtotal, discountKind: inv.discountKind,
+    discountValue: inv.discountValue, total: inv.total, paidCash: inv.paidCash,
+    onCredit: inv.onCredit, createdAt: inv.createdAt, lines,
+  }
 }
 
 export const posRouter = router({
@@ -114,5 +142,67 @@ export const posRouter = router({
 
   clearDraft: publicProcedure.mutation(({ ctx }) => {
     ctx.db.delete(settings).where(eq(settings.key, 'draft_invoice')).run()
+  }),
+
+  // The cash-only restriction lives in saleDraftSchema's .refine(); Phase 2 relaxes only that.
+  // This body writes the real customerId/onCredit and wires the credit leg so Phase 2 needs
+  // no money-path change.
+  saveSale: publicProcedure.input(saleDraftSchema).mutation(({ ctx, input }): { invoice: InvoiceDetail } => {
+    const lineTotals = input.lines.map((l) => l.qty * l.unitPrice)
+    const subtotal = invoiceSubtotal(input.lines)
+    const discount = input.discountKind && input.discountValue
+      ? discountAmount(subtotal, input.discountKind, input.discountValue) : 0
+    const total = subtotal - discount
+    if (input.paidCash + input.onCredit !== total) throw appError('VALIDATION', 'pos.errors.unbalanced')
+    const shares = distributeDiscount(lineTotals, discount)
+
+    const ts = now()
+    const id = ctx.db.transaction((tx: any) => {
+      const no = bumpCounter(tx, input.branchId, 'sale')
+      const inserted = tx.insert(invoices).values({
+        branchId: input.branchId, no, kind: 'sale', customerId: input.customerId ?? null,
+        subtotal, discountKind: input.discountKind ?? null, discountValue: discount || null,
+        total, paidCash: input.paidCash, onCredit: input.onCredit, createdAt: ts,
+      }).returning({ id: invoices.id }).get()
+
+      input.lines.forEach((line, idx) => {
+        let cost = 0
+        let provisional = 0
+        if (line.itemId) {
+          const it = tx.select().from(items).where(eq(items.id, line.itemId)).get()
+          if (!it) throw appError('NOT_FOUND', 'pos.itemMissing')
+          cost = it.costAvg
+          // Snapshot read BEFORE decrement: stock <= 0 at this point => provisional flag
+          provisional = provisionalCost(it.qty) ? 1 : 0
+          tx.update(items).set({ qty: it.qty - line.qty }).where(eq(items.id, line.itemId)).run()
+        } else if (line.variantId) {
+          const v = tx.select().from(variants).where(eq(variants.id, line.variantId)).get()
+          if (!v) throw appError('NOT_FOUND', 'pos.variantMissing')
+          cost = v.costAvg
+          provisional = provisionalCost(v.qty) ? 1 : 0
+          tx.update(variants).set({ qty: v.qty - line.qty }).where(eq(variants.id, line.variantId)).run()
+        }
+        const net = lineTotals[idx] - shares[idx]
+        tx.insert(invoiceLines).values({
+          invoiceId: inserted.id, itemId: line.itemId ?? null, variantId: line.variantId ?? null,
+          description: line.description ?? null, qty: line.qty, unitPrice: line.unitPrice,
+          unitCost: cost, total: net, provisionalCost: provisional,
+        }).run()
+      })
+
+      if (input.paidCash > 0) {
+        recordMovement(tx, {
+          branchId: input.branchId, type: 'sale_cash', amount: input.paidCash,
+          refKind: 'invoice', refId: inserted.id, createdAt: ts,
+        })
+      }
+      // credit leg — wired now so Phase 2 only relaxes the schema refine, never the money path
+      if (input.onCredit > 0 && input.customerId != null) {
+        addToCustomerBalance(tx, input.customerId, input.onCredit)
+      }
+      return inserted.id
+    })
+
+    return { invoice: loadInvoiceDetail(ctx.db, id) }
   }),
 })
