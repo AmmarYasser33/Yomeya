@@ -185,7 +185,7 @@ export function BackupPanel(): React.JSX.Element {
                 style={{
                   display: 'flex', justifyContent: 'space-between', alignItems: 'center',
                   padding: '8px 12px', border: '1px solid var(--border-default)',
-                  borderRadius: 'var(--radius-md)', background: 'var(--surface-inset)',
+                  borderRadius: 'var(--radius-md)', background: 'var(--surface-sunken)',
                   cursor: 'pointer', fontFamily: 'var(--font-ui)', fontSize: 'var(--text-sm)',
                   color: 'var(--text-body)', textAlign: 'start',
                 }}
@@ -207,7 +207,7 @@ export function BackupPanel(): React.JSX.Element {
       {restoreStep === 'preview' && previewManifest && (
         <div style={{
           display: 'flex', flexDirection: 'column', gap: 'var(--space-3)',
-          padding: 'var(--space-4)', background: 'var(--surface-inset)',
+          padding: 'var(--space-4)', background: 'var(--surface-sunken)',
           borderRadius: 'var(--radius-md)', border: '1px solid var(--border-subtle)',
         }}>
           <p style={{ fontFamily: 'var(--font-ui)', fontSize: 'var(--text-sm)', fontWeight: 'var(--weight-bold)', color: 'var(--text-strong)', margin: 0 }}>
