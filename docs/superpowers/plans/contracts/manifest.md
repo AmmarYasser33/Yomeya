@@ -188,6 +188,14 @@ MovementType = 'sale_cash'|'customer_payment'|'opening_deposit'|'purchase_cash'|
 `CashStatementRow` — never reuse the bare name across the two. Also possible: `cash.counterMissing`
 (`INTERNAL`) from the gapless-counter helper.
 
+**Cash sign convention (Plan 1, binding for Plans 2–3).** `cash_movements.amount` is stored as a POSITIVE
+magnitude for regular movements (NEGATIVE only for reversals and `close_adjustment`; enforced by the
+`mv_signed` CHECK). The cash DIRECTION is derived from the TYPE, not the stored sign. `cash-core` exports the
+single source of truth: `OUTFLOW_TYPES` (`purchase_cash`, `supplier_payment`, `expense`, `owner_draw`,
+`return_refund`) and `signedAmount(type, amount)` (negates outflow types). Any drawer balance, running
+balance, or close ins/outs computation MUST use these — **never a naive `Σ amount`** over mixed-direction
+rows (that double-counts outflows). `drawerBalance` (SQL) and Plan 2/3 JS recomputations both consume them.
+
 ---
 
 ## close — `appRouter.close` · i18n `close.*` (all `*`)
