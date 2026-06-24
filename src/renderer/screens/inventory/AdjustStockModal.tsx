@@ -85,7 +85,7 @@ export function AdjustStockModal({
           style={{
             position: 'fixed',
             top: '50%',
-            insetInlineStart: '50%',
+            left: '50%',
             transform: 'translate(-50%, -50%)',
             width: 440,
             maxWidth: '92vw',

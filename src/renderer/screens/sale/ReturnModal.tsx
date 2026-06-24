@@ -101,7 +101,7 @@ export function ReturnModal({ open, onClose, onDone }: ReturnModalProps): React.
           style={{
             position: 'fixed',
             top: '50%',
-            insetInlineStart: '50%',
+            left: '50%',
             transform: 'translate(-50%, -50%)',
             width: 520,
             maxWidth: '92vw',

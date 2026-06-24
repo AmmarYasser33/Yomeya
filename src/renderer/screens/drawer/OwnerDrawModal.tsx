@@ -55,7 +55,7 @@ export function OwnerDrawModal({ open, onClose, onDone }: OwnerDrawModalProps): 
           style={{
             position: 'fixed',
             top: '50%',
-            insetInlineStart: '50%',
+            left: '50%',
             transform: 'translate(-50%, -50%)',
             width: 480,
             maxWidth: '92vw',
