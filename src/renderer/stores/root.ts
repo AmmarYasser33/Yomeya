@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import type { NavKey } from '../app/nav'
+import type { RouterInputs } from '../lib/trpc'
 export { useSaleStore } from './sale'
 export { useInventoryStore } from './inventory'
 export { useCashStore } from './cash'
@@ -18,7 +19,17 @@ interface AppState {
   setReadOnly: (readOnly: boolean) => void
 }
 
-export const useAppStore = create<AppState>((set) => ({
+type ReportName = RouterInputs['reports']['exportCsv']['report']
+type ReportPeriod = RouterInputs['reports']['exportCsv']['period']
+
+export interface ReportsSlice {
+  activeReport: ReportName
+  period: ReportPeriod
+  setActiveReport: (r: ReportName) => void
+  setPeriod: (p: ReportPeriod) => void
+}
+
+export const useAppStore = create<AppState & ReportsSlice>((set) => ({
   lockState: 'unlocked',
   route: 'sale',
   drawerBalance: 0,
@@ -28,4 +39,8 @@ export const useAppStore = create<AppState>((set) => ({
   unlock: () => set({ lockState: 'unlocked' }),
   setDrawerBalance: (drawerBalance) => set({ drawerBalance }),
   setReadOnly: (readOnly) => set({ readOnly }),
+  activeReport: 'daySummary',
+  period: { kind: 'month', month: new Date().toISOString().slice(0, 7) },
+  setActiveReport: (r) => set({ activeReport: r }),
+  setPeriod: (p) => set({ period: p }),
 }))
