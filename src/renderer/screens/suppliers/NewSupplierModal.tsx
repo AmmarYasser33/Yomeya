@@ -1,0 +1,82 @@
+import { useState } from 'react'
+import { Button, Input } from '../../components'
+import { t } from '../../i18n'
+import { trpc } from '../../lib/trpc'
+
+export function NewSupplierModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const utils = trpc.useUtils()
+  const create = trpc.parties.createSupplier.useMutation({
+    onSuccess: () => {
+      utils.parties.listSuppliers.invalidate()
+      onClose()
+    },
+  })
+  const [name, setName] = useState('')
+  const [phone, setPhone] = useState('')
+  if (!open) return null
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      style={{
+        position: 'fixed',
+        inset: 0,
+        zIndex: 50,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        background: 'rgba(28,22,12,0.42)',
+      }}
+    >
+      <div
+        style={{
+          background: 'var(--surface-card)',
+          borderRadius: 'var(--radius-lg)',
+          boxShadow: 'var(--shadow-lg)',
+          padding: '28px 32px',
+          width: 400,
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 16,
+        }}
+        dir="rtl"
+      >
+        <h3
+          style={{
+            fontFamily: 'var(--font-ui)',
+            fontSize: 'var(--text-xl)',
+            fontWeight: 'var(--weight-bold)',
+            color: 'var(--text-strong)',
+            margin: 0,
+          }}
+        >
+          {t('parties.newSupplier')}
+        </h3>
+        <Input
+          label={t('parties.name')}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          autoFocus
+        />
+        <Input
+          label={t('parties.phoneOptional')}
+          value={phone}
+          onChange={(e) => setPhone(e.target.value)}
+          dir="ltr"
+        />
+        <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+          <Button variant="secondary" onClick={onClose}>
+            {t('parties.cancel')}
+          </Button>
+          <Button
+            variant="success"
+            disabled={name.trim().length === 0 || create.isPending}
+            onClick={() => create.mutate({ name: name.trim(), phone: phone.trim() || undefined })}
+          >
+            {t('parties.saveCustomer')}
+          </Button>
+        </div>
+      </div>
+    </div>
+  )
+}
