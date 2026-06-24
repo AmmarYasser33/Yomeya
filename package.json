@@ -14,6 +14,7 @@
     "e2e:plan2": "node e2e/plan2.mjs",
     "preview": "electron-vite preview",
     "test": "vitest run",
+    "test:reports": "vitest run tests/main/reports tests/main/routers/reports.test.ts",
     "test:watch": "vitest",
     "coverage": "vitest run --coverage",
     "lint": "oxlint src",
