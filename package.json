@@ -10,6 +10,7 @@
     "dev": "electron-vite dev",
     "predev": "node scripts/rebuild-native.mjs electron",
     "build": "electron-vite build",
+    "e2e": "node e2e/smoke.mjs",
     "preview": "electron-vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
