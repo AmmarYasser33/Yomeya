@@ -12,6 +12,7 @@
     "build": "electron-vite build",
     "e2e": "node e2e/smoke.mjs",
     "e2e:plan2": "node e2e/plan2.mjs",
+    "e2e:plan3": "node e2e/plan3.mjs",
     "preview": "electron-vite preview",
     "test": "vitest run",
     "test:reports": "vitest run tests/main/reports tests/main/routers/reports.test.ts",

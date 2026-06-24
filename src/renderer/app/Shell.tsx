@@ -1,12 +1,17 @@
 import * as React from 'react'
 import { Lock } from 'lucide-react'
 import { t } from '../i18n'
-import { EmptyState } from '../components'
+import type { NavKey } from './nav'
 import { Sidebar } from './Sidebar'
 import { TopBar } from './TopBar'
 import { LockScreen } from './LockScreen'
 import { useAppStore } from '../stores/root'
 import { settingsPanels } from './settings'
+import { SaleScreen } from '../screens/sale/SaleScreen'
+import { InventoryScreen } from '../screens/inventory/InventoryScreen'
+import { CustomersScreen } from '../screens/customers/CustomersScreen'
+import { SuppliersScreen } from '../screens/suppliers/SuppliersScreen'
+import { ExpensesScreen } from '../screens/expenses/ExpensesScreen'
 import { DrawerScreen } from '../screens/drawer/DrawerScreen'
 import { CloseScreen } from '../screens/close/CloseScreen'
 import ReportsScreen from '../screens/reports/ReportsScreen'
@@ -63,6 +68,21 @@ function SettingsRoute(): React.JSX.Element {
   )
 }
 
+// Every nav route maps to its screen here. The Record<NavKey, …> type makes this table
+// exhaustive — NavKey is derived from NAV_ITEMS, so adding a nav entry without a screen is a
+// compile error. A route can never silently fall through to a "coming soon" placeholder.
+export const ROUTES: Record<NavKey, React.ComponentType> = {
+  sale: SaleScreen,
+  inventory: InventoryScreen,
+  customers: CustomersScreen,
+  suppliers: SuppliersScreen,
+  expenses: ExpensesScreen,
+  drawer: DrawerScreen,
+  close: CloseScreen,
+  reports: ReportsScreen,
+  settings: SettingsRoute,
+}
+
 function RouteContent(): React.JSX.Element {
   const route = useAppStore((s) => s.route)
   const readOnly = useAppStore((s) => s.readOnly)
@@ -71,11 +91,8 @@ function RouteContent(): React.JSX.Element {
     return <SaleReadOnlyBanner message={t('license.readOnly')} />
   }
 
-  if (route === 'settings') return <SettingsRoute />
-  if (route === 'drawer') return <DrawerScreen />
-  if (route === 'close') return <CloseScreen />
-  if (route === 'reports') return <ReportsScreen />
-  return <EmptyState title={t('app.soon')} />
+  const Screen = ROUTES[route]
+  return <Screen />
 }
 
 function useGlobalKeys() {
