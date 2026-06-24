@@ -9,6 +9,7 @@ import { useAppStore } from '../stores/root'
 import { settingsPanels } from './settings'
 import { DrawerScreen } from '../screens/drawer/DrawerScreen'
 import { CloseScreen } from '../screens/close/CloseScreen'
+import ReportsScreen from '../screens/reports/ReportsScreen'
 import { KEYMAP } from '../../main/lib/keymap'
 import { makeTrpcClient } from '../lib/trpc'
 
@@ -73,6 +74,7 @@ function RouteContent(): React.JSX.Element {
   if (route === 'settings') return <SettingsRoute />
   if (route === 'drawer') return <DrawerScreen />
   if (route === 'close') return <CloseScreen />
+  if (route === 'reports') return <ReportsScreen />
   return <EmptyState title={t('app.soon')} />
 }
 
