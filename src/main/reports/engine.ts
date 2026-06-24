@@ -3,7 +3,7 @@ import type { openDb } from '../db/client'
 import { businessDate } from '../lib/time'
 import { reconstructAging } from '../lib/books-math'
 import { invoices, invoiceLines, cashMovements, stockAdjustments, items, variants, customers } from '../db/schema'
-import type { Pnl, DaySummary, TopItemsResult, TopItemRow, MarginRow, ReportPeriod, LowStockRow, AgingRow } from './types'
+import type { Pnl, DaySummary, TopItemsResult, TopItemRow, MarginRow, ReportPeriod, LowStockRow, AgingRow, CashStatementRow, CashStatementFilter } from './types'
 
 type Db = ReturnType<typeof openDb>
 
@@ -213,4 +213,25 @@ export function debtAging(db: Db, asOfMs: number): AgingRow[] {
     out.push({ customerId: c.id, name: c.name, balance: c.balance, oldestUnpaidMs, ageDays })
   }
   return out.sort((a, b) => (b.ageDays - a.ageDays))
+}
+
+export function cashStatement(db: Db, filter: CashStatementFilter): CashStatementRow[] {
+  return db
+    .select({
+      id: cashMovements.id, type: cashMovements.type, amount: cashMovements.amount,
+      note: cashMovements.note, expenseCategory: cashMovements.expenseCategory,
+      reverses: cashMovements.reversesMovementId, createdAt: cashMovements.createdAt,
+    })
+    .from(cashMovements)
+    .all()
+    .filter((r) => (filter.fromMs === undefined || r.createdAt >= filter.fromMs)
+      && (filter.toMs === undefined || r.createdAt <= filter.toMs)
+      && (filter.type === undefined || r.type === filter.type))
+    .sort((a, b) => a.createdAt - b.createdAt)
+    .map((r) => ({
+      id: r.id, type: r.type, amount: r.amount,
+      signed: signedAmount(r.type, r.amount, r.reverses),
+      note: r.note, expenseCategory: r.expenseCategory,
+      reversesMovementId: r.reverses, createdAt: r.createdAt,
+    }))
 }
