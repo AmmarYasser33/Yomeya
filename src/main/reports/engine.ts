@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm'
 import type { openDb } from '../db/client'
 import { businessDate } from '../lib/time'
 import { reconstructAging } from '../lib/books-math'
+import { signedAmount } from '../lib/cash-core'
 import { invoices, invoiceLines, cashMovements, stockAdjustments, items, variants, customers } from '../db/schema'
 import type { Pnl, DaySummary, TopItemsResult, TopItemRow, MarginRow, ReportPeriod, LowStockRow, AgingRow, CashStatementRow, CashStatementFilter } from './types'
 
@@ -51,14 +52,6 @@ export function monthlyPnl(db: Db, month: string): Pnl {
   return { month, sales, cogs, grossProfit, expenses, shrinkage, netProfit, ownerDraw, provisionalCount, provisionalSubtotal }
 }
 
-const OUTFLOW = new Set(['purchase_cash', 'supplier_payment', 'expense', 'owner_draw', 'return_refund'])
-
-// A reversal already stores a negative amount; otherwise outflows are negative, inflows positive.
-function signedAmount(type: string, amount: number, reversesMovementId: number | null): number {
-  if (reversesMovementId !== null) return amount       // reversal is pre-signed
-  return OUTFLOW.has(type) ? -amount : amount
-}
-
 export function daySummary(db: Db, date: string): DaySummary {
   let sales = 0, invoiceCount = 0, newCredit = 0
   for (const inv of db.select({ total: invoices.total, onCredit: invoices.onCredit, createdAt: invoices.createdAt }).from(invoices).all()) {
@@ -78,10 +71,10 @@ export function daySummary(db: Db, date: string): DaySummary {
 
   let expenses = 0, cashIn = 0, cashOut = 0, drawerBalance = 0
   for (const mv of db
-    .select({ type: cashMovements.type, amount: cashMovements.amount, reverses: cashMovements.reversesMovementId, createdAt: cashMovements.createdAt })
+    .select({ type: cashMovements.type, amount: cashMovements.amount, createdAt: cashMovements.createdAt })
     .from(cashMovements).all()) {
     const bd = businessDate(mv.createdAt)
-    const signed = signedAmount(mv.type, mv.amount, mv.reverses)
+    const signed = signedAmount(mv.type, mv.amount)
     if (bd <= date) drawerBalance += signed
     if (bd !== date) continue
     if (mv.type === 'expense') expenses += mv.amount
@@ -116,7 +109,6 @@ export function topItems(db: Db, period: ReportPeriod): TopItemsResult {
       total: invoiceLines.total,
       provisionalCost: invoiceLines.provisionalCost,
       createdAt: invoices.createdAt,
-      kind: invoices.kind,
     })
     .from(invoiceLines)
     .innerJoin(invoices, eq(invoiceLines.invoiceId, invoices.id))
@@ -230,7 +222,7 @@ export function cashStatement(db: Db, filter: CashStatementFilter): CashStatemen
     .sort((a, b) => a.createdAt - b.createdAt)
     .map((r) => ({
       id: r.id, type: r.type, amount: r.amount,
-      signed: signedAmount(r.type, r.amount, r.reverses),
+      signed: signedAmount(r.type, r.amount),
       note: r.note, expenseCategory: r.expenseCategory,
       reversesMovementId: r.reverses, createdAt: r.createdAt,
     }))

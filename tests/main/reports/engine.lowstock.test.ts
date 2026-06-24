@@ -10,7 +10,7 @@ beforeEach(() => { db = openDb(':memory:'); runMigrations(db); seed(db); seedRep
 
 it('lists the low simple item and the low variant, at variant granularity', () => {
   const rows = lowStock(db)
-  // شاي (item 1) qty 2 <= reorder 5 → low item. رز (item 2) qty 40 > 5 → not.
+  // شاي (item 1) qty 0 <= reorder 5 → low item. رز (item 2) qty 7 > 5 → not.
   // variant 54 أسود qty 1 <= 3 → low. variant 56 كحلي qty 8 > 3 → not.
   const names = rows.map((r) => r.name)
   expect(names).toContain('شاي العروسة')
