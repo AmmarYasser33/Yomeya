@@ -393,8 +393,8 @@ it('lists customers sorted largest-balance-first with derived age', async () => 
     { id: 3, name: 'مسدد', balance: 0 },
   ]).run()
   await caller.pos.saveSale({
-    branchId: 1, customerId: 1, lines: [line], paidCash: 0, onCredit: 45000, total: 45000,
-  } as any)
+    branchId: 1, customerId: 1, lines: [{ itemId: 1, qty: 1, unitPrice: 45000 }], paidCash: 0, onCredit: 45000,
+  })
   const rows = await caller.parties.listCustomers()
   expect(rows[0].name).toBe('الحاج سامي') // 45000, the largest
   expect(rows[0].balance).toBe(45000)
@@ -411,11 +411,11 @@ it('creates a customer at zero balance', async () => {
 
 it('builds a chronological statement with a running balance', async () => {
   await caller.pos.saveSale({
-    branchId: 1, customerId: 1, lines: [line], paidCash: 0, onCredit: 32000, total: 32000,
-  } as any)
+    branchId: 1, customerId: 1, lines: [{ itemId: 1, qty: 1, unitPrice: 32000 }], paidCash: 0, onCredit: 32000,
+  })
   await caller.pos.saveSale({
-    branchId: 1, customerId: 1, lines: [line], paidCash: 0, onCredit: 23000, total: 23000,
-  } as any)
+    branchId: 1, customerId: 1, lines: [{ itemId: 1, qty: 1, unitPrice: 23000 }], paidCash: 0, onCredit: 23000,
+  })
   await caller.parties.collect({ customerId: 1, amount: 10000 })
   const st = await caller.parties.customerStatement({ id: 1 })
   expect(st).toHaveLength(3)
@@ -427,8 +427,8 @@ it('builds a chronological statement with a running balance', async () => {
 
 it('collect writes a customer_payment movement and lowers the balance (partial = norm)', async () => {
   await caller.pos.saveSale({
-    branchId: 1, customerId: 1, lines: [line], paidCash: 0, onCredit: 45000, total: 45000,
-  } as any)
+    branchId: 1, customerId: 1, lines: [{ itemId: 1, qty: 1, unitPrice: 45000 }], paidCash: 0, onCredit: 45000,
+  })
   const { movementId } = await caller.parties.collect({ customerId: 1, amount: 30000, note: 'سداد جزئي' })
   expect(movementId).toBeGreaterThan(0)
   expect(db.select().from(customers).where(eq(customers.id, 1)).get()!.balance).toBe(15000)
@@ -439,8 +439,8 @@ it('collect writes a customer_payment movement and lowers the balance (partial =
 
 it('collect rejects a non-positive amount', async () => {
   await caller.pos.saveSale({
-    branchId: 1, customerId: 1, lines: [line], paidCash: 0, onCredit: 45000, total: 45000,
-  } as any)
+    branchId: 1, customerId: 1, lines: [{ itemId: 1, qty: 1, unitPrice: 45000 }], paidCash: 0, onCredit: 45000,
+  })
   await expect(caller.parties.collect({ customerId: 1, amount: 0 })).rejects.toThrow()
 })
 
@@ -468,8 +468,8 @@ it('derives ageDays from the oldest still-open invoice after a partial collectio
 
 it('collect is atomic: a mid-transaction failure leaves no movement and no balance change', async () => {
   await caller.pos.saveSale({
-    branchId: 1, customerId: 1, lines: [line], paidCash: 0, onCredit: 45000, total: 45000,
-  } as any)
+    branchId: 1, customerId: 1, lines: [{ itemId: 1, qty: 1, unitPrice: 45000 }], paidCash: 0, onCredit: 45000,
+  })
   const before = db.select().from(cashMovements).all().length
   // Force the balance write to fail mid-txn by stubbing addToCustomerBalance to throw.
   const cashCore = await import('../../../src/main/lib/cash-core')
