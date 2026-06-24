@@ -49,4 +49,22 @@ export const cashRouter = router({
           reversesMovementId: orig.id, note: input.note, createdAt: now(),
         })
       })),
+
+  recordExpense: protectedProcedure
+    .input(z.object({
+      amount: z.number().int().positive(),
+      category: z.enum(['rent', 'electricity', 'wages', 'transport', 'other']).default('other'),
+      note: z.string().optional(),
+    }))
+    .mutation(({ ctx, input }): { id: number } => {
+      const ts = now()
+      return ctx.db.transaction((tx) => {
+        // No explicit day guard: recordMovement calls assertDayOpen internally.
+        const { id } = recordMovement(tx as any, {
+          branchId: BRANCH, type: 'expense', amount: input.amount,
+          expenseCategory: input.category, note: input.note, createdAt: ts,
+        })
+        return { id }
+      })
+    }),
 })
