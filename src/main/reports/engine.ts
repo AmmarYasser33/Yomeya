@@ -1,8 +1,8 @@
 import { eq } from 'drizzle-orm'
 import type { openDb } from '../db/client'
 import { businessDate } from '../lib/time'
-import { invoices, invoiceLines, cashMovements, stockAdjustments } from '../db/schema'
-import type { Pnl, DaySummary } from './types'
+import { invoices, invoiceLines, cashMovements, stockAdjustments, items, variants } from '../db/schema'
+import type { Pnl, DaySummary, TopItemsResult, TopItemRow, MarginRow, ReportPeriod } from './types'
 
 type Db = ReturnType<typeof openDb>
 
@@ -89,4 +89,69 @@ export function daySummary(db: Db, date: string): DaySummary {
   }
 
   return { date, sales, invoiceCount, grossProfit: sales - cogs, newCredit, expenses, cashIn, cashOut, drawerBalance }
+}
+
+function periodWindow(period: ReportPeriod): { fromMs: number; toMs: number } {
+  if (period.kind === 'range') return { fromMs: period.fromMs, toMs: period.toMs }
+  // day/month windows are matched by businessDate(), so use a wide ms window and let the date filter narrow it.
+  return { fromMs: 0, toMs: Number.MAX_SAFE_INTEGER }
+}
+
+function inPeriod(ms: number, period: ReportPeriod): boolean {
+  if (period.kind === 'day') return businessDate(ms) === period.date
+  if (period.kind === 'month') return businessDate(ms).startsWith(period.month)
+  return ms >= period.fromMs && ms <= period.toMs
+}
+
+export function topItems(db: Db, period: ReportPeriod): TopItemsResult {
+  const win = periodWindow(period)
+  const lines = db
+    .select({
+      itemId: invoiceLines.itemId,
+      variantId: invoiceLines.variantId,
+      description: invoiceLines.description,
+      qty: invoiceLines.qty,
+      unitCost: invoiceLines.unitCost,
+      total: invoiceLines.total,
+      provisionalCost: invoiceLines.provisionalCost,
+      createdAt: invoices.createdAt,
+      kind: invoices.kind,
+    })
+    .from(invoiceLines)
+    .innerJoin(invoices, eq(invoiceLines.invoiceId, invoices.id))
+    .all()
+
+  const variantOwner = new Map<number, number>()
+  for (const v of db.select({ id: variants.id, itemId: variants.itemId }).from(variants).all()) variantOwner.set(v.id, v.itemId)
+  const itemName = new Map<number, string>()
+  for (const it of db.select({ id: items.id, name: items.name }).from(items).all()) itemName.set(it.id, it.name)
+
+  const sales = new Map<number, TopItemRow>()
+  const margins = new Map<number, MarginRow>()
+  let provisionalCount = 0 // # of in-period lines whose cost snapshot was taken at stock ≤ 0
+  for (const ln of lines) {
+    if (ln.createdAt < win.fromMs || ln.createdAt > win.toMs) continue
+    if (!inPeriod(ln.createdAt, period)) continue
+    if (ln.provisionalCost === 1) provisionalCount += 1
+    const ownerItemId = ln.itemId ?? (ln.variantId !== null ? variantOwner.get(ln.variantId) ?? null : null)
+    // best-sellers: include quick-sale lines under a synthetic bucket keyed by description.
+    if (ownerItemId !== null) {
+      const name = itemName.get(ownerItemId) ?? ''
+      const s = sales.get(ownerItemId) ?? { itemId: ownerItemId, name, qtySold: 0, salesTotal: 0 }
+      s.qtySold += ln.qty; s.salesTotal += ln.total; sales.set(ownerItemId, s)
+      // margin column: real items/variants only (quick-sale already excluded by the null guard).
+      const m = margins.get(ownerItemId) ?? { itemId: ownerItemId, name, margin: 0, qtySold: 0 }
+      m.margin += ln.total - ln.qty * ln.unitCost; m.qtySold += ln.qty; margins.set(ownerItemId, m)
+    } else if (ln.description) {
+      const key = -1 // synthetic bucket for quick-sale (sales only)
+      const s = sales.get(key) ?? { itemId: key, name: ln.description, qtySold: 0, salesTotal: 0 }
+      s.qtySold += ln.qty; s.salesTotal += ln.total; sales.set(key, s)
+    }
+  }
+
+  return {
+    bySales: [...sales.values()].sort((a, b) => b.salesTotal - a.salesTotal),
+    byMargin: [...margins.values()].sort((a, b) => b.margin - a.margin),
+    provisionalCount,
+  }
 }
