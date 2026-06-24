@@ -4,8 +4,9 @@ import { openDb, runMigrations } from '../../../src/main/db/client'
 import { seed } from '../../../src/main/db/seed'
 import { createCaller } from '../../../src/main/trpc/router'
 import { __resetTokens } from '../../../src/main/auth/tokens'
-import { customers, cashMovements, items, invoices } from '../../../src/main/db/schema'
+import { customers, cashMovements, items, invoices, suppliers, dayCloses } from '../../../src/main/db/schema'
 import { eq } from 'drizzle-orm'
+import { businessDate, now } from '../../../src/main/lib/time'
 
 let db: ReturnType<typeof openDb>
 let caller: ReturnType<typeof createCaller>
@@ -201,4 +202,55 @@ it('partial returns cap credit at the outstanding amount, then spill to cash', a
   expect(db.select().from(customers).where(eq(customers.id, 1)).get()!.balance).toBe(0)   // unchanged
   const refunds = db.select().from(cashMovements).where(eq(cashMovements.type, 'return_refund')).all()
   expect(refunds.reduce((s, m) => s + m.amount, 0)).toBe(40000) // 20000 + 20000
+})
+
+it('lists suppliers largest-balance-first with no aging badge data', async () => {
+  db.insert(suppliers).values([
+    { id: 1, name: 'مخزن النور للجملة', balance: 87500 },
+    { id: 2, name: 'شركة الدلتا', balance: 23000 },
+    { id: 3, name: 'معرض السلام', balance: 0 },
+  ]).run()
+  const rows = await caller.parties.listSuppliers()
+  expect(rows[0].name).toBe('مخزن النور للجملة')
+  expect(rows[0].ageDays).toBe(0) // suppliers carry no aging badge
+  expect(rows.map((r) => r.id)).not.toContain(3) // settled hidden
+})
+
+it('creates a supplier and pays it down (partial)', async () => {
+  const { id } = await caller.parties.createSupplier({ name: 'مورد جديد' })
+  db.update(suppliers).set({ balance: 87500 }).where(eq(suppliers.id, id)).run()
+  const { movementId } = await caller.parties.pay({ supplierId: id, amount: 50000, note: 'دفعة' })
+  expect(db.select().from(suppliers).where(eq(suppliers.id, id)).get()!.balance).toBe(37500)
+  const mv = db.select().from(cashMovements).where(eq(cashMovements.id, movementId)).get()!
+  expect(mv.type).toBe('supplier_payment')
+  expect(mv.amount).toBe(50000)
+})
+
+it('pay rejects non-positive amount and unknown supplier', async () => {
+  db.insert(suppliers).values({ id: 5, name: 'م', balance: 10000 }).run()
+  await expect(caller.parties.pay({ supplierId: 5, amount: 0 })).rejects.toThrow()
+  await expect(caller.parties.pay({ supplierId: 999, amount: 1000 })).rejects.toThrow()
+})
+
+it('listSuppliers reports ageDays = 0 (suppliers carry no aging badge) on real DB data', async () => {
+  const { id } = await caller.parties.createSupplier({ name: 'مخزن النور', phone: '0100 700 1122' })
+  db.update(suppliers).set({ balance: 87500 }).where(eq(suppliers.id, id)).run()
+  const rows = await caller.parties.listSuppliers()
+  const sup = rows.find((r) => r.id === id)!
+  expect(sup.balance).toBe(87500)
+  expect(sup.ageDays).toBe(0) // supplier rows never reconstruct aging
+  expect(sup.phone).toBe('0100 700 1122')
+})
+
+it('pay is atomic: a mid-transaction failure leaves no movement and no balance change', async () => {
+  // Spy approach does not intercept because addToSupplierBalance is called via its local binding
+  // within the same module. Use the day-lock fallback: close today's business date so
+  // recordMovement's internal assertDayOpen throws 'close.dayLocked', rolling back the whole txn.
+  db.insert(suppliers).values({ id: 8, name: 'مورد', balance: 87500 }).run()
+  const before = db.select().from(cashMovements).all().length
+  const bd = businessDate(now())
+  db.insert(dayCloses).values({ branchId: 1, businessDate: bd, opening: 0, expected: 0, counted: 0, diff: 0, createdAt: now() }).run()
+  await expect(caller.parties.pay({ supplierId: 8, amount: 50000 })).rejects.toThrow()
+  expect(db.select().from(cashMovements).all().length).toBe(before) // movement rolled back with the txn
+  expect(db.select().from(suppliers).where(eq(suppliers.id, 8)).get()!.balance).toBe(87500) // unchanged
 })

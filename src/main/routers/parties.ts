@@ -1,9 +1,9 @@
 import { z } from 'zod'
-import { and, eq, gt, ne, inArray } from 'drizzle-orm'
+import { and, eq, gt, ne, inArray, sql } from 'drizzle-orm'
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3'
 import { router, protectedProcedure } from '../trpc/trpc'
 import { appError } from '../trpc/errors'
-import { customers, invoices, cashMovements } from '../db/schema'
+import { customers, invoices, cashMovements, suppliers, purchases } from '../db/schema'
 import { now } from '../lib/time'
 import { recordMovement, addToCustomerBalance } from '../lib/cash-core'
 import { reconstructAging, customerAgeDaysFrom } from '../lib/books-math'
@@ -173,4 +173,79 @@ export const partiesRouter = router({
         return { movementId: id }
       })
     }),
+
+  listSuppliers: protectedProcedure.query(({ ctx }): LedgerRow[] => {
+    const rows = ctx.db.select().from(suppliers).where(gt(suppliers.balance, 0)).all()
+    return rows
+      .map((s) => ({
+        id: s.id, name: s.name, balance: s.balance,
+        phone: s.phone ?? null, ageDays: 0, lastNote: null as string | null,
+      }))
+      .sort((a, b) => b.balance - a.balance)
+  }),
+
+  getSupplier: protectedProcedure
+    .input(z.object({ id: z.number().int().positive() }))
+    .query(({ ctx, input }): PartyDetail => {
+      const s = ctx.db.select().from(suppliers).where(eq(suppliers.id, input.id)).get()
+      if (!s) throw appError('NOT_FOUND', 'parties.errors.supplierNotFound')
+      return { id: s.id, name: s.name, phone: s.phone ?? null, creditLimit: null, balance: s.balance, notes: s.notes ?? null }
+    }),
+
+  createSupplier: protectedProcedure
+    .input(partyInput)
+    .mutation(({ ctx, input }): { id: number } => {
+      const res = ctx.db.insert(suppliers).values({
+        name: input.name, phone: input.phone ?? null, balance: 0, notes: input.notes ?? null,
+      }).run()
+      return { id: Number(res.lastInsertRowid) }
+    }),
+
+  supplierStatement: protectedProcedure
+    .input(z.object({ id: z.number().int().positive() }))
+    .query(({ ctx, input }): StatementLine[] => {
+      const s = ctx.db.select().from(suppliers).where(eq(suppliers.id, input.id)).get()
+      if (!s) throw appError('NOT_FOUND', 'parties.errors.supplierNotFound')
+      const credits = ctx.db
+        .select({ ts: purchases.createdAt, amount: purchases.onCredit })
+        .from(purchases)
+        .where(and(eq(purchases.supplierId, input.id), gt(purchases.onCredit, 0)))
+        .all()
+      const payments = ctx.db
+        .select({ ts: cashMovements.createdAt, amount: cashMovements.amount })
+        .from(cashMovements)
+        .where(and(eq(cashMovements.type, 'supplier_payment'), eq(cashMovements.refId, input.id), eq(cashMovements.refKind, 'supplier')))
+        .all()
+      const merged: Omit<StatementLine, 'runningBalance'>[] = [
+        ...credits.map((r) => ({ ts: r.ts, kind: 'credit_purchase' as const, label: 'parties.statement.creditPurchase', amount: r.amount })),
+        ...payments.map((r) => ({ ts: r.ts, kind: 'payment' as const, label: 'parties.statement.payment', amount: -r.amount })),
+      ].sort((a, b) => a.ts - b.ts)
+      let running = 0
+      return merged.map((m) => { running += m.amount; return { ...m, runningBalance: running } })
+    }),
+
+  pay: protectedProcedure
+    .input(z.object({
+      supplierId: z.number().int().positive(),
+      amount: z.number().int().positive(),
+      note: z.string().optional(),
+    }))
+    .mutation(({ ctx, input }): { movementId: number } => {
+      const ts = now()
+      return ctx.db.transaction((tx) => {
+        // No explicit day guard: recordMovement calls assertDayOpen internally.
+        const s = tx.select().from(suppliers).where(eq(suppliers.id, input.supplierId)).get()
+        if (!s) throw appError('NOT_FOUND', 'parties.errors.supplierNotFound')
+        const { id } = recordMovement(tx as any, {
+          branchId: 1, type: 'supplier_payment', amount: input.amount,
+          refKind: 'supplier', refId: input.supplierId, note: input.note, createdAt: ts,
+        })
+        addToSupplierBalance(tx as any, input.supplierId, -input.amount)
+        return { movementId: id }
+      })
+    }),
 })
+
+export function addToSupplierBalance(db: BetterSQLite3Database<any>, supplierId: number, delta: number): void {
+  db.update(suppliers).set({ balance: sql`${suppliers.balance} + ${delta}` }).where(eq(suppliers.id, supplierId)).run()
+}
