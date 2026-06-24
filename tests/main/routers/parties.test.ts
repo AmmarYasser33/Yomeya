@@ -1,10 +1,10 @@
 // tests/main/routers/parties.test.ts  (credit/mixed-sale portion — more specs appended in later tasks)
-import { it, expect, beforeEach } from 'vitest'
+import { it, expect, beforeEach, vi } from 'vitest'
 import { openDb, runMigrations } from '../../../src/main/db/client'
 import { seed } from '../../../src/main/db/seed'
 import { createCaller } from '../../../src/main/trpc/router'
 import { __resetTokens } from '../../../src/main/auth/tokens'
-import { customers, cashMovements, items } from '../../../src/main/db/schema'
+import { customers, cashMovements, items, invoices } from '../../../src/main/db/schema'
 import { eq } from 'drizzle-orm'
 
 let db: ReturnType<typeof openDb>
@@ -59,4 +59,97 @@ it('rejects when paid_cash + on_credit != total', async () => {
       branchId: 1, customerId: 1, lines: [line], paidCash: 3000, onCredit: 3000,
     }),
   ).rejects.toThrow()
+})
+
+it('lists customers sorted largest-balance-first with derived age', async () => {
+  db.insert(customers).values([
+    { id: 2, name: 'أم محمد', balance: 27500 },
+    { id: 3, name: 'مسدد', balance: 0 },
+  ]).run()
+  await caller.pos.saveSale({
+    branchId: 1, customerId: 1, lines: [{ itemId: 1, qty: 1, unitPrice: 45000 }], paidCash: 0, onCredit: 45000,
+  })
+  const rows = await caller.parties.listCustomers()
+  expect(rows[0].name).toBe('الحاج سامي') // 45000, the largest
+  expect(rows[0].balance).toBe(45000)
+  expect(rows.map((r) => r.id)).not.toContain(3) // settled customers are hidden from the ledger list
+})
+
+it('creates a customer at zero balance', async () => {
+  const { id } = await caller.parties.createCustomer({ name: 'زبون جديد', phone: '0100 000 0000' })
+  const c = await caller.parties.getCustomer({ id })
+  expect(c.name).toBe('زبون جديد')
+  expect(c.balance).toBe(0)
+  expect(c.phone).toBe('0100 000 0000')
+})
+
+it('builds a chronological statement with a running balance', async () => {
+  await caller.pos.saveSale({
+    branchId: 1, customerId: 1, lines: [{ itemId: 1, qty: 1, unitPrice: 32000 }], paidCash: 0, onCredit: 32000,
+  })
+  await caller.pos.saveSale({
+    branchId: 1, customerId: 1, lines: [{ itemId: 1, qty: 1, unitPrice: 23000 }], paidCash: 0, onCredit: 23000,
+  })
+  await caller.parties.collect({ customerId: 1, amount: 10000 })
+  const st = await caller.parties.customerStatement({ id: 1 })
+  expect(st).toHaveLength(3)
+  expect(st[0].kind).toBe('credit_sale')
+  expect(st[2].kind).toBe('payment')
+  expect(st[2].amount).toBe(-10000)
+  expect(st[2].runningBalance).toBe(45000) // 32000 + 23000 - 10000
+})
+
+it('collect writes a customer_payment movement and lowers the balance (partial = norm)', async () => {
+  await caller.pos.saveSale({
+    branchId: 1, customerId: 1, lines: [{ itemId: 1, qty: 1, unitPrice: 45000 }], paidCash: 0, onCredit: 45000,
+  })
+  const { movementId } = await caller.parties.collect({ customerId: 1, amount: 30000, note: 'سداد جزئي' })
+  expect(movementId).toBeGreaterThan(0)
+  expect(db.select().from(customers).where(eq(customers.id, 1)).get()!.balance).toBe(15000)
+  const mv = db.select().from(cashMovements).where(eq(cashMovements.id, movementId)).get()!
+  expect(mv.type).toBe('customer_payment')
+  expect(mv.amount).toBe(30000)
+})
+
+it('collect rejects a non-positive amount', async () => {
+  await caller.pos.saveSale({
+    branchId: 1, customerId: 1, lines: [{ itemId: 1, qty: 1, unitPrice: 45000 }], paidCash: 0, onCredit: 45000,
+  })
+  await expect(caller.parties.collect({ customerId: 1, amount: 0 })).rejects.toThrow()
+})
+
+it('collect rejects an unknown customer', async () => {
+  await expect(caller.parties.collect({ customerId: 999, amount: 5000 })).rejects.toThrow()
+})
+
+it('derives ageDays from the oldest still-open invoice after a partial collection (real DB)', async () => {
+  // Insert two dated credit invoices directly (35 and 10 days old), bypassing now()-stamped saveSale.
+  const day = 86_400_000
+  const t35 = Date.now() - 35 * day
+  const t10 = Date.now() - 10 * day
+  db.insert(invoices).values([
+    { branchId: 1, no: 101, kind: 'sale', customerId: 1, subtotal: 32000, total: 32000, paidCash: 0, onCredit: 32000, createdAt: t35 },
+    { branchId: 1, no: 102, kind: 'sale', customerId: 1, subtotal: 23000, total: 23000, paidCash: 0, onCredit: 23000, createdAt: t10 },
+  ]).run()
+  db.update(customers).set({ balance: 55000 }).where(eq(customers.id, 1)).run()
+  // Collect 40000: clears the 35-day invoice (32000) and 8000 of the 10-day one -> oldest open is now 10 days.
+  await caller.parties.collect({ customerId: 1, amount: 40000 })
+  const rows = await caller.parties.listCustomers()
+  const sami = rows.find((r) => r.id === 1)!
+  expect(sami.balance).toBe(15000)
+  expect(sami.ageDays).toBe(10) // oldest still-open invoice is the 10-day one, the 35-day one is cleared
+})
+
+it('collect is atomic: a mid-transaction failure leaves no movement and no balance change', async () => {
+  await caller.pos.saveSale({
+    branchId: 1, customerId: 1, lines: [{ itemId: 1, qty: 1, unitPrice: 45000 }], paidCash: 0, onCredit: 45000,
+  })
+  const before = db.select().from(cashMovements).all().length
+  // Force the balance write to fail mid-txn by stubbing addToCustomerBalance to throw.
+  const cashCore = await import('../../../src/main/lib/cash-core')
+  const spy = vi.spyOn(cashCore, 'addToCustomerBalance').mockImplementation(() => { throw new Error('boom') })
+  await expect(caller.parties.collect({ customerId: 1, amount: 30000 })).rejects.toThrow()
+  spy.mockRestore()
+  expect(db.select().from(cashMovements).all().length).toBe(before) // movement rolled back with the txn
+  expect(db.select().from(customers).where(eq(customers.id, 1)).get()!.balance).toBe(45000) // unchanged
 })
