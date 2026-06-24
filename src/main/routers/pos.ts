@@ -49,12 +49,13 @@ export const saleDraftSchema = z.object({
   discountValue: z.number().int().nonnegative().optional(),
   lines: z.array(saleLineSchema).min(1),
 })
-  // Phase-1 cash-only pin. The credit fields EXIST in the type and the money leg is wired in
-  // saveSale; Phase 2 edits ONLY these .refine() calls (removes the cash-only pin, adds the single
-  // onCredit > 0 ⇒ customerId != null rule). Balance (paidCash + onCredit === total) is NOT a refine —
-  // `total` is not a schema field; the body below computes it and throws pos.errors.unbalanced.
-  .refine((d) => d.onCredit === 0, { message: 'pos.cashOnly', path: ['onCredit'] })
-  .refine((d) => d.customerId == null, { message: 'pos.cashOnly', path: ['customerId'] })
+  // Balance is enforced in Plan 1's saveSale BODY (it computes `total` and throws pos.errors.unbalanced).
+  // `total` is NOT a schema field, so it cannot be a .refine() predicate. Phase 2 replaces the two
+  // cash-only pins with ONE refine — credit requires a customer:
+  .refine((d) => d.onCredit === 0 || d.customerId != null, {
+    message: 'pos.errors.creditNeedsCustomer', // appended to the pos namespace in V2.1-4
+    path: ['customerId'],
+  })
 
 const returnDraftSchema = z.object({
   branchId: z.number().int().positive(),
