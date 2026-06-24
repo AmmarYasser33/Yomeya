@@ -7,6 +7,7 @@ import { closeRouter } from '../routers/close'
 import { backupRouter } from '../services/backup'
 import { licenseRouter } from '../services/license'
 import { partiesRouter } from '../routers/parties'
+import { reportsRouter } from '../routers/reports'
 import type { Ctx } from './context'
 
 export { router, publicProcedure, protectedProcedure } from './trpc'
@@ -20,6 +21,7 @@ export const appRouter = router({
   backup: backupRouter,
   license: licenseRouter,
   parties: partiesRouter,
+  reports: reportsRouter,
 })
 export type AppRouter = typeof appRouter
 export function createCaller(ctx: Ctx): ReturnType<typeof appRouter.createCaller> {
