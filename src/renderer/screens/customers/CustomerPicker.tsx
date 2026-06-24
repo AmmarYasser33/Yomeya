@@ -1,0 +1,101 @@
+import { useState } from 'react'
+import { Input, Button } from '../../components'
+import { t } from '../../i18n'
+import { trpc } from '../../lib/trpc'
+
+export function CustomerPicker({ open, onPick, onClose }: {
+  open: boolean
+  onPick: (id: number, name: string) => void
+  onClose: () => void
+}) {
+  const { data: rows = [] } = trpc.parties.listCustomers.useQuery(undefined, { enabled: open })
+  const [q, setQ] = useState('')
+  if (!open) return null
+  const norm = q.trim()
+  const filtered = rows.filter((r) => r.name.includes(norm) || (r.phone ?? '').includes(norm))
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      style={{
+        position: 'fixed',
+        inset: 0,
+        zIndex: 50,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        background: 'rgba(28,22,12,0.42)',
+      }}
+    >
+      <div
+        style={{
+          background: 'var(--surface-card)',
+          borderRadius: 'var(--radius-lg)',
+          boxShadow: 'var(--shadow-lg)',
+          padding: '28px 32px',
+          width: 480,
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 16,
+          maxHeight: '70vh',
+        }}
+        dir="rtl"
+      >
+        <h3
+          style={{
+            fontFamily: 'var(--font-ui)',
+            fontSize: 'var(--text-xl)',
+            fontWeight: 'var(--weight-bold)',
+            color: 'var(--text-strong)',
+            margin: 0,
+          }}
+        >
+          {t('parties.pickerTitle')}
+        </h3>
+        <Input
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder={t('parties.pickerSearch')}
+          autoFocus
+        />
+        <ul
+          style={{
+            listStyle: 'none',
+            margin: 0,
+            padding: 0,
+            overflowY: 'auto',
+            flex: 1,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 4,
+          }}
+        >
+          {filtered.map((r) => (
+            <li key={r.id}>
+              <button
+                onClick={() => onPick(r.id, r.name)}
+                style={{
+                  width: '100%',
+                  textAlign: 'start',
+                  fontFamily: 'var(--font-ui)',
+                  fontSize: 'var(--text-md)',
+                  color: 'var(--text-body)',
+                  background: 'var(--surface-sunken)',
+                  border: '1px solid var(--border-subtle)',
+                  borderRadius: 'var(--radius-md)',
+                  padding: '10px 14px',
+                  cursor: 'pointer',
+                }}
+              >
+                {r.name}{r.phone ? ` — ${r.phone}` : ''}
+              </button>
+            </li>
+          ))}
+        </ul>
+        <Button variant="secondary" onClick={onClose}>
+          {t('parties.cancel')}
+        </Button>
+      </div>
+    </div>
+  )
+}

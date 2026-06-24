@@ -16,6 +16,8 @@ export interface LedgerCardProps {
   /** Small note line, e.g. last activity. */
   lastNote?: React.ReactNode
   onAction?: () => void
+  /** Click the whole card to open the statement. */
+  onClick?: () => void
   style?: React.CSSProperties
 }
 
@@ -27,6 +29,7 @@ export function LedgerCard({
   phone,
   lastNote,
   onAction,
+  onClick,
   style = {},
 }: LedgerCardProps): React.JSX.Element {
   const isCustomer = type === 'customer'
@@ -36,6 +39,7 @@ export function LedgerCard({
 
   return (
     <div
+      onClick={onClick}
       style={{
         display: 'flex',
         flexDirection: 'column',
@@ -47,6 +51,7 @@ export function LedgerCard({
         padding: '18px 20px',
         width: '100%',
         boxSizing: 'border-box',
+        cursor: onClick ? 'pointer' : undefined,
         ...style,
       }}
     >
