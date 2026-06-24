@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm'
 import type { openDb } from '../db/client'
 import { businessDate } from '../lib/time'
 import { invoices, invoiceLines, cashMovements, stockAdjustments, items, variants } from '../db/schema'
-import type { Pnl, DaySummary, TopItemsResult, TopItemRow, MarginRow, ReportPeriod } from './types'
+import type { Pnl, DaySummary, TopItemsResult, TopItemRow, MarginRow, ReportPeriod, LowStockRow } from './types'
 
 type Db = ReturnType<typeof openDb>
 
@@ -154,4 +154,29 @@ export function topItems(db: Db, period: ReportPeriod): TopItemsResult {
     byMargin: [...margins.values()].sort((a, b) => b.margin - a.margin),
     provisionalCount,
   }
+}
+
+export function lowStock(db: Db): LowStockRow[] {
+  const out: LowStockRow[] = []
+  for (const it of db
+    .select({ id: items.id, name: items.name, qty: items.qty, reorder: items.reorderLevel, type: items.type })
+    .from(items)
+    .where(eq(items.isActive, 1))
+    .all()) {
+    if (it.type === 'simple' && it.qty <= it.reorder)
+      out.push({ level: 'item', itemId: it.id, variantId: null, name: it.name, qty: it.qty, reorderLevel: it.reorder })
+  }
+  const itemName = new Map<number, string>()
+  for (const it of db.select({ id: items.id, name: items.name }).from(items).all()) itemName.set(it.id, it.name)
+  for (const v of db
+    .select({ id: variants.id, itemId: variants.itemId, size: variants.size, color: variants.color, qty: variants.qty, reorder: variants.reorderLevel })
+    .from(variants)
+    .all()) {
+    const reorder = v.reorder ?? 0
+    if (v.qty <= reorder) {
+      const label = [itemName.get(v.itemId) ?? '', v.size, v.color].filter(Boolean).join(' ')
+      out.push({ level: 'variant', itemId: v.itemId, variantId: v.id, name: label, qty: v.qty, reorderLevel: reorder })
+    }
+  }
+  return out
 }
