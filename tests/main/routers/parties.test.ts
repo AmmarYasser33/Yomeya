@@ -153,3 +153,52 @@ it('collect is atomic: a mid-transaction failure leaves no movement and no balan
   expect(db.select().from(cashMovements).all().length).toBe(before) // movement rolled back with the txn
   expect(db.select().from(customers).where(eq(customers.id, 1)).get()!.balance).toBe(45000) // unchanged
 })
+
+// Credit/mixed returns route credit-first to the book, the remainder to cash.
+
+it('full credit return: shrinks the book, no cash leaves the drawer', async () => {
+  await caller.pos.saveSale({ branchId: 1, customerId: 1, paidCash: 0, onCredit: 40000,
+    lines: [{ itemId: 1, qty: 2, unitPrice: 20000 }] })
+  expect(db.select().from(customers).where(eq(customers.id, 1)).get()!.balance).toBe(40000)
+
+  const { invoice } = await caller.pos.saveReturn({ branchId: 1, refInvoiceId: 1, lines: [{ itemId: 1, qty: 2 }] })
+  expect(invoice.total).toBe(-40000)
+  expect(invoice.onCredit).toBe(-40000)        // whole refund routed to the book
+  expect(invoice.paidCash).toBe(0)
+  expect(db.select().from(customers).where(eq(customers.id, 1)).get()!.balance).toBe(0)
+  expect(db.select().from(cashMovements).where(eq(cashMovements.type, 'return_refund')).all()).toHaveLength(0)
+
+  const stmt = await caller.parties.customerStatement({ id: 1 })
+  expect(stmt.find((l) => l.kind === 'credit_return')!.amount).toBe(-40000)
+  expect(stmt.at(-1)!.runningBalance).toBe(0)  // sale +40000 then return -40000 (order-independent)
+})
+
+it('mixed return: credit part shrinks the book FIRST, the rest refunds cash', async () => {
+  await caller.pos.saveSale({ branchId: 1, customerId: 1, paidCash: 15000, onCredit: 25000,
+    lines: [{ itemId: 1, qty: 2, unitPrice: 20000 }] })
+  expect(db.select().from(customers).where(eq(customers.id, 1)).get()!.balance).toBe(25000)
+
+  const { invoice } = await caller.pos.saveReturn({ branchId: 1, refInvoiceId: 1, lines: [{ itemId: 1, qty: 2 }] })
+  expect(invoice.onCredit).toBe(-25000)        // credit-first: caps at the 25000 outstanding
+  expect(invoice.paidCash).toBe(-15000)        // remainder as cash
+  expect(invoice.total).toBe(-40000)           // CHECK paidCash + on_credit = total holds
+  expect(db.select().from(customers).where(eq(customers.id, 1)).get()!.balance).toBe(0)
+  expect(db.select().from(cashMovements).where(eq(cashMovements.type, 'return_refund')).get()!.amount).toBe(15000)
+})
+
+it('partial returns cap credit at the outstanding amount, then spill to cash', async () => {
+  await caller.pos.saveSale({ branchId: 1, customerId: 1, paidCash: 40000, onCredit: 20000,
+    lines: [{ itemId: 1, qty: 3, unitPrice: 20000 }] })          // total 60000
+  // first return (2 units -> 40000): 20000 exhausts the credit, 20000 spills to cash
+  const r1 = (await caller.pos.saveReturn({ branchId: 1, refInvoiceId: 1, lines: [{ itemId: 1, qty: 2 }] })).invoice
+  expect(r1.onCredit).toBe(-20000)
+  expect(r1.paidCash).toBe(-20000)
+  expect(db.select().from(customers).where(eq(customers.id, 1)).get()!.balance).toBe(0)
+  // second return (1 unit -> 20000): no credit remains, all cash
+  const r2 = (await caller.pos.saveReturn({ branchId: 1, refInvoiceId: 1, lines: [{ itemId: 1, qty: 1 }] })).invoice
+  expect(r2.onCredit).toBe(0)
+  expect(r2.paidCash).toBe(-20000)
+  expect(db.select().from(customers).where(eq(customers.id, 1)).get()!.balance).toBe(0)   // unchanged
+  const refunds = db.select().from(cashMovements).where(eq(cashMovements.type, 'return_refund')).all()
+  expect(refunds.reduce((s, m) => s + m.amount, 0)).toBe(40000) // 20000 + 20000
+})
