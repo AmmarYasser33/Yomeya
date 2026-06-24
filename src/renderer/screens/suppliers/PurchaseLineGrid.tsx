@@ -39,7 +39,7 @@ export function PurchaseLineGrid() {
         <Input
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder={t('parties.colSupplier')}
+          placeholder={t('parties.searchItem')}
         />
         <Input
           value={qty}

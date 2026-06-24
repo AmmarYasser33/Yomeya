@@ -73,7 +73,7 @@ export function NewSupplierModal({ open, onClose }: { open: boolean; onClose: ()
             disabled={name.trim().length === 0 || create.isPending}
             onClick={() => create.mutate({ name: name.trim(), phone: phone.trim() || undefined })}
           >
-            {t('parties.saveCustomer')}
+            {t('parties.saveSupplier')}
           </Button>
         </div>
       </div>

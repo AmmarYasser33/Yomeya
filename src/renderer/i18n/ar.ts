@@ -359,6 +359,8 @@ export const dict = {
     purchasesTitle: 'فواتير الشراء',
     newPurchase: 'فاتورة شراء جديدة',
     colSupplier: 'المورد',
+    searchItem: 'ابحث عن صنف',
+    saveSupplier: 'سجّل المورد',
     colTotal: 'الإجمالي',
     colPay: 'الدفع',
     purchaseHint: 'كل فاتورة بتحدّث الكمية ومتوسط تكلفة الصنف تلقائيًا — وضع الإدخال السريع: صنف ← كمية ← سعر ← Enter.',
