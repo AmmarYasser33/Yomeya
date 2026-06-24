@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm'
 import type { openDb } from '../db/client'
 import { businessDate } from '../lib/time'
 import { invoices, invoiceLines, cashMovements, stockAdjustments } from '../db/schema'
-import type { Pnl } from './types'
+import type { Pnl, DaySummary } from './types'
 
 type Db = ReturnType<typeof openDb>
 
@@ -48,4 +48,45 @@ export function monthlyPnl(db: Db, month: string): Pnl {
   const grossProfit = sales - cogs
   const netProfit = grossProfit - expenses - shrinkage
   return { month, sales, cogs, grossProfit, expenses, shrinkage, netProfit, ownerDraw, provisionalCount, provisionalSubtotal }
+}
+
+const OUTFLOW = new Set(['purchase_cash', 'supplier_payment', 'expense', 'owner_draw', 'return_refund'])
+
+// A reversal already stores a negative amount; otherwise outflows are negative, inflows positive.
+function signedAmount(type: string, amount: number, reversesMovementId: number | null): number {
+  if (reversesMovementId !== null) return amount       // reversal is pre-signed
+  return OUTFLOW.has(type) ? -amount : amount
+}
+
+export function daySummary(db: Db, date: string): DaySummary {
+  let sales = 0, invoiceCount = 0, newCredit = 0
+  for (const inv of db.select({ total: invoices.total, onCredit: invoices.onCredit, createdAt: invoices.createdAt }).from(invoices).all()) {
+    if (businessDate(inv.createdAt) !== date) continue
+    sales += inv.total
+    invoiceCount += 1
+    newCredit += inv.onCredit
+  }
+
+  let cogs = 0
+  for (const row of db
+    .select({ qty: invoiceLines.qty, unitCost: invoiceLines.unitCost, createdAt: invoices.createdAt })
+    .from(invoiceLines)
+    .innerJoin(invoices, eq(invoiceLines.invoiceId, invoices.id))
+    .all())
+    if (businessDate(row.createdAt) === date) cogs += row.qty * row.unitCost
+
+  let expenses = 0, cashIn = 0, cashOut = 0, drawerBalance = 0
+  for (const mv of db
+    .select({ type: cashMovements.type, amount: cashMovements.amount, reverses: cashMovements.reversesMovementId, createdAt: cashMovements.createdAt })
+    .from(cashMovements).all()) {
+    const bd = businessDate(mv.createdAt)
+    const signed = signedAmount(mv.type, mv.amount, mv.reverses)
+    if (bd <= date) drawerBalance += signed
+    if (bd !== date) continue
+    if (mv.type === 'expense') expenses += mv.amount
+    if (signed >= 0) cashIn += signed
+    else cashOut += -signed
+  }
+
+  return { date, sales, invoiceCount, grossProfit: sales - cogs, newCredit, expenses, cashIn, cashOut, drawerBalance }
 }
