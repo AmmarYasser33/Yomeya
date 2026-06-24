@@ -5,6 +5,7 @@ import { seed } from '../../../src/main/db/seed'
 import { createCaller } from '../../../src/main/trpc/router'
 import { __resetTokens } from '../../../src/main/auth/tokens'
 import { customers, cashMovements, items, invoices, suppliers, dayCloses } from '../../../src/main/db/schema'
+import { purchases, purchaseLines } from '../../../src/main/db/schema'
 import { eq } from 'drizzle-orm'
 import { businessDate, now } from '../../../src/main/lib/time'
 
@@ -253,4 +254,79 @@ it('pay is atomic: a mid-transaction failure leaves no movement and no balance c
   await expect(caller.parties.pay({ supplierId: 8, amount: 50000 })).rejects.toThrow()
   expect(db.select().from(cashMovements).all().length).toBe(before) // movement rolled back with the txn
   expect(db.select().from(suppliers).where(eq(suppliers.id, 8)).get()!.balance).toBe(87500) // unchanged
+})
+
+// savePurchase: weighted-average cost update + bulk-to-base conversion, all inside one atomic txn.
+
+it('updates weighted-average cost and qty per purchase line inside one txn', async () => {
+  // item id 1 from beforeEach: qty 10, costAvg 12000
+  // buy 10 @ 13000 each -> total 130000 -> newAvg = (10*12000 + 10*13000)/20 = 12500
+  await caller.parties.savePurchase({
+    branchId: 1, lines: [{ itemId: 1, qty: 10, lineTotal: 130000 }],
+    total: 130000, paidCash: 130000, onCredit: 0,
+  } as any)
+  const it1 = db.select().from(items).where(eq(items.id, 1)).get()!
+  expect(it1.qty).toBe(20)
+  expect(it1.costAvg).toBe(12500)
+  const moves = db.select().from(cashMovements).all()
+  expect(moves.some((m) => m.type === 'purchase_cash' && m.amount === 130000)).toBe(true)
+})
+
+it('uses incoming cost as the new average when current qty is zero', async () => {
+  db.update(items).set({ qty: 0, costAvg: 9999 }).where(eq(items.id, 1)).run()
+  await caller.parties.savePurchase({
+    branchId: 1, lines: [{ itemId: 1, qty: 5, lineTotal: 20000 }],
+    total: 20000, paidCash: 20000, onCredit: 0,
+  } as any)
+  const it1 = db.select().from(items).where(eq(items.id, 1)).get()!
+  expect(it1.costAvg).toBe(4000) // 20000/5, incoming wins
+  expect(it1.qty).toBe(5)
+})
+
+it('converts bulk units to base before averaging', async () => {
+  // item with bulkFactor 12; current qty 0
+  db.insert(items).values({
+    id: 2, branchId: 1, name: 'شاي', searchName: 'شاي', type: 'simple',
+    unit: 'علبة', bulkUnit: 'كرتونة', bulkFactor: 12, price: 4000, costAvg: 0, qty: 0, reorderLevel: 0, isActive: 1,
+  }).run()
+  // buy 2 cartons, total 28800 -> 24 pieces @ 1200/piece (paid cash: this spec exercises
+  // bulk-to-base conversion, so it funds with cash to satisfy the credit-needs-supplier refine)
+  await caller.parties.savePurchase({
+    branchId: 1, lines: [{ itemId: 2, qty: 2, lineTotal: 28800 }],
+    total: 28800, paidCash: 28800, onCredit: 0,
+  } as any)
+  const it2 = db.select().from(items).where(eq(items.id, 2)).get()!
+  expect(it2.qty).toBe(24)
+  expect(it2.costAvg).toBe(1200)
+})
+
+it('raises the supplier balance for a credit purchase', async () => {
+  db.insert(suppliers).values({ id: 7, name: 'مخزن', balance: 0 }).run()
+  await caller.parties.savePurchase({
+    branchId: 1, supplierId: 7, lines: [{ itemId: 1, qty: 1, lineTotal: 13000 }],
+    total: 13000, paidCash: 0, onCredit: 13000,
+  } as any)
+  expect(db.select().from(suppliers).where(eq(suppliers.id, 7)).get()!.balance).toBe(13000)
+})
+
+it('reserves no counter and writes nothing when a line references a missing item (atomicity)', async () => {
+  const before = db.select().from(purchases).all().length
+  await expect(caller.parties.savePurchase({
+    branchId: 1, lines: [{ itemId: 4242, qty: 1, lineTotal: 1000 }],
+    total: 1000, paidCash: 1000, onCredit: 0,
+  } as any)).rejects.toThrow()
+  expect(db.select().from(purchases).all().length).toBe(before)
+  expect(db.select().from(purchaseLines).all()).toHaveLength(0)
+  expect(db.select().from(cashMovements).all()).toHaveLength(0)
+})
+
+it('rejects when paid_cash + on_credit != total and when credit has no supplier', async () => {
+  await expect(caller.parties.savePurchase({
+    branchId: 1, lines: [{ itemId: 1, qty: 1, lineTotal: 13000 }],
+    total: 13000, paidCash: 3000, onCredit: 3000,
+  } as any)).rejects.toThrow()
+  await expect(caller.parties.savePurchase({
+    branchId: 1, lines: [{ itemId: 1, qty: 1, lineTotal: 13000 }],
+    total: 13000, paidCash: 0, onCredit: 13000,
+  } as any)).rejects.toThrow()
 })

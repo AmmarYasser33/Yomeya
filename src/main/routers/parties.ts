@@ -3,10 +3,10 @@ import { and, eq, gt, ne, inArray, sql } from 'drizzle-orm'
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3'
 import { router, protectedProcedure } from '../trpc/trpc'
 import { appError } from '../trpc/errors'
-import { customers, invoices, cashMovements, suppliers, purchases } from '../db/schema'
-import { now } from '../lib/time'
-import { recordMovement, addToCustomerBalance } from '../lib/cash-core'
-import { reconstructAging, customerAgeDaysFrom } from '../lib/books-math'
+import { customers, invoices, cashMovements, suppliers, purchases, purchaseLines, items, variants } from '../db/schema'
+import { now, businessDate } from '../lib/time'
+import { recordMovement, addToCustomerBalance, assertDayOpen, bumpCounter } from '../lib/cash-core'
+import { reconstructAging, customerAgeDaysFrom, weightedAvg, toBaseUnit } from '../lib/books-math'
 
 export type LedgerRow = {
   id: number
@@ -73,6 +73,29 @@ function ageDaysByCustomer(db: BetterSQLite3Database<any>, customerIds: number[]
   }
   return ages
 }
+
+const purchaseLineSchema = z.object({
+  itemId: z.number().int().positive().optional(),
+  variantId: z.number().int().positive().optional(),
+  qty: z.number().int().positive(),
+  lineTotal: z.number().int().nonnegative(),
+}).refine((l) => (l.itemId == null) !== (l.variantId == null), {
+  message: 'parties.errors.lineTarget',
+})
+
+const purchaseDraftSchema = z.object({
+  branchId: z.number().int().positive(),
+  supplierId: z.number().int().positive().optional(),
+  lines: z.array(purchaseLineSchema).min(1),
+  total: z.number().int().nonnegative(),
+  paidCash: z.number().int().nonnegative(),
+  onCredit: z.number().int().nonnegative(),
+})
+  .refine((d) => d.paidCash + d.onCredit === d.total, { message: 'parties.errors.unbalanced', path: ['total'] })
+  .refine((d) => d.onCredit === 0 || d.supplierId != null, { message: 'parties.errors.creditNeedsSupplier', path: ['supplierId'] })
+
+export type PurchaseLine = z.infer<typeof purchaseLineSchema>
+export type PurchaseDraft = z.infer<typeof purchaseDraftSchema>
 
 export const partiesRouter = router({
   listCustomers: protectedProcedure.query(({ ctx }): LedgerRow[] => {
@@ -242,6 +265,56 @@ export const partiesRouter = router({
         })
         addToSupplierBalance(tx as any, input.supplierId, -input.amount)
         return { movementId: id }
+      })
+    }),
+
+  savePurchase: protectedProcedure
+    .input(purchaseDraftSchema)
+    .mutation(({ ctx, input }): { purchase: { id: number; no: number } } => {
+      const ts = now()
+      return ctx.db.transaction((tx) => {
+        // savePurchase writes non-movement rows (purchases/purchase_lines) before any
+        // movement, so guard the day explicitly here (recordMovement guards only its own write).
+        assertDayOpen(tx as any, input.branchId, businessDate(ts))
+        const no = bumpCounter(tx as any, input.branchId, 'purchase')
+        const pRes = tx.insert(purchases).values({
+          branchId: input.branchId, no, supplierId: input.supplierId ?? null,
+          total: input.total, paidCash: input.paidCash, onCredit: input.onCredit, createdAt: ts,
+        }).run()
+        const purchaseId = Number(pRes.lastInsertRowid)
+
+        for (const line of input.lines) {
+          if (line.variantId != null) {
+            const v = tx.select().from(variants).where(eq(variants.id, line.variantId)).get()
+            if (!v) throw appError('NOT_FOUND', 'parties.errors.variantNotFound')
+            // variants are always in base units (no bulk on variants)
+            const { qtyBase, unitCostBase } = toBaseUnit(line.qty, line.lineTotal, null)
+            const newAvg = weightedAvg(v.qty, v.costAvg, qtyBase, unitCostBase)
+            tx.insert(purchaseLines).values({
+              purchaseId, variantId: line.variantId, qty: qtyBase, unitCost: unitCostBase, total: line.lineTotal,
+            }).run()
+            tx.update(variants).set({ qty: v.qty + qtyBase, costAvg: newAvg }).where(eq(variants.id, line.variantId)).run()
+          } else {
+            const item = tx.select().from(items).where(eq(items.id, line.itemId!)).get()
+            if (!item) throw appError('NOT_FOUND', 'parties.errors.itemNotFound')
+            const { qtyBase, unitCostBase } = toBaseUnit(line.qty, line.lineTotal, item.bulkFactor ?? null)
+            const newAvg = weightedAvg(item.qty, item.costAvg, qtyBase, unitCostBase)
+            tx.insert(purchaseLines).values({
+              purchaseId, itemId: line.itemId, qty: qtyBase, unitCost: unitCostBase, total: line.lineTotal,
+            }).run()
+            tx.update(items).set({ qty: item.qty + qtyBase, costAvg: newAvg }).where(eq(items.id, line.itemId!)).run()
+          }
+        }
+
+        if (input.paidCash > 0) {
+          recordMovement(tx as any, {
+            branchId: input.branchId, type: 'purchase_cash', amount: input.paidCash,
+            refKind: 'purchase', refId: purchaseId, createdAt: ts,
+          })
+        }
+        if (input.onCredit > 0) addToSupplierBalance(tx as any, input.supplierId!, input.onCredit)
+
+        return { purchase: { id: purchaseId, no } }
       })
     }),
 })
