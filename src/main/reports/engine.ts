@@ -1,8 +1,9 @@
 import { eq } from 'drizzle-orm'
 import type { openDb } from '../db/client'
 import { businessDate } from '../lib/time'
-import { invoices, invoiceLines, cashMovements, stockAdjustments, items, variants } from '../db/schema'
-import type { Pnl, DaySummary, TopItemsResult, TopItemRow, MarginRow, ReportPeriod, LowStockRow } from './types'
+import { reconstructAging } from '../lib/books-math'
+import { invoices, invoiceLines, cashMovements, stockAdjustments, items, variants, customers } from '../db/schema'
+import type { Pnl, DaySummary, TopItemsResult, TopItemRow, MarginRow, ReportPeriod, LowStockRow, AgingRow } from './types'
 
 type Db = ReturnType<typeof openDb>
 
@@ -179,4 +180,37 @@ export function lowStock(db: Db): LowStockRow[] {
     }
   }
   return out
+}
+
+const DAY_MS = 86_400_000
+
+export function debtAging(db: Db, asOfMs: number): AgingRow[] {
+  const out: AgingRow[] = []
+  for (const c of db.select({ id: customers.id, name: customers.name, balance: customers.balance }).from(customers).all()) {
+    if (c.balance <= 0) continue
+
+    // Every credit-side invoice for this customer; return invoices carry negative on_credit and are
+    // netted by reconstructAging exactly as the customer-balance invariant nets them.
+    const creditInvoices = db
+      .select({ id: invoices.id, createdAt: invoices.createdAt, onCredit: invoices.onCredit })
+      .from(invoices)
+      .where(eq(invoices.customerId, c.id))
+      .all()
+      .filter((r) => r.onCredit !== 0)
+
+    // The payment lump: customer_payment movements for this customer.
+    const payments: { amount: number }[] = []
+    for (const mv of db
+      .select({ amount: cashMovements.amount, refId: cashMovements.refId, refKind: cashMovements.refKind, type: cashMovements.type })
+      .from(cashMovements)
+      .all())
+      if (mv.type === 'customer_payment' && mv.refKind === 'customer' && mv.refId === c.id) payments.push({ amount: mv.amount })
+
+    const open = reconstructAging(creditInvoices, payments) // oldest-first, outstanding > 0
+    const oldest = open[0] ?? null
+    const oldestUnpaidMs = oldest ? oldest.createdAt : null
+    const ageDays = oldestUnpaidMs !== null ? Math.max(0, Math.floor((asOfMs - oldestUnpaidMs) / DAY_MS)) : 0
+    out.push({ customerId: c.id, name: c.name, balance: c.balance, oldestUnpaidMs, ageDays })
+  }
+  return out.sort((a, b) => (b.ageDays - a.ageDays))
 }
