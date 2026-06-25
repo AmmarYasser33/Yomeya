@@ -2,6 +2,7 @@ import * as React from 'react'
 import { useSaleStore } from '../../stores/sale'
 import { invoiceSubtotal, discountAmount } from '../../../main/lib/sale-math'
 import { t } from '../../i18n'
+import { appErrorMessage } from '../../lib/appError'
 import { KEYMAP } from '../../../main/lib/keymap'
 import {
   SearchBarcodeInput,
@@ -196,7 +197,7 @@ export function SaleScreen(): React.JSX.Element {
       clear()
       flash({ tone: 'success', title: t('pos.saved') })
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : t('common.error')
+      const msg = appErrorMessage(err)
       flash({ tone: 'danger', title: t('common.error'), message: msg })
     }
   }

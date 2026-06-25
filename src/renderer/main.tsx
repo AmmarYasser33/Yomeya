@@ -1,7 +1,8 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { trpc, makeTrpcClient } from './lib/trpc'
+import { trpc, makeTrpcClient, setOnLocked } from './lib/trpc'
+import { useAppStore } from './stores/root'
 import { Shell } from './app/Shell'
 import './styles/index.css'
 
@@ -10,6 +11,9 @@ if (!rootEl) throw new Error('Root element not found')
 
 const qc = new QueryClient()
 const trpcClient = makeTrpcClient()
+
+// Any call that comes back LOCKED (first books access, or an expired session) re-shows the lock screen.
+setOnLocked(() => useAppStore.getState().lock())
 
 createRoot(rootEl).render(
   <StrictMode>

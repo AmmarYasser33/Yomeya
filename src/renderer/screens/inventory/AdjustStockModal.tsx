@@ -3,6 +3,7 @@ import * as Dialog from '@radix-ui/react-dialog'
 import { Button, Input } from '../../components'
 import { t } from '../../i18n'
 import { makeTrpcClient } from '../../lib/trpc'
+import { appErrorMessage } from '../../lib/appError'
 
 interface AdjustStockModalProps {
   open: boolean
@@ -64,7 +65,7 @@ export function AdjustStockModal({
       resetForm()
       onDone()
     } catch (err: unknown) {
-      setErrorMsg(err instanceof Error ? err.message : t('common.error'))
+      setErrorMsg(appErrorMessage(err))
     } finally {
       setBusy(false)
     }

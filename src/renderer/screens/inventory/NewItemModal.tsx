@@ -3,6 +3,7 @@ import * as Dialog from '@radix-ui/react-dialog'
 import { Button, Input, Toast } from '../../components'
 import { parseMoney, t } from '../../i18n'
 import { makeTrpcClient } from '../../lib/trpc'
+import { appErrorMessage } from '../../lib/appError'
 
 interface NewItemModalProps {
   open: boolean
@@ -59,7 +60,7 @@ export function NewItemModal({ open, onClose, onDone }: NewItemModalProps): Reac
       resetForm()
       onDone()
     } catch (err: unknown) {
-      setErrorMsg(err instanceof Error ? err.message : t('common.error'))
+      setErrorMsg(appErrorMessage(err))
     } finally {
       setBusy(false)
     }

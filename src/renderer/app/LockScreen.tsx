@@ -2,15 +2,36 @@ import * as React from 'react'
 import { Delete } from 'lucide-react'
 import { t } from '../i18n'
 import { useAppStore } from '../stores/root'
+import { makeTrpcClient } from '../lib/trpc'
 
 const PIN_LENGTH = 4
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9']
+
+// Verify the PIN against Main, which on success mints the session token createContext reads.
+// Returns false on a wrong PIN or an active lockout window — both surface as a thrown LOCKED error.
+export async function unlockWithPin(
+  client: { settings: { unlock: { mutate: (input: { pin: string }) => Promise<unknown> } } },
+  pin: string,
+): Promise<boolean> {
+  try {
+    await client.settings.unlock.mutate({ pin })
+    return true
+  } catch {
+    return false
+  }
+}
 
 export function LockScreen(): React.JSX.Element {
   const unlock = useAppStore((s) => s.unlock)
   const setRoute = useAppStore((s) => s.setRoute)
   const [pin, setPin] = React.useState('')
   const [wrong, setWrong] = React.useState(false)
+
+  const clientRef = React.useRef<ReturnType<typeof makeTrpcClient> | null>(null)
+  if (clientRef.current === null) {
+    try { clientRef.current = makeTrpcClient() } catch { /* no bridge in test */ }
+  }
+  const submitting = React.useRef(false)
 
   const append = (digit: string) => {
     setWrong(false)
@@ -21,15 +42,19 @@ export function LockScreen(): React.JSX.Element {
     setPin((p) => p.slice(0, -1))
   }
 
-  const submit = React.useCallback(() => {
-    // The unlock check is server-side; trpc.settings.unlock wires in next task.
-    // On success it calls unlock(); a rejected PIN sets the wrong-PIN message.
-    unlock()
+  const attempt = React.useCallback(async (candidate: string) => {
+    const client = clientRef.current
+    if (!client || submitting.current) return
+    submitting.current = true
+    const ok = await unlockWithPin(client, candidate)
+    submitting.current = false
+    if (ok) { setPin(''); unlock() }
+    else { setWrong(true); setPin('') }
   }, [unlock])
 
   React.useEffect(() => {
-    if (pin.length === PIN_LENGTH) submit()
-  }, [pin, submit])
+    if (pin.length === PIN_LENGTH) attempt(pin)
+  }, [pin, attempt])
 
   const enterSaleOnly = () => {
     unlock()

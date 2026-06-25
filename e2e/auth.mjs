@@ -1,0 +1,103 @@
+// PIN lock end-to-end: proves the unlock flow that was previously a stub (the "auth.locked" bug).
+// Boots the BUILT app against a FRESH user-data-dir and drives the real UI + IPC bridge:
+//   1. Fresh boot (no PIN) → app is unlocked (no lock screen).
+//   2. Set a PIN via IPC (allowed the first time, no token needed).
+//   3. Open a protected "books" screen (Inventory) → its listItems call is rejected LOCKED →
+//      the re-lock link flips the UI to the lock screen.
+//   4. Type the PIN on the keypad → settings.unlock mints the Main-side token → app unlocks.
+//   5. A protected call now succeeds (the token works).
+// Run after `npm run build` with the Electron-ABI binary (`npm run rebuild:electron`):
+//   node e2e/auth.mjs
+import { _electron as electron } from 'playwright'
+import { mkdtempSync, rmSync } from 'fs'
+import { tmpdir } from 'os'
+import { join } from 'path'
+
+const env = { ...process.env }
+delete env.ELECTRON_RUN_AS_NODE
+const fail = (msg) => { console.error(`AUTH E2E FAIL: ${msg}`); process.exit(1) }
+
+const LOCK_TITLE = 'اكتب الرقم السري' // i18n lock.title — the PIN screen heading
+const SALE_NAV = 'البيع' // i18n nav.sale — present in the unlocked shell sidebar
+const INVENTORY_NAV = 'الأصناف والمخزون' // i18n nav.inventory — a protected "books" screen
+
+const userDataDir = mkdtempSync(join(tmpdir(), 'yomeya-auth-'))
+const app = await electron.launch({ args: ['out/main/index.js', `--user-data-dir=${userDataDir}`], env })
+
+const errors = []
+app.process().stderr?.on('data', (d) => { const s = String(d); if (/error/i.test(s)) errors.push(`[main] ${s.trim()}`) })
+const win = await app.firstWindow()
+win.on('pageerror', (e) => errors.push(`[pageerror] ${e.message}`))
+win.on('console', (m) => { if (m.type() === 'error') errors.push(`[console] ${m.text()}`) })
+
+await win.waitForLoadState('domcontentloaded')
+await win.waitForFunction(() => globalThis.electronTRPC != null, { timeout: 15000 })
+
+const ipc = (path, type, input) =>
+  win.evaluate(
+    ({ path, type, input }) =>
+      new Promise((resolve, reject) => {
+        const bridge = globalThis.electronTRPC
+        const id = (globalThis.__authId = (globalThis.__authId || 0) + 1)
+        bridge.onMessage((res) => {
+          if (!res || res.id !== id) return
+          if (res.error) reject(new Error(`${path}: ${JSON.stringify(res.error.json ?? res.error)}`))
+          else resolve(res.result.data.json)
+        })
+        bridge.sendMessage({ method: 'request', operation: { id, type, path, input: input === undefined ? undefined : { json: input } } })
+        setTimeout(() => reject(new Error(`${path} timed out`)), 8000)
+      }),
+    { path, type, input },
+  )
+
+// 1. Fresh boot: no PIN → unlocked, no lock screen.
+const lockedAtBoot = await win.getByText(LOCK_TITLE).count()
+if (lockedAtBoot !== 0) fail('lock screen shown on a fresh DB with no PIN configured')
+
+// 2. Owner sets a PIN (first set is allowed without a token).
+await ipc('settings.setPin', 'mutation', { pin: '1234' })
+
+// 3. Open a protected books screen → the protected query is rejected → the re-lock link locks the UI.
+await win.locator('nav').getByText(INVENTORY_NAV).click()
+const lockAppeared = await win
+  .getByText(LOCK_TITLE)
+  .waitFor({ state: 'visible', timeout: 10000 })
+  .then(() => true)
+  .catch(() => false)
+
+// 4. Enter the PIN on the keypad → unlock.
+if (lockAppeared) {
+  for (const d of ['1', '2', '3', '4']) await win.getByRole('button', { name: d, exact: true }).click()
+}
+const unlocked = await win
+  .getByText(SALE_NAV)
+  .first()
+  .waitFor({ state: 'visible', timeout: 10000 })
+  .then(() => true)
+  .catch(() => false)
+const lockGone = (await win.getByText(LOCK_TITLE).count()) === 0
+
+// 5. The same protected call now succeeds (token is active).
+let created = null
+try { created = await ipc('inventory.createItem', 'mutation', { name: 'بعد الفتح', unit: 'قطعة', price: 1000 }) } catch (e) { created = { __error: String(e) } }
+
+await app.close()
+try { rmSync(userDataDir, { recursive: true, force: true }) } catch {}
+
+let failed = false
+const check = (name, ok, detail = '') => {
+  console.log(`  ${ok ? 'OK ' : 'XX '} ${name}${ok ? '' : ` — ${detail}`}`)
+  if (!ok) failed = true
+}
+console.log('PIN lock end-to-end:')
+check('fresh boot is unlocked (no PIN)', lockedAtBoot === 0)
+check('opening books while locked shows the PIN screen', lockAppeared)
+check('keypad PIN unlocks the app', unlocked && lockGone)
+check('protected createItem succeeds after unlock', created != null && typeof created.id === 'number', JSON.stringify(created))
+
+if (errors.length) { console.log(`\nerrors (${errors.length}):`); for (const e of errors) console.log(`  - ${e}`) ; failed = true }
+else console.log('\nerrors (0)')
+
+if (failed) fail('one or more auth assertions failed (see above)')
+console.log('\nAUTH E2E PASS')
+process.exit(0)
