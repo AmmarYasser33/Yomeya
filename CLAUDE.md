@@ -74,4 +74,5 @@ The full frozen procedure matrix (every signature the plans implement/consume) i
 
 - **Docs follow every change — keep them in sync.** Before a task is done (and before each commit), check whether the change ripples into any doc surface and update it in the *same* change: the relevant plan, the spec set ([yomeya-product-plan.md](yomeya-product-plan.md) / [TECH.md](TECH.md) / [ACCOUNTING.md](ACCOUNTING.md) / [DESIGN.md](DESIGN.md)), and **this `CLAUDE.md`** — e.g. when the scaffold lands and the `npx …` commands become real npm scripts, when `contracts/manifest.md` is produced, or when a phase completes. Grep the docs for any renamed symbol before finishing. If code and a reviewed spec diverge, update the doc **or** flag the conflict — never let them drift silently.
 - **Per-task code commits** during execution. Commit messages obey doc-silence (no spec/decision references).
+- **No `Co-Authored-By` trailer** (or any co-author line) on any commit or PR body — keep authorship clean.
 - **The plan documents under `docs/superpowers/plans/` are not committed to git** (owner instruction, stated in the kernel plan). Commit the code they produce, not the plans.
