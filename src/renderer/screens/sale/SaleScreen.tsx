@@ -54,7 +54,7 @@ interface ToastState {
 // ---------------------------------------------------------------------------
 
 export function SaleScreen(): React.JSX.Element {
-  const { lines, activeIndex, discountKind, discountValue, addLine, bumpQty, setActive, setDiscount, clear } =
+  const { lines, activeIndex, discountKind, discountValue, addLine, bumpQty, adjustQty, setActive, setDiscount, clear } =
     useSaleStore()
 
   const [query, setQuery] = React.useState('')
@@ -180,11 +180,14 @@ export function SaleScreen(): React.JSX.Element {
     addLine({ description: item.name, qty: 1, unitPrice: item.price })
   }
 
-  async function handlePayConfirm({ received }: { received: number; change: number }) {
+  async function handlePayConfirm() {
     setPaying(false)
     const client = clientRef.current
     if (!client) return
-    const draft = { ...buildDraft(), paidCash: received }
+    // paidCash is the amount DUE (buildDraft sets it to total). Cash tendered above the total is
+    // change handed back to the customer — recording it would unbalance the sale (paidCash must
+    // equal total when onCredit is 0) and the drawer would overstate by the change.
+    const draft = buildDraft()
     try {
       await flushDraftAroundSave(
         {
@@ -300,6 +303,7 @@ export function SaleScreen(): React.JSX.Element {
                 rows={invoiceRows}
                 activeIndex={activeIndex}
                 onRowClick={setActive}
+                onQtyChange={adjustQty}
               />
             ) : (
               <div

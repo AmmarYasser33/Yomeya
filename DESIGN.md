@@ -778,14 +778,15 @@ States (exact): `ok` → glyph `✅`, label `"آخر نسخة"`, green wash; `sy
 
 Files: `design/components/pos/InvoiceTable.jsx`, `InvoiceTable.d.ts`, `InvoiceTable.prompt.md`, demo in `pos-sale.card.html`.
 
-Dense invoice line table for the sale screen. RTL columns: # · الصنف · الكمية · السعر · الإجمالي (grid tracks `56px 1fr 96px 132px 148px`, row height 56px). Current row highlighted: `background: var(--row-active)` + `inset 3px 0 0 0 var(--brand)` accent. Rows striped (`var(--surface-card)` / `var(--row-stripe)`).
+Dense invoice line table for the sale screen. RTL columns: # · الصنف · الكمية · السعر · الإجمالي (grid tracks `56px 1fr 128px 132px 148px`, row height 56px). Current row highlighted: `background: var(--row-active)` + `inset 3px 0 0 0 var(--brand)` accent. Rows striped (`var(--surface-card)` / `var(--row-stripe)`).
 
-| Prop          | Type                      | Default | Notes                                  |
-| ------------- | ------------------------- | ------- | -------------------------------------- |
-| `rows`        | `InvoiceRow[]`            | `[]`    | Line items                             |
-| `activeIndex` | `number`                  | `0`     | Highlighted current row                |
-| `onRowClick`  | `(index: number) => void` | —       | Enables row selection + pointer cursor |
-| `style`       | `React.CSSProperties`     | `{}`    |                                        |
+| Prop          | Type                                | Default | Notes                                  |
+| ------------- | ----------------------------------- | ------- | -------------------------------------- |
+| `rows`        | `InvoiceRow[]`                      | `[]`    | Line items                             |
+| `activeIndex` | `number`                            | `0`     | Highlighted current row                |
+| `onRowClick`  | `(index: number) => void`           | —       | Enables row selection + pointer cursor |
+| `onQtyChange` | `(index: number, delta: ±1) => void`| —       | Renders a per-row −/+ qty stepper (aria-labelled `invoiceTable.increase`/`decrease`); the pointer counterpart to the active-row **+**/**−** keys. A decrement at qty 1 removes the line. |
+| `style`       | `React.CSSProperties`               | `{}`    |                                        |
 
 `InvoiceRow`: `name: string` (required), `qty: number` (required), `price: number` (required), `note?: string` (e.g. variant or `"بيع سريع"`).
 

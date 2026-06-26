@@ -15,10 +15,49 @@ export interface InvoiceTableProps {
   /** Index of the highlighted current row. */
   activeIndex?: number
   onRowClick?: (index: number) => void
+  /** When given, each row shows a −/+ qty stepper; called with (rowIndex, ±1). */
+  onQtyChange?: (index: number, delta: number) => void
   style?: React.CSSProperties
 }
 
-const GRID = '56px 1fr 96px 132px 148px'
+const GRID = '56px 1fr 128px 132px 148px'
+
+function StepButton({
+  label,
+  onClick,
+  children,
+}: {
+  label: string
+  onClick: (e: React.MouseEvent) => void
+  children: React.ReactNode
+}): React.JSX.Element {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      onClick={onClick}
+      style={{
+        width: 26,
+        height: 26,
+        flexShrink: 0,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        borderRadius: 'var(--radius-sm)',
+        border: '1px solid var(--border-default)',
+        background: 'var(--surface-card)',
+        color: 'var(--text-body)',
+        fontFamily: 'var(--font-number)',
+        fontSize: 'var(--text-lg)',
+        fontWeight: 700,
+        lineHeight: 1,
+        cursor: 'pointer',
+      }}
+    >
+      {children}
+    </button>
+  )
+}
 
 const cell: React.CSSProperties = {
   padding: '0 14px',
@@ -38,6 +77,7 @@ export function InvoiceTable({
   rows = [],
   activeIndex = 0,
   onRowClick,
+  onQtyChange,
   style = {},
 }: InvoiceTableProps): React.JSX.Element {
   const th: React.CSSProperties = {
@@ -109,7 +149,25 @@ export function InvoiceTable({
                 </span>
               )}
             </span>
-            <span style={{ ...cell, ...num, fontWeight: 600 }}>{r.qty}</span>
+            {onQtyChange ? (
+              <div style={{ ...cell, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: '0 8px' }}>
+                <StepButton
+                  label={t('components.invoiceTable.decrease')}
+                  onClick={(e) => { e.stopPropagation(); onQtyChange(i, -1) }}
+                >
+                  −
+                </StepButton>
+                <span style={{ ...num, minWidth: 22, fontWeight: 600 }}>{r.qty}</span>
+                <StepButton
+                  label={t('components.invoiceTable.increase')}
+                  onClick={(e) => { e.stopPropagation(); onQtyChange(i, 1) }}
+                >
+                  +
+                </StepButton>
+              </div>
+            ) : (
+              <span style={{ ...cell, ...num, fontWeight: 600 }}>{r.qty}</span>
+            )}
             <span style={{ ...cell, ...num }}>{formatMoney(r.price || 0, { currency: false })}</span>
             <span style={{ ...cell, ...num, fontWeight: 700, color: 'var(--text-strong)' }}>
               {formatMoney(lineTotal, { currency: false })}

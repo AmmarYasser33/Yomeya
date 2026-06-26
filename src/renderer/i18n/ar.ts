@@ -99,6 +99,8 @@ export const dict = {
       qty: 'الكمية',
       price: 'السعر',
       total: 'الإجمالي',
+      increase: 'زوّد الكمية',
+      decrease: 'قلّل الكمية',
     },
     ledgerCard: {
       relationCustomer: 'ليك عند',
