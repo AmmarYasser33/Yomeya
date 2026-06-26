@@ -5,6 +5,9 @@ import type { ProcedureType } from '@trpc/server'
 import superjson from 'superjson'
 import { appRouter } from './router'
 import { createContext } from './context'
+import { createLogger } from '../lib/logger'
+
+const log = createLogger('ipc')
 
 // Minimal tRPC-v11 IPC bridge. electron-trpc 0.7.1's main-side handler targets
 // tRPC v10 (a `router.getErrorShape` method, `callProcedure` with `rawInput`)
@@ -39,6 +42,7 @@ async function handleRequest(event: IpcMainEvent, op: Operation): Promise<void> 
     if (!event.sender.isDestroyed()) event.reply(CHANNEL, response)
   }
   const input = op.input === undefined ? undefined : deserialize(op.input)
+  const startedAt = Date.now()
   let ctx: Awaited<ReturnType<typeof createContext>> | undefined
   try {
     if (op.type === 'subscription') {
@@ -56,9 +60,11 @@ async function handleRequest(event: IpcMainEvent, op: Operation): Promise<void> 
       throw new TRPCError({ code: 'NOT_FOUND', message: `No procedure on path "${op.path}"` })
     }
     const data = await (procedure as (input: unknown) => Promise<unknown>).call(parent, input)
+    log.debug(`${op.path} ${Date.now() - startedAt}ms`)
     reply({ id: op.id, result: { type: 'data', data: superjson.serialize(data) } })
   } catch (cause) {
     const error = asTrpcError(cause)
+    log.error(`${op.path} failed`, error)
     const shape = getErrorShape({
       config: appRouter._def._config,
       error,

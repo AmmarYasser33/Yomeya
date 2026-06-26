@@ -6,6 +6,9 @@ import { ipcLink } from 'electron-trpc/renderer'
 import superjson from 'superjson'
 import type { AppRouter } from '../../main/trpc/router'
 import { isLockedError } from './appError'
+import { createLogger } from './logger'
+
+const log = createLogger('trpc')
 
 export const trpc: CreateTRPCReact<AppRouter, unknown> = createTRPCReact<AppRouter>()
 
@@ -22,7 +25,10 @@ const reLockLink: TRPCLink<AppRouter> = () => ({ op, next }) =>
     next(op).subscribe({
       next: (value) => observer.next(value),
       error: (err) => {
-        if (isLockedError(err)) onLocked()
+        if (isLockedError(err)) {
+          log.debug(`${op.path} locked — re-locking`)
+          onLocked()
+        }
         observer.error(err)
       },
       complete: () => observer.complete(),

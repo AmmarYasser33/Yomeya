@@ -1,4 +1,7 @@
 import { dict } from '../i18n/ar'
+import { createLogger } from './logger'
+
+const log = createLogger('trpc')
 
 export interface AppEnvelope {
   code: string
@@ -55,5 +58,6 @@ export function appErrorMessage(err: unknown): string {
   const fallbackKey = o && typeof o.message === 'string' ? o.message : undefined
   const key = env?.messageKey ?? fallbackKey
   const msg = key ? lookup(key) : undefined
+  if (!msg) log.warn('unmapped error message', { key, err })
   return msg ?? dict.common.error
 }
