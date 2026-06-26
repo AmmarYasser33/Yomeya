@@ -9,12 +9,17 @@ export type LockState = 'locked' | 'unlocked'
 
 interface AppState {
   lockState: LockState
+  // Whether the books (every protected section) currently need the PIN. Distinct from lockState:
+  // true while the full lock screen shows, and also while the shell is visible in sales-only mode.
+  booksLocked: boolean
   route: NavKey
   drawerBalance: number
   readOnly: boolean
   setRoute: (route: NavKey) => void
   lock: () => void
   unlock: () => void
+  enterSalesOnly: () => void
+  setBooksLocked: (booksLocked: boolean) => void
   setDrawerBalance: (balance: number) => void
   setReadOnly: (readOnly: boolean) => void
 }
@@ -31,12 +36,15 @@ export interface ReportsSlice {
 
 export const useAppStore = create<AppState & ReportsSlice>((set) => ({
   lockState: 'unlocked',
+  booksLocked: false,
   route: 'sale',
   drawerBalance: 0,
   readOnly: false,
   setRoute: (route) => set({ route }),
-  lock: () => set({ lockState: 'locked' }),
-  unlock: () => set({ lockState: 'unlocked' }),
+  lock: () => set({ lockState: 'locked', booksLocked: true }),
+  unlock: () => set({ lockState: 'unlocked', booksLocked: false }),
+  enterSalesOnly: () => set({ lockState: 'unlocked', booksLocked: true }),
+  setBooksLocked: (booksLocked) => set({ booksLocked }),
   setDrawerBalance: (drawerBalance) => set({ drawerBalance }),
   setReadOnly: (readOnly) => set({ readOnly }),
   activeReport: 'daySummary',

@@ -10,6 +10,7 @@ import {
   ChartNoAxesColumn,
   Settings,
   LogOut,
+  Lock,
   type LucideIcon,
 } from 'lucide-react'
 import { t } from '../i18n'
@@ -32,6 +33,7 @@ export function Sidebar(): React.JSX.Element {
   const route = useAppStore((s) => s.route)
   const setRoute = useAppStore((s) => s.setRoute)
   const lock = useAppStore((s) => s.lock)
+  const booksLocked = useAppStore((s) => s.booksLocked)
 
   return (
     <nav
@@ -106,6 +108,9 @@ export function Sidebar(): React.JSX.Element {
                 )}
                 {Icon && <Icon size={20} aria-hidden="true" />}
                 <span>{t(item.labelKey)}</span>
+                {item.protected && booksLocked && (
+                  <Lock size={14} aria-label={t('nav.locked')} style={{ opacity: 0.7, flexShrink: 0 }} />
+                )}
                 {item.fkey && (
                   <span style={{ marginInlineStart: 'auto', fontFamily: 'var(--font-number)', fontSize: 'var(--text-xs)', opacity: 0.7 }}>
                     {item.fkey}

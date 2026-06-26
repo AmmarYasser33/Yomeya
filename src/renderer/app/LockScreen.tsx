@@ -23,6 +23,7 @@ export async function unlockWithPin(
 
 export function LockScreen(): React.JSX.Element {
   const unlock = useAppStore((s) => s.unlock)
+  const enterSalesOnly = useAppStore((s) => s.enterSalesOnly)
   const setRoute = useAppStore((s) => s.setRoute)
   const [pin, setPin] = React.useState('')
   const [wrong, setWrong] = React.useState(false)
@@ -57,7 +58,7 @@ export function LockScreen(): React.JSX.Element {
   }, [pin, attempt])
 
   const enterSaleOnly = () => {
-    unlock()
+    enterSalesOnly()
     setRoute('sale')
   }
 

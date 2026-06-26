@@ -27,6 +27,7 @@ export const dict = {
     close: 'تقفيل اليومية',
     reports: 'التقارير',
     settings: 'الإعدادات',
+    locked: 'مقفول — محتاج الرقم السري',
   },
   screenQuestion: {
     sale: 'عايز أبيع دلوقتي',

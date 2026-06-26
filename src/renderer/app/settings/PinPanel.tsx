@@ -2,10 +2,15 @@ import * as React from 'react'
 import { t } from '../../i18n'
 import { Button, Input } from '../../components'
 import { trpc } from '../../lib/trpc'
+import { useAppStore } from '../../stores/root'
 import { registerSettingsPanel } from './registry'
 
 export function PinPanel(): React.JSX.Element {
-  const setPin = trpc.settings.setPin.useMutation({ onSuccess: () => setPinValue('') })
+  const setBooksLocked = useAppStore((s) => s.setBooksLocked)
+  // Setting a PIN locks the books immediately (this session has no unlock token yet).
+  const setPin = trpc.settings.setPin.useMutation({
+    onSuccess: () => { setPinValue(''); setBooksLocked(true) },
+  })
   const [pinValue, setPinValue] = React.useState('')
 
   const canSave = /^\d{4}$/.test(pinValue) && !setPin.isPending
