@@ -86,7 +86,7 @@ the sale/return writers are **public** in Plan 1's file too (they run on the ope
 | `clearDraft()` | — | `void` | — |
 
 ```ts
-SaleLineDraft = { itemId?: number; variantId?: number; description?: string; qty: number; unitPrice: number } // exactly one of itemId/variantId/description
+SaleLineDraft = { itemId?: number; variantId?: number; description?: string; qty: number; unitPrice: number } // item/variant lines may also carry a display `description`; saveSale persists exactly one target (variant > item > free), so the invoice line always has one
 SaleDraft = { branchId: number; customerId?: number; onCredit: number; paidCash: number;
               discountKind?: 'amount'|'percent'; discountValue?: number; lines: SaleLineDraft[] }
               // body enforces paidCash + onCredit === total → pos.errors.unbalanced

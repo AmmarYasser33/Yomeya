@@ -3,7 +3,7 @@ import { it, expect, beforeEach } from 'vitest'
 import { openDb, runMigrations } from '../../../src/main/db/client'
 import { seed } from '../../../src/main/db/seed'
 import { createCaller } from '../../../src/main/trpc/router'
-import { items, invoices, invoiceLines, cashMovements, counters } from '../../../src/main/db/schema'
+import { items, variants, invoices, invoiceLines, cashMovements, counters } from '../../../src/main/db/schema'
 import { eq } from 'drizzle-orm'
 
 let db: ReturnType<typeof openDb>
@@ -33,6 +33,38 @@ it('saves a cash sale: gapless no, cost snapshot, stock decrement, drawer in, no
   expect(mv).toHaveLength(1)
   expect(mv[0].type).toBe('sale_cash')
   expect(mv[0].amount).toBe(21500)
+})
+
+it('saves an item line that also carries a display description (the sale screen sends the name)', async () => {
+  // The sale screen attaches the item name as `description` for the cart display, and sends it
+  // alongside itemId. invoice_lines requires exactly one target, so saveSale must keep itemId and
+  // drop the redundant description (the name is resolved from the item).
+  const { invoice } = await caller.pos.saveSale({
+    branchId: 1, onCredit: 0, paidCash: 4000,
+    lines: [{ itemId: 1, description: 'شاي', qty: 1, unitPrice: 4000 }],
+  })
+  const ln = invoice.lines[0]
+  expect(ln.itemId).toBe(1)
+  expect(ln.description).toBeNull()
+  expect(ln.name).toBe('شاي')
+  expect(db.select().from(items).where(eq(items.id, 1)).get()!.qty).toBe(9) // stock decremented
+})
+
+it('saves a variant line sent with both ids + name: targets the variant, decrements the variant', async () => {
+  db.insert(items).values({ branchId: 1, name: 'تيشيرت', searchName: 'تيشيرت', type: 'model', unit: 'قطعة', price: 0, costAvg: 0, qty: 0 }).run()
+  db.insert(variants).values({ itemId: 3, size: 'L', color: 'أحمر', priceOverride: 9000, costAvg: 7000, qty: 4 }).run()
+  // The sale screen sends a variant hit as itemId(parent) + variantId + description(name).
+  const { invoice } = await caller.pos.saveSale({
+    branchId: 1, onCredit: 0, paidCash: 9000,
+    lines: [{ itemId: 3, variantId: 1, description: 'تيشيرت', qty: 1, unitPrice: 9000 }],
+  })
+  const ln = invoice.lines[0]
+  expect(ln.variantId).toBe(1)
+  expect(ln.itemId).toBeNull()       // a variant line targets the variant, not its parent item
+  expect(ln.description).toBeNull()
+  expect(ln.unitCost).toBe(7000)     // the VARIANT's cost snapshot, not the parent's 0
+  expect(db.select().from(variants).where(eq(variants.id, 1)).get()!.qty).toBe(3) // variant decremented
+  expect(db.select().from(items).where(eq(items.id, 3)).get()!.qty).toBe(0)       // parent item untouched
 })
 
 it('quick-sale line has unit_cost = 0', async () => {

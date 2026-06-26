@@ -217,24 +217,32 @@ export const posRouter = router({
       input.lines.forEach((line, idx) => {
         let cost = 0
         let provisional = 0
-        if (line.itemId) {
-          const it = tx.select().from(items).where(eq(items.id, line.itemId)).get()
+        // Exactly one target per line (il_one_target): a variant wins over its parent item id, and a
+        // free line keeps only its description. The sale screen carries a line's display name as
+        // `description` even for item/variant lines, so drop it here unless the line is truly free.
+        const variantId = line.variantId ?? null
+        const itemId = variantId === null ? (line.itemId ?? null) : null
+        if (variantId !== null) {
+          const v = tx.select().from(variants).where(eq(variants.id, variantId)).get()
+          if (!v) throw appError('NOT_FOUND', 'pos.variantMissing')
+          cost = v.costAvg
+          provisional = provisionalCost(v.qty) ? 1 : 0
+          tx.update(variants).set({ qty: v.qty - line.qty }).where(eq(variants.id, variantId)).run()
+        } else if (itemId !== null) {
+          const it = tx.select().from(items).where(eq(items.id, itemId)).get()
           if (!it) throw appError('NOT_FOUND', 'pos.itemMissing')
           cost = it.costAvg
           // Snapshot read BEFORE decrement: stock <= 0 at this point => provisional flag
           provisional = provisionalCost(it.qty) ? 1 : 0
-          tx.update(items).set({ qty: it.qty - line.qty }).where(eq(items.id, line.itemId)).run()
-        } else if (line.variantId) {
-          const v = tx.select().from(variants).where(eq(variants.id, line.variantId)).get()
-          if (!v) throw appError('NOT_FOUND', 'pos.variantMissing')
-          cost = v.costAvg
-          provisional = provisionalCost(v.qty) ? 1 : 0
-          tx.update(variants).set({ qty: v.qty - line.qty }).where(eq(variants.id, line.variantId)).run()
+          tx.update(items).set({ qty: it.qty - line.qty }).where(eq(items.id, itemId)).run()
         }
         const net = lineTotals[idx] - shares[idx]
         tx.insert(invoiceLines).values({
-          invoiceId: inserted.id, itemId: line.itemId ?? null, variantId: line.variantId ?? null,
-          description: line.description ?? null, qty: line.qty, unitPrice: line.unitPrice,
+          invoiceId: inserted.id,
+          itemId,
+          variantId,
+          description: itemId === null && variantId === null ? (line.description ?? null) : null,
+          qty: line.qty, unitPrice: line.unitPrice,
           unitCost: cost, total: net, provisionalCost: provisional,
         }).run()
       })
