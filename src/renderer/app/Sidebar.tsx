@@ -16,6 +16,7 @@ import {
 import { t } from '../i18n'
 import { NAV_ITEMS } from './nav'
 import { useAppStore } from '../stores/root'
+import { lockBooks } from '../lib/session'
 
 const ICONS: Record<string, LucideIcon> = {
   'shopping-cart': ShoppingCart,
@@ -32,7 +33,6 @@ const ICONS: Record<string, LucideIcon> = {
 export function Sidebar(): React.JSX.Element {
   const route = useAppStore((s) => s.route)
   const setRoute = useAppStore((s) => s.setRoute)
-  const lock = useAppStore((s) => s.lock)
   const booksLocked = useAppStore((s) => s.booksLocked)
 
   return (
@@ -125,7 +125,7 @@ export function Sidebar(): React.JSX.Element {
       <div style={{ padding: 'var(--space-3)', borderTop: '1px solid rgba(255,255,255,0.1)' }}>
         <button
           type="button"
-          onClick={lock}
+          onClick={() => void lockBooks()}
           style={{
             width: '100%',
             display: 'flex',

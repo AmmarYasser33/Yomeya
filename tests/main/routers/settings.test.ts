@@ -4,7 +4,7 @@ import { seed } from '../../../src/main/db/seed'
 import { createCaller } from '../../../src/main/trpc/router'
 import { createContext } from '../../../src/main/trpc/context'
 import { setDb } from '../../../src/main/trpc/context'
-import { __resetTokens, getActiveToken } from '../../../src/main/auth/tokens'
+import { __resetTokens, getActiveToken, validateToken } from '../../../src/main/auth/tokens'
 import { __resetAttempts } from '../../../src/main/lib/pin'
 
 let db: ReturnType<typeof openDb>
@@ -34,6 +34,23 @@ it('sets the first PIN without a token, then locks the books', async () => {
 it('rejects unlock with the wrong PIN once configured', async () => {
   await createCaller({ db, token: null }).settings.setPin({ pin: '1234' })
   await expect(createCaller({ db, token: null }).settings.unlock({ pin: '0000' })).rejects.toThrow()
+})
+
+it('lock revokes the active session so protected calls re-lock immediately', async () => {
+  setDb(db)
+  const open = createCaller({ db, token: null })
+  await open.settings.setPin({ pin: '1234' })
+  const { token } = await open.settings.unlock({ pin: '1234' })
+  // Unlocked: a protected call through the active session succeeds.
+  await createCaller({ db, token: getActiveToken() }).settings.setShop({ name: 'محل الحاج سامي' })
+  // Lock: the active session is revoked, not merely hidden in the renderer.
+  await createCaller({ db, token: null }).settings.lock()
+  expect(getActiveToken()).toBeNull()
+  expect(validateToken(token)).toBe(false) // fully revoked, not just de-pointed
+  // The token createContext now hands a protected procedure is null → LOCKED.
+  await expect(
+    createCaller({ db, token: getActiveToken() }).settings.setShop({ name: 'x' }),
+  ).rejects.toThrow()
 })
 
 it('unlock sets the main-side active session that createContext reads', async () => {

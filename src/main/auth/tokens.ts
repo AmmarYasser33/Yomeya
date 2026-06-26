@@ -29,6 +29,13 @@ export function setActiveToken(token: string | null): void {
   activeToken = token
 }
 
+// Revoke the current session: drop the active token from the store and clear the pointer, so the
+// next request's context carries no token and protected procedures lock again immediately.
+export function clearActiveSession(): void {
+  if (activeToken !== null) store.delete(activeToken)
+  activeToken = null
+}
+
 export function getActiveToken(): string | null {
   if (activeToken !== null && !validateToken(activeToken)) return null
   return activeToken

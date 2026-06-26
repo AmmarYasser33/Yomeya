@@ -3,6 +3,7 @@ import { Delete } from 'lucide-react'
 import { t } from '../i18n'
 import { useAppStore } from '../stores/root'
 import { makeTrpcClient } from '../lib/trpc'
+import { startSalesOnly } from '../lib/session'
 
 const PIN_LENGTH = 4
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9']
@@ -23,8 +24,6 @@ export async function unlockWithPin(
 
 export function LockScreen(): React.JSX.Element {
   const unlock = useAppStore((s) => s.unlock)
-  const enterSalesOnly = useAppStore((s) => s.enterSalesOnly)
-  const setRoute = useAppStore((s) => s.setRoute)
   const [pin, setPin] = React.useState('')
   const [wrong, setWrong] = React.useState(false)
 
@@ -56,11 +55,6 @@ export function LockScreen(): React.JSX.Element {
   React.useEffect(() => {
     if (pin.length === PIN_LENGTH) attempt(pin)
   }, [pin, attempt])
-
-  const enterSaleOnly = () => {
-    enterSalesOnly()
-    setRoute('sale')
-  }
 
   return (
     <div
@@ -160,7 +154,7 @@ export function LockScreen(): React.JSX.Element {
 
       <button
         type="button"
-        onClick={enterSaleOnly}
+        onClick={() => void startSalesOnly()}
         style={{
           background: 'transparent',
           border: 'none',

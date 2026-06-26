@@ -6,6 +6,8 @@
 //      the re-lock link flips the UI to the lock screen.
 //   4. Type the PIN on the keypad → settings.unlock mints the Main-side token → app unlocks.
 //   5. A protected call now succeeds (the token works).
+//   6. Click the sidebar "lock" → settings.lock REVOKES the Main session (not just the UI): the PIN
+//      screen returns AND a protected call is now rejected LOCKED (the re-lock regression).
 // Run after `npm run build` with the Electron-ABI binary (`npm run rebuild:electron`):
 //   node e2e/auth.mjs
 import { _electron as electron } from 'playwright'
@@ -20,6 +22,7 @@ const fail = (msg) => { console.error(`AUTH E2E FAIL: ${msg}`); process.exit(1) 
 const LOCK_TITLE = 'اكتب الرقم السري' // i18n lock.title — the PIN screen heading
 const SALE_NAV = 'البيع' // i18n nav.sale — present in the unlocked shell sidebar
 const INVENTORY_NAV = 'الأصناف والمخزون' // i18n nav.inventory — a protected "books" screen
+const LOCK_LABEL = 'اقفل الشاشة' // i18n app.lock — the sidebar lock button
 
 const userDataDir = mkdtempSync(join(tmpdir(), 'yomeya-auth-'))
 const app = await electron.launch({ args: ['out/main/index.js', `--user-data-dir=${userDataDir}`], env })
@@ -81,6 +84,17 @@ const lockGone = (await win.getByText(LOCK_TITLE).count()) === 0
 let created = null
 try { created = await ipc('inventory.createItem', 'mutation', { name: 'بعد الفتح', unit: 'قطعة', price: 1000 }) } catch (e) { created = { __error: String(e) } }
 
+// 6. Lock via the sidebar → the Main session must be REVOKED, not merely hidden behind the screen.
+//    (The reported regression: the lock screen showed but protected calls kept succeeding.)
+await win.locator('nav').getByText(LOCK_LABEL).click()
+const reLockAppeared = await win
+  .getByText(LOCK_TITLE)
+  .waitFor({ state: 'visible', timeout: 10000 })
+  .then(() => true)
+  .catch(() => false)
+let createAfterLock = null
+try { createAfterLock = await ipc('inventory.createItem', 'mutation', { name: 'بعد القفل', unit: 'قطعة', price: 1000 }) } catch (e) { createAfterLock = { __error: String(e) } }
+
 await app.close()
 try { rmSync(userDataDir, { recursive: true, force: true }) } catch {}
 
@@ -94,6 +108,12 @@ check('fresh boot is unlocked (no PIN)', lockedAtBoot === 0)
 check('opening books while locked shows the PIN screen', lockAppeared)
 check('keypad PIN unlocks the app', unlocked && lockGone)
 check('protected createItem succeeds after unlock', created != null && typeof created.id === 'number', JSON.stringify(created))
+check('sidebar lock re-shows the PIN screen', reLockAppeared)
+check(
+  'protected call is rejected after re-lock (session revoked, not just hidden)',
+  createAfterLock != null && typeof createAfterLock.__error === 'string' && /auth\.locked|UNAUTHORIZED/i.test(createAfterLock.__error),
+  JSON.stringify(createAfterLock),
+)
 
 if (errors.length) { console.log(`\nerrors (${errors.length}):`); for (const e of errors) console.log(`  - ${e}`) ; failed = true }
 else console.log('\nerrors (0)')

@@ -4,7 +4,7 @@ import { router, publicProcedure, protectedProcedure } from '../trpc/trpc'
 import { appError } from '../trpc/errors'
 import { settings } from '../db/schema'
 import { hashPin, verifyPin, isLockedOut, registerAttempt } from '../lib/pin'
-import { issueToken, setActiveToken } from '../auth/tokens'
+import { issueToken, setActiveToken, clearActiveSession } from '../auth/tokens'
 import type { Ctx } from '../trpc/context'
 
 export interface Shop {
@@ -76,5 +76,11 @@ export const settingsRouter = router({
 
   setPin: protectedProcedure.input(pinInput).mutation(({ ctx, input }) => {
     writeSetting(ctx.db, 'pin', hashPin(input.pin))
+  }),
+
+  // Public: revokes the active session so the books re-lock. Locking must never require a token —
+  // the renderer flipping its own state is cosmetic; only this clears the Main-side session.
+  lock: publicProcedure.mutation(() => {
+    clearActiveSession()
   }),
 })

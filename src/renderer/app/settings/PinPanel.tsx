@@ -2,14 +2,16 @@ import * as React from 'react'
 import { t } from '../../i18n'
 import { Button, Input } from '../../components'
 import { trpc } from '../../lib/trpc'
+import { revokeMainSession } from '../../lib/session'
 import { useAppStore } from '../../stores/root'
 import { registerSettingsPanel } from './registry'
 
 export function PinPanel(): React.JSX.Element {
   const setBooksLocked = useAppStore((s) => s.setBooksLocked)
-  // Setting a PIN locks the books immediately (this session has no unlock token yet).
+  // Setting or changing a PIN re-locks the books: revoke any live session on Main (a PIN change
+  // while unlocked would otherwise leave the old token valid) and flag the books locked.
   const setPin = trpc.settings.setPin.useMutation({
-    onSuccess: () => { setPinValue(''); setBooksLocked(true) },
+    onSuccess: () => { setPinValue(''); setBooksLocked(true); void revokeMainSession() },
   })
   const [pinValue, setPinValue] = React.useState('')
 

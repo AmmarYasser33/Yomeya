@@ -56,11 +56,15 @@ Owner: Plan 00 (this task). Storage: `settings['shop'] = JSON.stringify({ name, 
 | `setShop(...)` `*` | `{ name: string; address?: string; phone?: string; taxId?: string; commercialReg?: string }` | `void` | `auth.locked` |
 | `unlock({pin})` | `{ pin: string }` | `{ token: string }` (also set as the Main-side active session) | `auth.locked` (wrong PIN **or** lockout window active) |
 | `setPin({pin})` `*` | `{ pin: string }` | `void` | `auth.locked` (only after a PIN already exists) |
+| `lock()` | — | `void` | — |
 
 Notes: `unlock` checks `isLockedOut()` first; on mismatch/lockout it calls `registerAttempt(false)`
 and throws `appError('LOCKED','auth.locked')`; on success `registerAttempt(true)`, `issueToken()`,
 `setActiveToken(token)`. `setPin` is protected, so the **first** PIN is settable without a token
-(books are still open); every later change requires an unlock token.
+(books are still open); every later change requires an unlock token. `lock` is the inverse of
+`unlock`: **public** (locking never needs a token) and calls `clearActiveSession()` to revoke the
+active session, so protected procedures re-lock on the next request — a renderer-only "lock" leaves
+the token valid for its full TTL and is cosmetic.
 
 ---
 
