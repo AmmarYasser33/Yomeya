@@ -8,6 +8,7 @@ export function NewSupplierModal({ open, onClose }: { open: boolean; onClose: ()
   const create = trpc.parties.createSupplier.useMutation({
     onSuccess: () => {
       utils.parties.listSuppliers.invalidate()
+      utils.parties.listSupplierOptions.invalidate() // so the new supplier shows in the purchase picker immediately
       onClose()
     },
   })

@@ -27,11 +27,16 @@ const LOCK_LABEL = 'اقفل الشاشة' // i18n app.lock — the sidebar lock
 const userDataDir = mkdtempSync(join(tmpdir(), 'yomeya-auth-'))
 const app = await electron.launch({ args: ['out/main/index.js', `--user-data-dir=${userDataDir}`], env })
 
+// This script deliberately triggers LOCKED rejections (open the books while locked at step 3; a
+// protected call after re-lock at step 6). Main logs those via log.error, which always writes to
+// stderr, so an `auth.locked`/UNAUTHORIZED line is EXPECTED noise — the functional assertions below
+// prove unlock works, so whitelisting it cannot mask a real regression. Any OTHER error still fails.
+const EXPECTED_LOCK = /auth\.locked|UNAUTHORIZED/i
 const errors = []
-app.process().stderr?.on('data', (d) => { const s = String(d); if (/error/i.test(s)) errors.push(`[main] ${s.trim()}`) })
+app.process().stderr?.on('data', (d) => { const s = String(d); if (/error/i.test(s) && !EXPECTED_LOCK.test(s)) errors.push(`[main] ${s.trim()}`) })
 const win = await app.firstWindow()
-win.on('pageerror', (e) => errors.push(`[pageerror] ${e.message}`))
-win.on('console', (m) => { if (m.type() === 'error') errors.push(`[console] ${m.text()}`) })
+win.on('pageerror', (e) => { if (!EXPECTED_LOCK.test(e.message)) errors.push(`[pageerror] ${e.message}`) })
+win.on('console', (m) => { if (m.type() === 'error' && !EXPECTED_LOCK.test(m.text())) errors.push(`[console] ${m.text()}`) })
 
 await win.waitForLoadState('domcontentloaded')
 await win.waitForFunction(() => globalThis.electronTRPC != null, { timeout: 15000 })

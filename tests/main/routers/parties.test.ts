@@ -4,7 +4,7 @@ import { openDb, runMigrations } from '../../../src/main/db/client'
 import { seed } from '../../../src/main/db/seed'
 import { createCaller } from '../../../src/main/trpc/router'
 import { __resetTokens } from '../../../src/main/auth/tokens'
-import { customers, cashMovements, items, invoices, suppliers, dayCloses } from '../../../src/main/db/schema'
+import { customers, cashMovements, items, invoices, suppliers, dayCloses, variants } from '../../../src/main/db/schema'
 import { purchases, purchaseLines } from '../../../src/main/db/schema'
 import { eq } from 'drizzle-orm'
 import { businessDate, now } from '../../../src/main/lib/time'
@@ -45,6 +45,23 @@ it('accepts a mixed sale: cash leg moves the drawer, credit leg the book', async
   expect(moves).toHaveLength(1)
   expect(moves[0].type).toBe('sale_cash')
   expect(moves[0].amount).toBe(13500)
+})
+
+it('listCustomerOptions returns all customers incl. zero-balance (which the debtor ledger hides)', async () => {
+  // customer id 1 (balance 0) is seeded in beforeEach; listCustomers (balance>0) excludes it.
+  expect((await caller.parties.listCustomers()).some((c) => c.id === 1)).toBe(false)
+  const opts = await caller.parties.listCustomerOptions()
+  const c = opts.find((o) => o.id === 1)
+  expect(c).toBeDefined()
+  expect(c!.name).toBe('الحاج سامي')
+  expect(c!.balance).toBe(0)
+})
+
+it('listSupplierOptions returns a freshly created zero-balance supplier (selectable for a first credit purchase)', async () => {
+  const { id } = await caller.parties.createSupplier({ name: 'مورد جديد' })
+  expect((await caller.parties.listSuppliers()).some((s) => s.id === id)).toBe(false) // debtor ledger hides balance 0
+  const opts = await caller.parties.listSupplierOptions()
+  expect(opts.some((o) => o.id === id && o.name === 'مورد جديد' && o.balance === 0)).toBe(true)
 })
 
 it('rejects a credit sale with no customer', async () => {
@@ -281,6 +298,25 @@ it('uses incoming cost as the new average when current qty is zero', async () =>
   const it1 = db.select().from(items).where(eq(items.id, 1)).get()!
   expect(it1.costAvg).toBe(4000) // 20000/5, incoming wins
   expect(it1.qty).toBe(5)
+})
+
+it('savePurchase targets the VARIANT (qty + weighted-avg cost), leaving the parent item untouched', async () => {
+  db.insert(items).values({
+    id: 50, branchId: 1, name: 'تيشيرت', searchName: 'تيشيرت', type: 'model',
+    unit: 'قطعة', price: 0, costAvg: 0, qty: 0, reorderLevel: 0, isActive: 1,
+  }).run()
+  db.insert(variants).values({ id: 9, itemId: 50, size: 'L', color: 'أحمر', costAvg: 10000, qty: 4 }).run()
+  // buy 6 @ 12000 -> newAvg = (4*10000 + 6*12000)/10 = 11200
+  await caller.parties.savePurchase({
+    branchId: 1, lines: [{ variantId: 9, qty: 6, lineTotal: 72000 }],
+    total: 72000, paidCash: 72000, onCredit: 0,
+  } as any)
+  const v = db.select().from(variants).where(eq(variants.id, 9)).get()!
+  expect(v.qty).toBe(10)
+  expect(v.costAvg).toBe(11200)
+  const parent = db.select().from(items).where(eq(items.id, 50)).get()!
+  expect(parent.qty).toBe(0)      // parent item NOT decremented/averaged
+  expect(parent.costAvg).toBe(0)
 })
 
 it('converts bulk units to base before averaging', async () => {

@@ -32,6 +32,10 @@ export type StatementLine = {
   runningBalance: number
 }
 export type PartyInput = { name: string; phone?: string; creditLimit?: number; notes?: string }
+// A lightweight picker row. listCustomers/listSuppliers are the debtor/payable LEDGER (balance > 0);
+// the *Options queries list every party so a freshly created zero-balance one can be selected for a
+// first credit sale/purchase (the ledger only shows them once they owe / are owed).
+export type PartyOption = { id: number; name: string; phone: string | null; balance: number }
 
 const partyInput = z.object({
   name: z.string().min(1),
@@ -116,6 +120,11 @@ export const partiesRouter = router({
       }))
       .sort((a, b) => b.balance - a.balance)
   }),
+
+  listCustomerOptions: protectedProcedure.query(({ ctx }): PartyOption[] =>
+    ctx.db.select().from(customers).all()
+      .map((c) => ({ id: c.id, name: c.name, phone: c.phone ?? null, balance: c.balance }))
+      .sort((a, b) => a.name.localeCompare(b.name, 'ar'))),
 
   getCustomer: protectedProcedure
     .input(z.object({ id: z.number().int().positive() }))
@@ -206,6 +215,11 @@ export const partiesRouter = router({
       }))
       .sort((a, b) => b.balance - a.balance)
   }),
+
+  listSupplierOptions: protectedProcedure.query(({ ctx }): PartyOption[] =>
+    ctx.db.select().from(suppliers).all()
+      .map((s) => ({ id: s.id, name: s.name, phone: s.phone ?? null, balance: s.balance }))
+      .sort((a, b) => a.name.localeCompare(b.name, 'ar'))),
 
   getSupplier: protectedProcedure
     .input(z.object({ id: z.number().int().positive() }))

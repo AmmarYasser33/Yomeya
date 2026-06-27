@@ -2,18 +2,20 @@ import { useState } from 'react'
 import { Button, Input, MoneyAmount } from '../../components'
 import { t, parseMoney } from '../../i18n'
 import { trpc } from '../../lib/trpc'
-import { useSuppliersStore } from '../../stores/suppliers'
+import { useSuppliersStore, toPurchaseLine } from '../../stores/suppliers'
 import { PurchaseLineGrid } from './PurchaseLineGrid'
 
 export function NewPurchaseModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const utils = trpc.useUtils()
-  const { data: suppliers = [] } = trpc.parties.listSuppliers.useQuery(undefined, { enabled: open })
+  // Options list (all suppliers) so a freshly created zero-balance supplier can be selected here.
+  const { data: suppliers = [] } = trpc.parties.listSupplierOptions.useQuery(undefined, { enabled: open })
   const { lines, reset } = useSuppliersStore()
   const [supplierId, setSupplierId] = useState<number | null>(null)
   const [paidRaw, setPaidRaw] = useState('')
   const save = trpc.parties.savePurchase.useMutation({
     onSuccess: () => {
       utils.parties.listSuppliers.invalidate()
+      utils.parties.listSupplierOptions.invalidate()
       reset()
       setSupplierId(null)
       setPaidRaw('')
@@ -148,7 +150,7 @@ export function NewPurchaseModal({ open, onClose }: { open: boolean; onClose: ()
               save.mutate({
                 branchId: 1,
                 supplierId: supplierId ?? undefined,
-                lines: lines.map((l) => ({ itemId: l.itemId!, qty: l.qty, lineTotal: l.lineTotal })),
+                lines: lines.map(toPurchaseLine),
                 total,
                 paidCash,
                 onCredit,

@@ -8,7 +8,8 @@ export function CustomerPicker({ open, onPick, onClose }: {
   onPick: (id: number, name: string) => void
   onClose: () => void
 }) {
-  const { data: rows = [] } = trpc.parties.listCustomers.useQuery(undefined, { enabled: open })
+  // Options list (all customers), not the debtor ledger — a new zero-balance customer must be pickable.
+  const { data: rows = [] } = trpc.parties.listCustomerOptions.useQuery(undefined, { enabled: open })
   const [q, setQ] = useState('')
   if (!open) return null
   const norm = q.trim()

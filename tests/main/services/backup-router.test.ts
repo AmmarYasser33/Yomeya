@@ -1,6 +1,6 @@
 // tests/main/services/backup-router.test.ts
 import { it, expect, beforeEach, afterEach } from 'vitest'
-import { mkdtempSync, rmSync, existsSync } from 'fs'
+import { mkdtempSync, rmSync, existsSync, writeFileSync, mkdirSync, copyFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
 import { openDb, runMigrations } from '../../../src/main/db/client'
@@ -50,4 +50,35 @@ it('restore previews a manifest, then the confirmed restore swaps the live file'
   const done = await caller.backup.restore({ path: local, confirm: true })
   expect('restored' in done && done.restored).toBe(true)
   expect(existsSync(join(dir, 'live.db.pre-restore.bak'))).toBe(true)
+})
+
+it('restore refuses a real, valid snapshot located outside the managed backup root', async () => {
+  // A genuine, integrity-valid snapshot + manifest, but OUTSIDE the root. Without server-side path
+  // validation the swap succeeds (integrity passes), so this proves the path itself is refused
+  // BEFORE the live DB is ever closed or overwritten.
+  const { local } = await caller.backup.snapshotNow()
+  const evilDir = mkdtempSync(join(tmpdir(), 'yomeya-evil-'))
+  const evil = join(evilDir, 'evil.db')
+  copyFileSync(local, evil)
+  copyFileSync(`${local}.manifest.json`, `${evil}.manifest.json`)
+  await expect(caller.backup.restore({ path: evil, confirm: true })).rejects.toThrow()
+  expect((db as any).$client.open).toBe(true) // live handle never closed
+  expect(existsSync(join(dir, 'live.db.pre-restore.bak'))).toBe(false) // no destructive swap
+  rmSync(evilDir, { recursive: true, force: true })
+})
+
+it('restore rejects a parent-traversal path before touching the live DB', async () => {
+  const traversal = join(dir, '..', 'whatever.db')
+  await expect(caller.backup.restore({ path: traversal, confirm: true })).rejects.toThrow()
+  expect((db as any).$client.open).toBe(true)
+  expect(existsSync(join(dir, 'live.db.pre-restore.bak'))).toBe(false)
+})
+
+it('restore rejects a managed snapshot whose manifest is missing (clean error, no swap)', async () => {
+  mkdirSync(join(dir, 'local'), { recursive: true })
+  const orphan = join(dir, 'local', 'orphan.db')
+  writeFileSync(orphan, 'db bytes') // no orphan.db.manifest.json alongside it
+  await expect(caller.backup.restore({ path: orphan, confirm: true })).rejects.toThrow()
+  expect((db as any).$client.open).toBe(true)
+  expect(existsSync(join(dir, 'live.db.pre-restore.bak'))).toBe(false)
 })

@@ -1,6 +1,6 @@
 // src/main/services/backup/index.ts  (router + config seam; see snapshot.ts/destinations.ts for the engine)
 import { z } from 'zod'
-import { join } from 'path'
+import { join, resolve, relative, isAbsolute } from 'path'
 import { readdirSync, existsSync } from 'fs'
 import { router, protectedProcedure } from '../../trpc/trpc'
 import { appError } from '../../trpc/errors'
@@ -21,6 +21,19 @@ function snapshotName(): string {
   const pad = (n: number) => String(n).padStart(2, '0')
   return `yomeya_${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}.db`
 }
+// Restore overwrites the live DB, so the snapshot path must be one we manage. The IPC input is a
+// free string, so resolve it and require it to sit INSIDE CONFIG.root with a manifest beside it.
+// This refuses `..` traversal, sibling directories, and arbitrary absolute paths even if a renderer
+// bug or devtools call hands us a crafted DB — validated before the live handle is ever closed.
+function assertManagedSnapshot(p: string): void {
+  const root = resolve(CONFIG.root)
+  const target = resolve(p)
+  const rel = relative(root, target)
+  if (rel === '' || rel.startsWith('..') || isAbsolute(rel)) throw appError('VALIDATION', 'backup.restorePathInvalid')
+  if (!existsSync(target)) throw appError('NOT_FOUND', 'backup.snapshotMissing')
+  if (!existsSync(`${target}.manifest.json`)) throw appError('NOT_FOUND', 'backup.manifestMissing')
+}
+
 function listLocal(): { path: string; manifest: BackupManifest }[] {
   const dir = join(CONFIG.root, 'local')
   if (!existsSync(dir)) return []
@@ -57,7 +70,7 @@ export const backupRouter = router({
 
   restore: protectedProcedure.input(z.object({ path: z.string(), confirm: z.boolean().optional() }))
     .mutation(async ({ ctx, input }) => {
-      if (!existsSync(input.path)) throw appError('NOT_FOUND', 'backup.snapshotMissing')
+      assertManagedSnapshot(input.path)
       const manifest = readManifest(input.path)
       if (!input.confirm) return { previewed: manifest } // preview step
       // confirmed: close the live handle, then perform the destructive swap via the engine.

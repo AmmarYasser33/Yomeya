@@ -6,7 +6,11 @@ import { trpc } from '../../lib/trpc'
 export function NewCustomerModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const utils = trpc.useUtils()
   const create = trpc.parties.createCustomer.useMutation({
-    onSuccess: () => { utils.parties.listCustomers.invalidate(); onClose() },
+    onSuccess: () => {
+      utils.parties.listCustomers.invalidate()
+      utils.parties.listCustomerOptions.invalidate() // so the new customer shows in pickers immediately
+      onClose()
+    },
   })
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')

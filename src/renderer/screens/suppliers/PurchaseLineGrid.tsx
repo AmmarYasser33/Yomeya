@@ -5,13 +5,20 @@ import { trpc } from '../../lib/trpc'
 import { useSuppliersStore } from '../../stores/suppliers'
 import type { ItemHit } from '../../../main/routers/pos'
 
+// A variant hit carries only its parent's name, so show its size/color too — otherwise two variants
+// of one model are indistinguishable in the picker (and you could only ever buy the first-listed one).
+function hitLabel(h: ItemHit): string {
+  return h.kind === 'variant' ? [h.name, h.size, h.color].filter(Boolean).join(' ') : h.name
+}
+
+type PickedTarget = { itemId: number | null; variantId: number | null; label: string }
+
 export function PurchaseLineGrid() {
   const { lines, addLine, removeLine } = useSuppliersStore()
   const [q, setQ] = useState('')
   const [qty, setQty] = useState('')
   const [price, setPrice] = useState('')
-  const [pickedId, setPickedId] = useState<number | null>(null)
-  const [pickedName, setPickedName] = useState('')
+  const [picked, setPicked] = useState<PickedTarget | null>(null)
   const priceWrapRef = useRef<HTMLDivElement>(null)
   const { data: hits = [] } = trpc.pos.searchItems.useQuery({ q }, { enabled: q.trim().length > 0 })
 
@@ -21,16 +28,16 @@ export function PurchaseLineGrid() {
   }
 
   function commit() {
-    if (pickedId == null) return
+    if (picked == null) return
     const qn = Number(qty)
     const lineTotal = parseMoney(price) * qn
     if (qn <= 0 || lineTotal <= 0) return
-    addLine({ key: `${pickedId}-${Date.now()}`, itemId: pickedId, name: pickedName, qty: qn, lineTotal })
+    const targetKey = picked.variantId != null ? `v${picked.variantId}` : `i${picked.itemId}`
+    addLine({ key: `${targetKey}-${Date.now()}`, itemId: picked.itemId, variantId: picked.variantId, name: picked.label, qty: qn, lineTotal })
     setQ('')
     setQty('')
     setPrice('')
-    setPickedId(null)
-    setPickedName('')
+    setPicked(null)
   }
 
   return (
@@ -71,7 +78,7 @@ export function PurchaseLineGrid() {
           }}
         >
           {hits.map((h: ItemHit) => (
-            <li key={h.itemId ?? h.variantId}>
+            <li key={h.variantId ?? h.itemId}>
               <button
                 style={{
                   display: 'block',
@@ -86,12 +93,16 @@ export function PurchaseLineGrid() {
                   color: 'var(--text-strong)',
                 }}
                 onClick={() => {
-                  setPickedId(h.itemId)
-                  setPickedName(h.name)
-                  setQ(h.name)
+                  const label = hitLabel(h)
+                  setPicked({
+                    itemId: h.kind === 'variant' ? null : h.itemId,
+                    variantId: h.kind === 'variant' ? h.variantId : null,
+                    label,
+                  })
+                  setQ(label)
                 }}
               >
-                {h.name}
+                {hitLabel(h)}
               </button>
             </li>
           ))}

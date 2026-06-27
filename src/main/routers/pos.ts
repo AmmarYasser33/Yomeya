@@ -5,8 +5,8 @@ import { router, publicProcedure } from '../trpc/trpc'
 import { items, variants, settings, invoices, invoiceLines } from '../db/schema'
 import { normalizeArabic } from '../lib/arabic-normalize'
 import { appError } from '../trpc/errors'
-import { now } from '../lib/time'
-import { recordMovement, bumpCounter, addToCustomerBalance } from '../lib/cash-core'
+import { now, businessDate } from '../lib/time'
+import { recordMovement, bumpCounter, addToCustomerBalance, assertDayOpen } from '../lib/cash-core'
 import { invoiceSubtotal, discountAmount, distributeDiscount, provisionalCost } from '../lib/sale-math'
 import { weightedAverage } from '../lib/cost'
 
@@ -30,7 +30,8 @@ export interface InvoiceDetail {
 }
 export interface ItemHit {
   kind: 'item' | 'variant'; itemId: number; variantId: number | null
-  name: string; price: number; costAvg: number; qty: number; barcode: string | null
+  name: string; size: string | null; color: string | null
+  price: number; costAvg: number; qty: number; barcode: string | null
 }
 
 const saleLineSchema = z.object({
@@ -119,13 +120,13 @@ export const posRouter = router({
           const vs = ctx.db.select().from(variants).where(eq(variants.itemId, it.id)).all()
           for (const v of vs) {
             hits.push({
-              kind: 'variant', itemId: it.id, variantId: v.id, name: it.name,
+              kind: 'variant', itemId: it.id, variantId: v.id, name: it.name, size: v.size, color: v.color,
               price: v.priceOverride ?? it.price, costAvg: v.costAvg, qty: v.qty, barcode: v.barcode,
             })
           }
         } else {
           hits.push({
-            kind: 'item', itemId: it.id, variantId: null, name: it.name,
+            kind: 'item', itemId: it.id, variantId: null, name: it.name, size: null, color: null,
             price: it.price, costAvg: it.costAvg, qty: it.qty, barcode: it.barcode,
           })
         }
@@ -136,7 +137,7 @@ export const posRouter = router({
         if (hits.some((h) => h.variantId === v.id)) continue
         const parent = ctx.db.select().from(items).where(eq(items.id, v.itemId)).get()
         if (parent) hits.push({
-          kind: 'variant', itemId: parent.id, variantId: v.id, name: parent.name,
+          kind: 'variant', itemId: parent.id, variantId: v.id, name: parent.name, size: v.size, color: v.color,
           price: v.priceOverride ?? parent.price, costAvg: v.costAvg, qty: v.qty, barcode: v.barcode,
         })
       }
@@ -207,6 +208,9 @@ export const posRouter = router({
 
     const ts = now()
     const id = ctx.db.transaction((tx: any) => {
+      // A credit-only sale never reaches recordMovement (its internal day guard), so guard the day
+      // here too — otherwise a no-cash sale could mutate stock/counters/customer balance after close.
+      assertDayOpen(tx, input.branchId, businessDate(ts))
       const no = bumpCounter(tx, input.branchId, 'sale')
       const inserted = tx.insert(invoices).values({
         branchId: input.branchId, no, kind: 'sale', customerId: input.customerId ?? null,
@@ -269,6 +273,9 @@ export const posRouter = router({
 
     const ts = now()
     const id = ctx.db.transaction((tx: any) => {
+      // A fully-credit return refunds entirely to the customer book (cash_part 0) and never reaches
+      // recordMovement, so guard the day here too — a no-cash return must not mutate a closed day.
+      assertDayOpen(tx, input.branchId, businessDate(ts))
       // resolve return lines into { …, qty<0, unitPrice (gross, for display), unitCost, lineRefund<0 }.
       // lineRefund is the NET amount being refunded for this return line — prorated from the ORIGINAL
       // line's stored net total (which is already net of the distributed invoice discount), so a

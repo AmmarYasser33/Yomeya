@@ -94,7 +94,7 @@ SaleDraft = { branchId: number; customerId?: number; onCredit: number; paidCash:
 ReturnLineDraft = { itemId?: number; variantId?: number; description?: string; qty: number } // qty POSITIVE; stored negative
 ReturnDraft = { branchId: number; refInvoiceId?: number; lines: ReturnLineDraft[]; freeLines?: ReturnFreeLine[] }
 ReturnFreeLine = { description: string; qty: number; unitPrice: number }
-ItemHit = { kind: 'item'|'variant'; itemId: number; variantId: number|null; name: string; price: number; costAvg: number; qty: number; barcode: string|null }
+ItemHit = { kind: 'item'|'variant'; itemId: number; variantId: number|null; name: string; size: string|null; color: string|null; price: number; costAvg: number; qty: number; barcode: string|null } // size/color set on variant hits so pickers can tell variants of one model apart
 InvoiceDetailLine = { id: number; itemId: number|null; variantId: number|null; description: string|null; qty: number; unitPrice: number; unitCost: number; total: number; name: string }
 InvoiceDetail = { id: number; no: number; kind: 'sale'|'return'; refInvoiceId: number|null; customerId: number|null;
                   subtotal: number; discountKind: 'amount'|'percent'|null; discountValue: number|null;
@@ -136,12 +136,14 @@ Owner: Plan 2 (customers + suppliers + purchases live in one `partiesRouter`).
 
 | Procedure | Input (zod) | Output | Errors |
 | --- | --- | --- | --- |
-| `listCustomers()` `*` | — | `LedgerRow[]` | — |
+| `listCustomers()` `*` | — | `LedgerRow[]` (debtor ledger: balance > 0) | — |
+| `listCustomerOptions()` `*` | — | `PartyOption[]` (ALL customers — picker source) | — |
 | `getCustomer({id})` `*` | `{ id: number⁺ }` | `PartyDetail` | `parties.errors.customerNotFound` |
 | `createCustomer(PartyInput)` `*` | `PartyInput` (below) | `{ id: number }` | — |
 | `customerStatement({id})` `*` | `{ id: number⁺ }` | `StatementLine[]` | `parties.errors.customerNotFound` |
 | `collect({customerId,amount,note?})` `*` | `{ customerId: number⁺; amount: number⁺; note?: string }` | `{ movementId: number }` | `parties.errors.customerNotFound`, `cash.positiveAmount`, `close.dayLocked` |
-| `listSuppliers()` `*` | — | `LedgerRow[]` | — |
+| `listSuppliers()` `*` | — | `LedgerRow[]` (payable ledger: balance > 0) | — |
+| `listSupplierOptions()` `*` | — | `PartyOption[]` (ALL suppliers — picker source) | — |
 | `getSupplier({id})` `*` | `{ id: number⁺ }` | `PartyDetail` | `parties.errors.supplierNotFound` |
 | `createSupplier(PartyInput)` `*` | `PartyInput` | `{ id: number }` | — |
 | `supplierStatement({id})` `*` | `{ id: number⁺ }` | `StatementLine[]` | `parties.errors.supplierNotFound` |
@@ -149,7 +151,8 @@ Owner: Plan 2 (customers + suppliers + purchases live in one `partiesRouter`).
 | `savePurchase(PurchaseDraft)` `*` | `PurchaseDraft` (below) | `{ purchase: { id: number; no: number } }` | `parties.errors.unbalanced`, `parties.errors.creditNeedsSupplier`, `parties.errors.lineTarget`, `parties.errors.itemNotFound`, `parties.errors.variantNotFound`, `close.dayLocked` |
 
 ```ts
-LedgerRow = { id: number; name: string; balance: number; phone: string|null; ageDays: number; lastNote: string|null }
+LedgerRow = { id: number; name: string; balance: number; phone: string|null; ageDays: number; lastNote: string|null } // listCustomers/listSuppliers = debtor/payable ledgers (balance > 0)
+PartyOption = { id: number; name: string; phone: string|null; balance: number } // listCustomerOptions/listSupplierOptions = ALL parties, for pickers (a new zero-balance party must be selectable)
 PartyDetail = { id: number; name: string; phone: string|null; creditLimit: number|null; balance: number; notes: string|null }
 StatementLine = { ts: number; kind: 'credit_sale'|'credit_purchase'|'payment'|'credit_return'; label: string; amount: number; runningBalance: number }
 PartyInput = { name: string; phone?: string; creditLimit?: number; notes?: string }
@@ -267,7 +270,7 @@ wiring site (Plan 4's updater rollback adapts the same engine — never forks it
 | `status()` `*` | — | `{ lastOk: number\|null; pillStatus: 'ok'\|'syncing'\|'stale'; lastTime: string\|null; pending: number }` | — |
 | `snapshotNow()` `*` | — | `{ local: string; usb: string\|null }` | — |
 | `listSnapshots()` `*` | — | `{ path: string; manifest: BackupManifest }[]` | — |
-| `restore({path,confirm?})` `*` | `{ path: string; confirm?: boolean }` | `{ previewed: BackupManifest }` (no `confirm`) \| `{ restored: true }` (`confirm: true` → closes the live handle, destructive swap) | `backup.snapshotMissing`, `backup.noSnapshots` |
+| `restore({path,confirm?})` `*` | `{ path: string; confirm?: boolean }` | `{ previewed: BackupManifest }` (no `confirm`) \| `{ restored: true }` (`confirm: true` → closes the live handle, destructive swap) | `backup.restorePathInvalid` (path must resolve INSIDE the managed backup root), `backup.snapshotMissing`, `backup.manifestMissing` |
 | `drill()` `*` | — | `{ manifest: BackupManifest }` | `backup.noSnapshots`, `backup.snapshotMissing` |
 
 ```ts
@@ -348,7 +351,7 @@ back via `restoreSnapshot` on failure, and clears the key after the result (succ
 - **cash**: `cash.positiveAmount`, `cash.movementMissing`, `cash.reversalNote`, `cash.reversalSign`, `cash.counterMissing`
 - **close**: `close.dayLocked`
 - **reports**: `reports.exportFailed`
-- **backup**: `backup.noSnapshots`, `backup.snapshotMissing`
+- **backup**: `backup.noSnapshots`, `backup.snapshotMissing`, `backup.manifestMissing`, `backup.restorePathInvalid`
 - **printing**: `printing.invoiceNotFound`
 - **license**: `license.malformed`
 

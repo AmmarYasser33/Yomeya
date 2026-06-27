@@ -3,8 +3,9 @@ import { it, expect, beforeEach } from 'vitest'
 import { openDb, runMigrations } from '../../../src/main/db/client'
 import { seed } from '../../../src/main/db/seed'
 import { createCaller } from '../../../src/main/trpc/router'
-import { items, variants, invoices, invoiceLines, cashMovements, counters } from '../../../src/main/db/schema'
+import { items, variants, invoices, invoiceLines, cashMovements, counters, customers, dayCloses } from '../../../src/main/db/schema'
 import { eq } from 'drizzle-orm'
+import { now, businessDate } from '../../../src/main/lib/time'
 
 let db: ReturnType<typeof openDb>
 let caller: ReturnType<typeof createCaller>
@@ -117,6 +118,22 @@ it('flags provisional_cost = 1 when the snapshot is taken at stock <= 0', async 
   const lines = db.select().from(invoiceLines).all().filter((l) => l.itemId === 1)
   expect(lines[0].provisionalCost).toBe(0) // first sale, stock was 10
   expect(lines[1].provisionalCost).toBe(1) // second sale, stock was 0 at snapshot
+})
+
+it('rejects a credit-only sale on a closed business day and writes nothing (no-cash writes are day-guarded)', async () => {
+  // A fully-credit sale never reaches recordMovement (paid_cash 0), so without an explicit guard
+  // it could still mutate invoices/stock/counter/customer balance after the day is closed.
+  db.insert(customers).values({ id: 1, name: 'عميل', balance: 0 }).run()
+  const bd = businessDate(now())
+  db.insert(dayCloses).values({ branchId: 1, businessDate: bd, opening: 0, expected: 0, counted: 0, diff: 0, createdAt: now() }).run()
+  await expect(caller.pos.saveSale({
+    branchId: 1, customerId: 1, onCredit: 4000, paidCash: 0,
+    lines: [{ itemId: 1, qty: 1, unitPrice: 4000 }],
+  })).rejects.toThrow()
+  expect(db.select().from(invoices).all()).toHaveLength(0)
+  expect(db.select().from(counters).where(eq(counters.kind, 'sale')).get()!.value).toBe(0)
+  expect(db.select().from(customers).where(eq(customers.id, 1)).get()!.balance).toBe(0)
+  expect(db.select().from(items).where(eq(items.id, 1)).get()!.qty).toBe(10) // stock untouched
 })
 
 it('is atomic: a bad line reserves no counter number and writes no movement', async () => {

@@ -307,6 +307,8 @@ export const dict = {
     },
     restored: 'اتسترجعت البيانات بنجاح',
     snapshotMissing: 'النسخة مش موجودة',
+    manifestMissing: 'النسخة ناقصة بياناتها',
+    restorePathInvalid: 'مسار النسخة مش مسموح بيه',
     noSnapshots: 'مفيش نسخ محلية',
     driveNotConfigured: 'Google Drive مش متصل لسه',
     pickSnapshot: 'اختر نسخة للاسترجاع',
