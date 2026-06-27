@@ -240,8 +240,8 @@ export function SaleScreen(): React.JSX.Element {
         boxSizing: 'border-box',
       }}
     >
-      {/* Screen title */}
-      <h1
+      {/* Screen title (h2 — the single page h1 is the TopBar question) */}
+      <h2
         style={{
           fontFamily: 'var(--font-ui)',
           fontSize: 'var(--text-2xl)',
@@ -251,7 +251,7 @@ export function SaleScreen(): React.JSX.Element {
         }}
       >
         {t('pos.title')}
-      </h1>
+      </h2>
 
       {/* Search + quick sale */}
       <div style={{ display: 'flex', gap: 12 }}>

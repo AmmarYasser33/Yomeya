@@ -126,8 +126,8 @@ export function InventoryScreen(): React.JSX.Element {
         boxSizing: 'border-box',
       }}
     >
-      {/* Title */}
-      <h1
+      {/* Title (h2 — the single page h1 is the TopBar question) */}
+      <h2
         style={{
           fontFamily: 'var(--font-ui)',
           fontSize: 'var(--text-2xl)',
@@ -137,7 +137,7 @@ export function InventoryScreen(): React.JSX.Element {
         }}
       >
         {t('inventory.title')}
-      </h1>
+      </h2>
 
       {/* Toolbar */}
       <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>

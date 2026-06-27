@@ -1,6 +1,6 @@
 import * as React from 'react'
 import { StatCard, MoneyAmount, Button, EmptyState, Toast } from '../../components'
-import { formatDateTime, t } from '../../i18n'
+import { formatDateTime, t, type TKey } from '../../i18n'
 import { makeTrpcClient } from '../../lib/trpc'
 import { useCashStore } from '../../stores/cash'
 import type { Movement } from '../../../main/routers/cash'
@@ -13,6 +13,21 @@ import { ReverseModal } from './ReverseModal'
 const OUTFLOW_TYPES = new Set([
   'purchase_cash', 'supplier_payment', 'expense', 'owner_draw', 'return_refund',
 ])
+
+// Every movement type carries its own localized label — the row identity, not a fallback. The
+// Record<Movement['type'], …> is exhaustive at compile time: a new movement type won't type-check
+// until it gets a label here.
+const MOVEMENT_LABEL: Record<Movement['type'], TKey> = {
+  sale_cash: 'cash.types.sale_cash',
+  customer_payment: 'cash.types.customer_payment',
+  opening_deposit: 'cash.types.opening_deposit',
+  purchase_cash: 'cash.types.purchase_cash',
+  supplier_payment: 'cash.types.supplier_payment',
+  expense: 'cash.types.expense',
+  owner_draw: 'cash.types.owner_draw',
+  return_refund: 'cash.types.return_refund',
+  close_adjustment: 'cash.types.close_adjustment',
+}
 
 interface ToastState {
   tone: 'success' | 'info' | 'warn' | 'danger'
@@ -161,15 +176,30 @@ export function DrawerScreen(): React.JSX.Element {
                   <span style={{ fontFamily: 'var(--font-number)', fontSize: 'var(--text-sm)', color: 'var(--text-subtle)' }}>
                     {formatDateTime(m.createdAt)}
                   </span>
-                  <span style={{
-                    fontFamily: 'var(--font-ui)',
-                    fontSize: 'var(--text-sm)',
-                    color: 'var(--text-body)',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap',
-                  }}>
-                    {m.note ?? t('cash.typeLabel')}
+                  <span style={{ display: 'flex', flexDirection: 'column', gap: 2, overflow: 'hidden' }}>
+                    <span style={{
+                      fontFamily: 'var(--font-ui)',
+                      fontSize: 'var(--text-sm)',
+                      fontWeight: 'var(--weight-medium)',
+                      color: 'var(--text-body)',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}>
+                      {t(MOVEMENT_LABEL[m.type])}
+                    </span>
+                    {m.note && (
+                      <span style={{
+                        fontFamily: 'var(--font-ui)',
+                        fontSize: 'var(--text-xs)',
+                        color: 'var(--text-subtle)',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                      }}>
+                        {m.note}
+                      </span>
+                    )}
                   </span>
                   <div style={{ display: 'flex', justifyContent: 'center' }}>
                     {!isOut ? (

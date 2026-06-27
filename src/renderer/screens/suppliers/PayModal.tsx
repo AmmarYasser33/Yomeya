@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useState, useId } from 'react'
+import { useEscapeToClose } from '../../lib/useModalDismiss'
 import { Button, Input } from '../../components'
 import { t, parseMoney } from '../../i18n'
 import { trpc } from '../../lib/trpc'
@@ -14,12 +15,16 @@ export function PayModal({ supplierId, open, onClose }: { supplierId: number; op
     },
   })
   const [raw, setRaw] = useState('')
+  const titleId = useId()
+  useEscapeToClose(open, onClose)
   if (!open) return null
   const piastres = parseMoney(raw)
   return (
     <div
       role="dialog"
       aria-modal="true"
+      aria-labelledby={titleId}
+      onClick={(e) => { if (e.target === e.currentTarget) onClose() }}
       style={{
         position: 'fixed',
         inset: 0,
@@ -44,6 +49,7 @@ export function PayModal({ supplierId, open, onClose }: { supplierId: number; op
         dir="rtl"
       >
         <h3
+          id={titleId}
           style={{
             fontFamily: 'var(--font-ui)',
             fontSize: 'var(--text-xl)',

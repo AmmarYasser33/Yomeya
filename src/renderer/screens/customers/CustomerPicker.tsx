@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useState, useId } from 'react'
+import { useEscapeToClose } from '../../lib/useModalDismiss'
 import { Input, Button } from '../../components'
 import { t } from '../../i18n'
 import { trpc } from '../../lib/trpc'
@@ -11,6 +12,8 @@ export function CustomerPicker({ open, onPick, onClose }: {
   // Options list (all customers), not the debtor ledger — a new zero-balance customer must be pickable.
   const { data: rows = [] } = trpc.parties.listCustomerOptions.useQuery(undefined, { enabled: open })
   const [q, setQ] = useState('')
+  const titleId = useId()
+  useEscapeToClose(open, onClose)
   if (!open) return null
   const norm = q.trim()
   const filtered = rows.filter((r) => r.name.includes(norm) || (r.phone ?? '').includes(norm))
@@ -18,6 +21,8 @@ export function CustomerPicker({ open, onPick, onClose }: {
     <div
       role="dialog"
       aria-modal="true"
+      aria-labelledby={titleId}
+      onClick={(e) => { if (e.target === e.currentTarget) onClose() }}
       style={{
         position: 'fixed',
         inset: 0,
@@ -43,6 +48,7 @@ export function CustomerPicker({ open, onPick, onClose }: {
         dir="rtl"
       >
         <h3
+          id={titleId}
           style={{
             fontFamily: 'var(--font-ui)',
             fontSize: 'var(--text-xl)',

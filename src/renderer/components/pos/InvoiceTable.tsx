@@ -20,7 +20,7 @@ export interface InvoiceTableProps {
   style?: React.CSSProperties
 }
 
-const GRID = '56px 1fr 128px 132px 148px'
+const GRID = '56px 1fr 140px 132px 148px'
 
 function StepButton({
   label,
@@ -37,8 +37,8 @@ function StepButton({
       aria-label={label}
       onClick={onClick}
       style={{
-        width: 26,
-        height: 26,
+        width: 40,
+        height: 40,
         flexShrink: 0,
         display: 'flex',
         alignItems: 'center',

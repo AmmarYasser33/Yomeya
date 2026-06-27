@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useState, useId } from 'react'
+import { useEscapeToClose } from '../../lib/useModalDismiss'
 import { Button, Input, MoneyAmount } from '../../components'
 import { t, parseMoney } from '../../i18n'
 import { trpc } from '../../lib/trpc'
@@ -22,6 +23,8 @@ export function NewPurchaseModal({ open, onClose }: { open: boolean; onClose: ()
       onClose()
     },
   })
+  const titleId = useId()
+  useEscapeToClose(open, onClose)
   if (!open) return null
   const total = lines.reduce((s, l) => s + l.lineTotal, 0)
   const paidCash = Math.min(parseMoney(paidRaw), total)
@@ -30,6 +33,8 @@ export function NewPurchaseModal({ open, onClose }: { open: boolean; onClose: ()
     <div
       role="dialog"
       aria-modal="true"
+      aria-labelledby={titleId}
+      onClick={(e) => { if (e.target === e.currentTarget) onClose() }}
       style={{
         position: 'fixed',
         inset: 0,
@@ -56,6 +61,7 @@ export function NewPurchaseModal({ open, onClose }: { open: boolean; onClose: ()
         dir="rtl"
       >
         <h3
+          id={titleId}
           style={{
             fontFamily: 'var(--font-ui)',
             fontSize: 'var(--text-xl)',

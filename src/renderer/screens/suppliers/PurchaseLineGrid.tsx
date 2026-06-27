@@ -43,16 +43,33 @@ export function PurchaseLineGrid() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 80px 120px', gap: 8 }}>
+        {[t('parties.gridItem'), t('parties.gridQty'), t('parties.gridLineTotal')].map((h) => (
+          <span
+            key={h}
+            style={{
+              fontFamily: 'var(--font-ui)',
+              fontSize: 'var(--text-xs)',
+              fontWeight: 'var(--weight-semibold)',
+              color: 'var(--text-muted)',
+            }}
+          >
+            {h}
+          </span>
+        ))}
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 80px 120px', gap: 8 }}>
         <Input
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder={t('parties.searchItem')}
+          aria-label={t('parties.gridItem')}
         />
         <Input
           value={qty}
           onChange={(e) => setQty(e.target.value)}
           placeholder="0"
           numeric
+          aria-label={t('parties.gridQty')}
           onKeyDown={(e) => { if (e.key === 'Enter') focusPrice() }}
         />
         <div ref={priceWrapRef}>
@@ -61,6 +78,7 @@ export function PurchaseLineGrid() {
             onChange={(e) => setPrice(e.target.value)}
             placeholder="0.00"
             numeric
+            aria-label={t('parties.gridLineTotal')}
             onKeyDown={(e) => { if (e.key === 'Enter') commit() }}
           />
         </div>

@@ -22,7 +22,7 @@ export default function ReportsScreen() {
   return (
     <div>
       <header>
-        <h1>{t('reports.title')}</h1>
+        <h2>{t('reports.title')}</h2>
         <p>{t('reports.question')}</p>
       </header>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 300px', gap: 16, padding: 24 }}>
