@@ -2,6 +2,8 @@ import * as React from 'react'
 import { formatMoney, t } from '../../i18n'
 
 export interface QuickItem {
+  /** Catalog item id — lets a grid tap add a real item line (merges with search/barcode, deducts stock). */
+  itemId?: number
   name: string
   /** Price in integer piastres. */
   price: number

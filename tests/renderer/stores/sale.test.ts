@@ -24,3 +24,37 @@ it('bumpQty still adjusts the active row', () => {
   useSaleStore.getState().bumpQty(1)
   expect(useSaleStore.getState().lines[0].qty).toBe(2)
 })
+
+it('adding the same item again bumps its quantity instead of duplicating the line', () => {
+  const s = useSaleStore.getState()
+  s.addLine({ itemId: 5, description: 'شاي', qty: 1, unitPrice: 4000 })
+  s.addLine({ itemId: 5, description: 'شاي', qty: 1, unitPrice: 4000 })
+  const lines = useSaleStore.getState().lines
+  expect(lines).toHaveLength(1)
+  expect(lines[0].qty).toBe(2)
+  expect(useSaleStore.getState().activeIndex).toBe(0) // the merged line becomes active
+})
+
+it('adding the same variant again bumps its quantity (by the incoming amount)', () => {
+  const s = useSaleStore.getState()
+  s.addLine({ itemId: 5, variantId: 9, description: 'تيشيرت L', qty: 1, unitPrice: 12000 })
+  s.addLine({ itemId: 5, variantId: 9, description: 'تيشيرت L', qty: 2, unitPrice: 12000 })
+  const lines = useSaleStore.getState().lines
+  expect(lines).toHaveLength(1)
+  expect(lines[0].qty).toBe(3)
+})
+
+it('different items, and a simple item vs a variant, stay separate lines', () => {
+  const s = useSaleStore.getState()
+  s.addLine({ itemId: 5, qty: 1, unitPrice: 100 })
+  s.addLine({ itemId: 6, qty: 1, unitPrice: 200 })               // different item
+  s.addLine({ itemId: 5, variantId: 9, qty: 1, unitPrice: 100 }) // a variant ≠ the simple item 5
+  expect(useSaleStore.getState().lines).toHaveLength(3)
+})
+
+it('quick-sale (description-only) lines stay distinct — each is an ad-hoc entry', () => {
+  const s = useSaleStore.getState()
+  s.addLine({ description: 'بيع سريع', qty: 1, unitPrice: 0 })
+  s.addLine({ description: 'بيع سريع', qty: 1, unitPrice: 0 })
+  expect(useSaleStore.getState().lines).toHaveLength(2)
+})

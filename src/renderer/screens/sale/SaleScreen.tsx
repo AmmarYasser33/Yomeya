@@ -117,7 +117,7 @@ export function SaleScreen(): React.JSX.Element {
     ;(async () => {
       try {
         const tiles = await client.pos.quickItems.query()
-        setQuickItems(tiles.map((it) => ({ name: it.name, price: it.price })))
+        setQuickItems(tiles.map((it) => ({ itemId: it.itemId, name: it.name, price: it.price })))
       } catch { /* IPC unavailable in test/jsdom */ }
     })()
   }, [addLine])
@@ -234,7 +234,9 @@ export function SaleScreen(): React.JSX.Element {
   }
 
   function handleGridPick(item: QuickItem) {
-    addLine({ description: item.name, qty: 1, unitPrice: item.price })
+    // Carry itemId so a tile adds a real item line (deducts stock at save, and merges by itemId with
+    // the same product added via search/barcode). A tile without an id falls back to a quick-sale line.
+    addLine({ itemId: item.itemId, description: item.name, qty: 1, unitPrice: item.price })
   }
 
   async function handlePayConfirm(split: { paidCash: number; onCredit: number }) {
