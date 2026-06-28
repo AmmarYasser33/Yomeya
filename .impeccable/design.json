@@ -1,0 +1,143 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-06-28T00:00:00.000Z",
+  "title": "Design System: Yomeya «يومية»",
+  "extensions": {
+    "colorMeta": {
+      "brand": { "role": "primary", "displayName": "Ink Indigo", "canonical": "#2C376B", "tonalRamp": ["#232C57", "#2C376B", "#3A4684", "#4D5AA0", "#C3C8E2", "#E2E5F2", "#F0F2F9"] },
+      "money-in": { "role": "secondary", "displayName": "Money-In Green", "canonical": "#166A3F", "tonalRamp": ["#145032", "#166A3F", "#1C8049", "#2C9D5E", "#B8E0C5", "#DCF0E2", "#EEF8F0"] },
+      "money-out": { "role": "tertiary", "displayName": "Money-Out Red", "canonical": "#A82E22", "tonalRamp": ["#8A271D", "#A82E22", "#C0392B", "#D2503F", "#F1C7BF", "#F8DDD7", "#FDEEEB"] },
+      "warn": { "role": "tertiary", "displayName": "Warning Amber", "canonical": "#9C6209", "tonalRamp": ["#835107", "#9C6209", "#C17E12", "#E0A02E", "#F4DCA6", "#FAEDCB", "#FDF7E8"] },
+      "page": { "role": "neutral", "displayName": "Warm Paper", "canonical": "#F7F1E6", "tonalRamp": ["#D3C6AC", "#E4DAC6", "#EFE8D8", "#F7F1E6", "#FCFAF4", "#FFFFFF"] },
+      "ink-strong": { "role": "neutral", "displayName": "Warm Ink", "canonical": "#221E18", "tonalRamp": ["#221E18", "#463F35", "#6A6052", "#8C8170", "#B3A992", "#CFC6B2"] }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display / Hero Total", "purpose": "The running invoice total (56px) and day-close counted cash (72px). Always .yomeya-num." },
+      "numeric": { "displayName": "Stat Numeric", "purpose": "Big report stat numbers; tabular lining figures, LTR." },
+      "headline": { "displayName": "Screen Title", "purpose": "Per-screen H1 (البيع، التقارير)." },
+      "body": { "displayName": "Body / Input", "purpose": "Default UI text and inputs; 16px floor, 18px default." },
+      "label": { "displayName": "Badge / Micro-label", "purpose": "Badges and micro-labels only; never body." }
+    },
+    "shadows": [
+      { "name": "shadow-xs", "value": "0 1px 2px rgba(40,32,20,0.06)", "purpose": "Faintest warm lift." },
+      { "name": "shadow-sm", "value": "0 1px 3px rgba(40,32,20,0.08), 0 1px 2px rgba(40,32,20,0.05)", "purpose": "Default card." },
+      { "name": "shadow-md", "value": "0 4px 10px rgba(40,32,20,0.08), 0 1px 3px rgba(40,32,20,0.06)", "purpose": "Raised card." },
+      { "name": "shadow-lg", "value": "0 12px 28px rgba(40,32,20,0.12), 0 4px 8px rgba(40,32,20,0.06)", "purpose": "Floating panels." },
+      { "name": "shadow-modal", "value": "0 24px 60px rgba(28,22,12,0.24), 0 8px 18px rgba(28,22,12,0.12)", "purpose": "Modals — deeper, darker ink tint." },
+      { "name": "shadow-inset", "value": "inset 0 1px 2px rgba(40,32,20,0.07)", "purpose": "Sunken inputs and counted-cash field." },
+      { "name": "ring-focus", "value": "0 0 0 3px rgba(77,90,160,0.45)", "purpose": "Keyboard focus ring (indigo), no layout shift." }
+    ],
+    "motion": [
+      { "name": "ease-standard", "value": "cubic-bezier(0.2,0,0.2,1)", "purpose": "Default easing for state transitions." },
+      { "name": "ease-out", "value": "cubic-bezier(0,0,0.2,1)", "purpose": "Entrances." },
+      { "name": "duration-fast", "value": "120ms", "purpose": "Fast (0ms under prefers-reduced-motion)." },
+      { "name": "duration-base", "value": "180ms", "purpose": "Base (0ms under prefers-reduced-motion)." },
+      { "name": "duration-slow", "value": "260ms", "purpose": "Slow (0ms under prefers-reduced-motion)." }
+    ],
+    "breakpoints": [
+      { "name": "min", "value": "1366px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Ink-indigo primary action for non-money actions; optional trailing F-key badge.",
+      "html": "<button class=\"ds-btn-primary\" dir=\"rtl\">حفظ <span class=\"ds-fkey\">Enter</span></button>",
+      "css": ".ds-btn-primary { display:inline-flex; align-items:center; gap:10px; height:48px; padding:0 22px; background:#2C376B; color:#EEF0F8; border:none; border-radius:10px; font-family:'Cairo','Segoe UI',system-ui,sans-serif; font-size:17px; font-weight:600; cursor:pointer; transition:background 180ms cubic-bezier(0.2,0,0.2,1), transform 120ms ease; } .ds-btn-primary:hover { background:#3A4684; } .ds-btn-primary:active { background:#232C57; transform:translateY(1px); } .ds-btn-primary:focus-visible { outline:none; box-shadow:0 0 0 3px rgba(77,90,160,0.45); } .ds-fkey { font-family:'IBM Plex Sans Arabic',system-ui,sans-serif; font-size:0.78em; direction:ltr; opacity:0.8; }"
+    },
+    {
+      "name": "Success Payment Button",
+      "kind": "button",
+      "refersTo": "button-success",
+      "description": "The large green money-in confirm button (cash payment / collect).",
+      "html": "<button class=\"ds-btn-success\" dir=\"rtl\">تمام البيعة <span class=\"ds-fkey\">Enter</span></button>",
+      "css": ".ds-btn-success { display:inline-flex; align-items:center; gap:10px; height:56px; padding:0 28px; background:#1C8049; color:#FFFFFF; border:none; border-radius:10px; font-family:'Cairo','Segoe UI',system-ui,sans-serif; font-size:19px; font-weight:600; cursor:pointer; transition:background 180ms cubic-bezier(0.2,0,0.2,1), transform 120ms ease; } .ds-btn-success:hover { background:#166A3F; } .ds-btn-success:active { background:#145032; transform:translateY(1px); } .ds-btn-success:focus-visible { outline:none; box-shadow:0 0 0 3px rgba(77,90,160,0.45); } .ds-fkey { font-family:'IBM Plex Sans Arabic',system-ui,sans-serif; font-size:0.78em; direction:ltr; opacity:0.85; }"
+    },
+    {
+      "name": "Search + Barcode Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "The single combined search/barcode field that anchors the sale screen; never split in two.",
+      "html": "<div class=\"ds-search\" dir=\"rtl\"><input class=\"ds-search-input\" placeholder=\"ابحث باسم الصنف أو امسح الباركود…\" aria-label=\"بحث أو باركود\" /><span class=\"ds-search-glyph\" aria-hidden=\"true\">▮▯▮▯</span></div>",
+      "css": ".ds-search { display:flex; align-items:center; gap:8px; width:100%; height:48px; padding:0 14px; background:#FFFFFF; border:1px solid #D3C6AC; border-radius:10px; transition:border-color 180ms cubic-bezier(0.2,0,0.2,1); } .ds-search:focus-within { border:1.5px solid #2C376B; } .ds-search-input { flex:1; border:none; outline:none; background:transparent; font-family:'Cairo','Segoe UI',system-ui,sans-serif; font-size:18px; color:#221E18; text-align:right; } .ds-search-input::placeholder { color:#B3A992; } .ds-search-glyph { color:#8C8170; letter-spacing:1px; font-size:14px; }"
+    },
+    {
+      "name": "Money Amount",
+      "kind": "custom",
+      "refersTo": "invoice-total",
+      "description": "The money-rendering law: tabular Latin figures, forced LTR, ج.م suffix after the number.",
+      "html": "<span class=\"ds-money\"><span class=\"ds-money-num\">1,234.50</span><span class=\"ds-money-cur\">ج.م</span></span>",
+      "css": ".ds-money { font-family:'IBM Plex Sans Arabic','Cairo',system-ui,sans-serif; font-variant-numeric:tabular-nums lining-nums; direction:ltr; unicode-bidi:isolate; color:#166A3F; font-weight:700; font-size:32px; } .ds-money-cur { font-size:0.62em; margin-inline-start:0.25em; }"
+    },
+    {
+      "name": "Total Panel",
+      "kind": "card",
+      "refersTo": "invoice-total",
+      "description": "The 56px hero invoice total on the ink-indigo brand surface, readable from two meters.",
+      "html": "<div class=\"ds-total\" dir=\"rtl\"><div class=\"ds-total-label\">الإجمالي</div><div class=\"ds-total-num\"><span>3,480.00</span><span class=\"ds-total-cur\">ج.م</span></div><div class=\"ds-total-meta\">عدد الأصناف: 4</div></div>",
+      "css": ".ds-total { background:#2C376B; color:#EEF0F8; border-radius:14px; padding:24px; } .ds-total-label { font-family:'Cairo',system-ui,sans-serif; font-size:18px; opacity:0.85; } .ds-total-num { font-family:'IBM Plex Sans Arabic',system-ui,sans-serif; font-variant-numeric:tabular-nums lining-nums; direction:ltr; unicode-bidi:isolate; font-size:56px; font-weight:800; line-height:1.15; } .ds-total-cur { font-size:0.62em; margin-inline-start:0.25em; } .ds-total-meta { font-family:'Cairo',system-ui,sans-serif; font-size:16px; opacity:0.75; margin-top:8px; }"
+    },
+    {
+      "name": "Status Badge",
+      "kind": "chip",
+      "refersTo": "badge",
+      "description": "Strict color-semantics status pill; one of the only radius-full elements.",
+      "html": "<span class=\"ds-badge ds-badge-success\">مدفوعة</span> <span class=\"ds-badge ds-badge-danger\">متأخر 45 يوم</span> <span class=\"ds-badge ds-badge-warn\">قرب يخلص</span>",
+      "css": ".ds-badge { display:inline-flex; align-items:center; border-radius:999px; padding:4px 12px; font-family:'IBM Plex Sans Arabic',system-ui,sans-serif; font-size:13px; font-weight:600; } .ds-badge-success { background:#DCF0E2; color:#166A3F; } .ds-badge-danger { background:#F8DDD7; color:#A82E22; } .ds-badge-warn { background:#FAEDCB; color:#9C6209; }"
+    },
+    {
+      "name": "Ledger Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Customer/supplier balance card; speaks shop language for relationship direction.",
+      "html": "<div class=\"ds-ledger\" dir=\"rtl\"><div class=\"ds-ledger-avatar\">س</div><div class=\"ds-ledger-body\"><div class=\"ds-ledger-name\">سامي عبد الله</div><div class=\"ds-ledger-rel\">ليك عنده</div></div><div class=\"ds-ledger-bal\"><span>520.00</span><span class=\"ds-money-cur\">ج.م</span></div><button class=\"ds-ledger-action\">سدّد</button></div>",
+      "css": ".ds-ledger { display:flex; align-items:center; gap:16px; background:#FFFFFF; border:1px solid #E4DAC6; border-radius:14px; box-shadow:0 1px 3px rgba(40,32,20,0.08), 0 1px 2px rgba(40,32,20,0.05); padding:16px 20px; } .ds-ledger-avatar { width:46px; height:46px; border-radius:999px; background:#E2E5F2; color:#2C376B; display:flex; align-items:center; justify-content:center; font-family:'Cairo',system-ui,sans-serif; font-weight:700; font-size:20px; } .ds-ledger-body { flex:1; } .ds-ledger-name { font-family:'Cairo',system-ui,sans-serif; font-size:18px; color:#221E18; font-weight:600; } .ds-ledger-rel { font-family:'Cairo',system-ui,sans-serif; font-size:14px; color:#6A6052; } .ds-ledger-bal { font-family:'IBM Plex Sans Arabic',system-ui,sans-serif; font-variant-numeric:tabular-nums lining-nums; direction:ltr; unicode-bidi:isolate; font-size:21px; font-weight:700; color:#166A3F; } .ds-money-cur { font-size:0.62em; margin-inline-start:0.25em; } .ds-ledger-action { height:40px; padding:0 16px; background:#1C8049; color:#fff; border:none; border-radius:10px; font-family:'Cairo',system-ui,sans-serif; font-size:15px; font-weight:600; cursor:pointer; } .ds-ledger-action:hover { background:#166A3F; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Paper Ledger That Counts Itself",
+    "overview": "Yomeya should feel like a physical ledger a shopkeeper has trusted for years — warm, solid, calm — except this one does the arithmetic, watches the drawer, and never loses a page. It is trustworthy equipment, not a SaaS dashboard, built for one man standing at a counter in uneven shop light: large type, a single question per screen, the figure he came to see bigger than anything else. The surface is warm off-white paper with white cards, warm ink text, and exactly one brand accent — ink indigo, the blue-black of a pen on a ledger page. Color is never decoration: three meanings (money in / money out / warning) carry green, red, and amber and nothing else does. Depth is paper lifted off a desk — soft warm shadows and hairline borders — never glass, blur, or gradient.",
+    "keyCharacteristics": [
+      "Warm paper page, white cards, warm ink text — never cold slate.",
+      "One brand accent (ink indigo); green/red/amber strictly semantic.",
+      "Money is the hero: tabular Latin figures, forced LTR, 56–72px on the figures that matter.",
+      "Full RTL, keyboard-first, large controls (48/56/64px) for 40–60-year-old hands.",
+      "Flat by default; depth only from warm soft shadows + hairline borders.",
+      "Calm, quick motion (120–260ms), no bounce, collapses to 0 under reduced-motion."
+    ],
+    "rules": [
+      { "name": "The Three Meanings", "body": "GREEN = money in / success. RED = money out / overdue (>30 days) / destructive. AMBER = non-blocking warning. If a color isn't carrying one of these three meanings, it doesn't appear.", "section": "colors" },
+      { "name": "The One Ink", "body": "Exactly one brand accent — ink indigo (#2C376B). Sidebar, headers, primary non-money actions only. Money confirmations are green; destructive is red. The current invoice row is a light indigo wash plus a 2px leading accent border.", "section": "colors" },
+      { "name": "Warm Paper, Never Cold Slate", "body": "Page #F7F1E6, white cards, warm paper borders, warm ink text. Cold blue-gray slate/zinc neutrals and gray-on-gray below AA are forbidden.", "section": "colors" },
+      { "name": "Two Families, One Job Each", "body": "Cairo for all UI; IBM Plex Sans Arabic for all money/quantity figures (tabular + lining). No other family. 16px floor; 18px default body; 13px badges/micro-labels only.", "section": "typography" },
+      { "name": "Money Is the Hero", "body": "The figure the owner came for is the largest thing on screen — running total 56px, day-close 72px. Every figure: .yomeya-num, tabular-nums lining-nums, direction:ltr + unicode-bidi:isolate, format 1,234.50 ج.م with the suffix after the number.", "section": "typography" },
+      { "name": "Paper Lifted Off a Desk", "body": "Depth is only soft warm-tinted shadows (rgba(40,32,20,…), never black) + hairline borders. No blur, glass, or transparency.", "section": "elevation" },
+      { "name": "Calm Motion, Obvious Focus", "body": "120–260ms fades/small slides, standard ease, no bounce/spring/loop; press is a 1px nudge down; 0ms under prefers-reduced-motion. A 3px indigo focus ring on every focusable element, never removed.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do make the figure the owner came for the biggest thing on screen — running total 56px, day-close 72px.",
+      "Do render every money/quantity value in tabular lining figures on IBM Plex Sans Arabic, forced LTR, formatted 1,234.50 ج.م (suffix after the number).",
+      "Do use semantic tokens only (--money-in/--money-out/--warn/--surface-card/--text-body/--brand) — never raw scales or raw hex/px in code.",
+      "Do keep neutrals warm: page #F7F1E6, white cards, warm ink text.",
+      "Do place the fixed 264px nav on the right; every item is an icon plus an Arabic label; keep the live drawer balance + backup pill in the 64px top bar at all times.",
+      "Do size controls large: 48px inputs/buttons, 56px payment actions, 64px quick tiles; min window 1366×768.",
+      "Do show a 3px indigo focus ring on every focusable element and support the full keyboard map.",
+      "Do write every empty state as one reassuring Egyptian sentence + one CTA; each screen answers exactly one question.",
+      "Do correct mistakes with a reversing entry — financials are append-only; balances cached inside the same atomic transaction."
+    ],
+    "donts": [
+      "Don't break the three color meanings or use green/red/amber decoratively.",
+      "Don't use gradients, photographic/patterned backgrounds, glassmorphism, backdrop blur, or transparency tiers — flat warm paper; the only texture is the table row stripe.",
+      "Don't use cold blue-gray neutrals or gray-on-gray.",
+      "Don't ship icon-only controls — every icon pairs with an Arabic label.",
+      "Don't let accounting jargon reach the screen (مدين/دائن/قيد/تكلفة البضاعة المباعة/مسحوبات المالك/فروق نقدية).",
+      "Don't write copy in the corporate 'the user' voice, in English, or with an alarming/blaming tone — warnings nudge, they never block or scold.",
+      "Don't use bounce, spring, parallax, or infinite-loop animation; press is a 1px nudge down, never a shrink-scale.",
+      "Don't make containers pill-shaped: radius-full (999px) is for status pills and avatars only.",
+      "Don't use emoji anywhere except the ✅/↻/⚠️ in the backup status pill.",
+      "Don't use any font-family other than Cairo or IBM Plex Sans Arabic, and never go below the 16px UI floor."
+    ]
+  }
+}

@@ -5,9 +5,8 @@ surface** every later plan builds against. Plans 1–4 **implement these exact p
 input shapes, output shapes, and error keys** and may refine internals, but **must not invent,
 rename, or re-shape a public procedure** without amending this file first.
 
-Authority: this manifest is subordinate to the spec set ([yomeya-product-plan.md](../../../../yomeya-product-plan.md),
-[TECH.md](../../../../TECH.md), [ACCOUNTING.md](../../../../ACCOUNTING.md), [DESIGN.md](../../../../DESIGN.md))
-and to the Cross-Plan Seam Contract at the end of `2026-06-21-yomeya-00-kernel.md`. Where the running
+Authority: this manifest is subordinate to the behaviour spec [yomeya-product-plan.md](../../../yomeya-product-plan.md)
+and the design/product docs [PRODUCT.md](../../../PRODUCT.md) / [DESIGN.md](../../../DESIGN.md). Where the running
 code and this manifest disagree, the **code is truth** — reconcile this file to it (CLAUDE.md doc-sync rule).
 
 ## How to read this

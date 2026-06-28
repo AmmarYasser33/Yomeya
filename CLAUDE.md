@@ -8,15 +8,15 @@ Offline-first Windows desktop POS + simplified accounting for small Egyptian ret
 
 ## Where truth lives (ranked authority)
 
-On a cross-domain conflict, the higher source wins. Within their own domain, behaviour and visual/voice/API are each authoritative.
+The built **code is the single source of truth** — Plans 00–3 are built. Reconcile any doc to the code and flag disagreements rather than silently following a stale spec.
 
-1. **[yomeya-product-plan.md](yomeya-product-plan.md)** — *behaviour authority*: what every flow must DO. Settled product decisions are coded ق-1…ق-23. ("Why.")
-2. **[DESIGN.md](DESIGN.md)** — *visual / voice / API authority, BINDING*: design tokens, the Egyptian-Arabic voice, component APIs, the keyboard map. The `design/` prototype and `design-reference/` screenshots are a **disposable reference, not a spec** — the prototype fakes its behaviour (any-4-digit unlock, hardcoded catalog, no persistence, no double-entry), so for returns, quick-sale COGS, and drawer-correction flows you must derive behaviour from the product plan, not copy the prototype.
-3. **[TECH.md](TECH.md)** — *architecture & data model*: tables, transactions, technical decisions ت-1…ت-16. Yields to the product plan on conflict.
-4. **[ACCOUNTING.md](ACCOUNTING.md)** — *financial-correctness reference*: the reverse-translation/audit bridge (states the real double-entry the UI deliberately hides). Carries the numbered accounting decision register.
-5. **The five plans** — the build script derived from all of the above; see *How to build it*.
+The living docs sit beside it:
 
-Once code exists, the **code is the truth**; reconcile the docs to it and flag disagreements rather than silently following a stale spec.
+1. **[docs/yomeya-product-plan.md](docs/yomeya-product-plan.md)** — *behaviour authority (the "why")*: product & operation flows, the screens, and the settled product decisions ق-1…ق-23. Yields to the code on conflict.
+2. **[docs/PRODUCT.md](docs/PRODUCT.md)** — *product & brand authority (impeccable)*: register, the «الحاج سامي» persona, product purpose + North Star metric, the Egyptian-Arabic voice **with the say/never-say jargon dictionary**, anti-references, design principles, accessibility. ("Who / why / how it talks.")
+3. **[docs/DESIGN.md](docs/DESIGN.md)** — *visual / API authority (impeccable)*: design-token frontmatter (colours, type, spacing, components) + the six-section spec (Overview, Colors, Typography, Elevation, Components, Do's & Don'ts). Maintained with the **impeccable** skill (`$impeccable`); machine-readable sidecar [.impeccable/design.json](.impeccable/design.json). Token values mirror `src/renderer/styles/tokens/` — the running app's CSS is the final word on a conflict.
+
+The deeper build-era specs (`TECH.md` — architecture / 16-table data model / ت-decisions; `ACCOUNTING.md` — the hidden double-entry / audit bridge; the root `DESIGN.md`) and the `design/` prototype + `design-reference/` screenshots were **removed on 2026-06-28** when the code became canonical.
 
 ## Non-negotiable invariants
 
@@ -46,15 +46,15 @@ Stack: electron-vite · React + TypeScript · Tailwind (RTL) + shadcn/ui · Zust
 
 **Execution method (required).** The plans are written for `superpowers:subagent-driven-development` (recommended) or `superpowers:executing-plans` — one task at a time, **TDD** (write the test, watch it fail for the right reason, make it pass), with a **commit per task**.
 
-**Order.** Plan 00 (kernel) runs **first and sequentially** — it stands up the scaffold and freezes the cross-plan interfaces. Plans 1–4 then build **against those frozen interfaces** and are parallelizable:
+**Order.** Plan 00 (kernel) ran first and froze the cross-plan interfaces ([contracts/manifest.md](docs/superpowers/plans/contracts/manifest.md)); Plans 1–4 build against them. **Plans 00–3 are built and their plan files were removed on 2026-06-28** (the code is canonical). Only Plan 4 remains:
 
-| Plan | File | Scope |
+| Plan | Status | Scope |
 | --- | --- | --- |
-| 00 — kernel | [00-kernel](docs/superpowers/plans/2026-06-21-yomeya-00-kernel.md) | scaffold, full schema (16 tables), tRPC/i18n/design contracts, app shell |
-| 1 — foundation | [01-foundation](docs/superpowers/plans/2026-06-21-yomeya-01-foundation.md) | cash sale + return, inventory, drawer + day-close, 3-destination backup, trial/read-only mode |
-| 2 — books | [02-books](docs/superpowers/plans/2026-06-21-yomeya-02-books.md) | customer book (credit/mixed + collection), supplier book + purchases (weighted-avg cost), expenses |
-| 3 — understanding | [03-understanding](docs/superpowers/plans/2026-06-21-yomeya-03-understanding.md) | six read-only reports + CSV export, cross-checked against the Plan 2 invariant suite |
-| 4 — polish | [04-polish](docs/superpowers/plans/2026-06-21-yomeya-04-polish.md) | thermal receipt printing, offline Ed25519 license, auto-update with rollback-safe migration, onboarding |
+| 00 — kernel | ✅ built | scaffold, full schema (16 tables), tRPC/i18n/design contracts, app shell |
+| 1 — foundation | ✅ built | cash sale + return, inventory, drawer + day-close, 3-destination backup, trial/read-only mode |
+| 2 — books | ✅ built | customer book (credit/mixed + collection), supplier book + purchases (weighted-avg cost), expenses |
+| 3 — understanding | ✅ built | six read-only reports + CSV export, cross-checked against the Plan 2 invariant suite |
+| 4 — polish | **[04-polish](docs/superpowers/plans/2026-06-21-yomeya-04-polish.md)** (remaining) | thermal receipt printing, offline Ed25519 license, auto-update with rollback-safe migration, onboarding |
 
 **Commands** (the scaffold is in place; these run today):
 
@@ -72,7 +72,7 @@ The full frozen procedure matrix (every signature the plans implement/consume) i
 
 ## Conventions
 
-- **Docs follow every change — keep them in sync.** Before a task is done (and before each commit), check whether the change ripples into any doc surface and update it in the *same* change: the relevant plan, the spec set ([yomeya-product-plan.md](yomeya-product-plan.md) / [TECH.md](TECH.md) / [ACCOUNTING.md](ACCOUNTING.md) / [DESIGN.md](DESIGN.md)), and **this `CLAUDE.md`** — e.g. when the scaffold lands and the `npx …` commands become real npm scripts, when `contracts/manifest.md` is produced, or when a phase completes. Grep the docs for any renamed symbol before finishing. If code and a reviewed spec diverge, update the doc **or** flag the conflict — never let them drift silently.
+- **Docs follow every change — keep them in sync.** Before a task is done (and before each commit), check whether the change ripples into any doc surface and update it in the *same* change: the docs ([docs/yomeya-product-plan.md](docs/yomeya-product-plan.md) behaviour, [docs/PRODUCT.md](docs/PRODUCT.md) product/brand, [docs/DESIGN.md](docs/DESIGN.md) visual — the last maintained with the `impeccable` skill, with its [.impeccable/design.json](.impeccable/design.json) sidecar), and **this `CLAUDE.md`**. Grep the docs for any renamed symbol before finishing. If code and a doc diverge, update the doc **or** flag the conflict — never let them drift silently.
 - **Per-task code commits** during execution. Commit messages obey doc-silence (no spec/decision references).
 - **No `Co-Authored-By` trailer** (or any co-author line) on any commit or PR body — keep authorship clean.
-- **The plan documents under `docs/superpowers/plans/` are not committed to git** (owner instruction, stated in the kernel plan). Commit the code they produce, not the plans.
+- **Design tooling: impeccable.** `docs/DESIGN.md` + `docs/PRODUCT.md` are impeccable-format; regenerate/refine the visual system with `$impeccable` (`document` to re-extract tokens, `critique`/`polish`/`audit` to work on a surface). Only `docs/superpowers/plans/2026-06-21-yomeya-04-polish.md` and `contracts/manifest.md` (the frozen interface 04 builds against) are retained under `docs/superpowers/`; plans 00–3 and the build-plan spec were removed once built.
