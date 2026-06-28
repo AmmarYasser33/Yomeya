@@ -4,12 +4,18 @@ import { Button, Input } from '../../components'
 import { t } from '../../i18n'
 import { trpc } from '../../lib/trpc'
 
-export function NewCustomerModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function NewCustomerModal({ open, onClose, onCreated }: {
+  open: boolean
+  onClose: () => void
+  /** Fired with the new customer once saved — lets the page select it and confirm the save. */
+  onCreated?: (id: number, name: string) => void
+}) {
   const utils = trpc.useUtils()
   const create = trpc.parties.createCustomer.useMutation({
-    onSuccess: () => {
+    onSuccess: (data) => {
       utils.parties.listCustomers.invalidate()
       utils.parties.listCustomerOptions.invalidate() // so the new customer shows in pickers immediately
+      onCreated?.(data.id, name.trim())
       onClose()
     },
   })

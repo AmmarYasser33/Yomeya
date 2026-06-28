@@ -122,7 +122,11 @@ export function LedgerCard({
           <MoneyAmount value={balance} tone={settled ? 'in' : 'out'} size="lg" />
         </div>
         {!settled && (
-          <Button variant={isCustomer ? 'success' : 'primary'} size="sm" onClick={onAction}>
+          <Button
+            variant={isCustomer ? 'success' : 'primary'}
+            size="sm"
+            onClick={(e) => { e.stopPropagation(); onAction?.() }}
+          >
             {actionLabel}
           </Button>
         )}

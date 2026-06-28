@@ -19,8 +19,9 @@ export function CollectModal({ customerId, open, onClose }: { customerId: number
   useEscapeToClose(open, onClose)
   if (!open) return null
   const piastres = parseMoney(raw)
-  const overLimit =
-    customer?.creditLimit != null && customer.balance - piastres > customer.creditLimit
+  // Collecting more than the outstanding balance leaves the customer in credit (the shop owes them).
+  // It's allowed (a deposit/advance) but worth flagging so a typo doesn't silently overpay.
+  const overpaying = customer != null && piastres > customer.balance
   return (
     <div
       role="dialog"
@@ -69,8 +70,8 @@ export function CollectModal({ customerId, open, onClose }: { customerId: number
           autoFocus
           numeric
         />
-        {overLimit && (
-          <Toast tone="warn" title={t('parties.overLimitWarn')} />
+        {overpaying && (
+          <Toast tone="warn" title={t('parties.overpayWarn')} />
         )}
         <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
           <Button variant="secondary" onClick={onClose}>
