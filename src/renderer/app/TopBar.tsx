@@ -3,10 +3,23 @@ import { Wallet } from 'lucide-react'
 import { t, type TKey } from '../i18n'
 import { MoneyAmount, BackupPill } from '../components'
 import { useAppStore } from '../stores/root'
+import { trpc } from '../lib/trpc'
 
 export function TopBar(): React.JSX.Element {
   const route = useAppStore((s) => s.route)
-  const drawerBalance = useAppStore((s) => s.drawerBalance)
+  // The drawer balance and backup status are protected ("books") procedures. Fetch them only while
+  // the books are open — in sales-only mode a fetch would return LOCKED and trip the re-lock link,
+  // and the figures are private to the owner anyway.
+  const booksLocked = useAppStore((s) => s.booksLocked)
+  const drawerQuery = trpc.cash.drawerBalance.useQuery(undefined, {
+    enabled: !booksLocked,
+    refetchInterval: 10_000,
+    refetchOnWindowFocus: true,
+  })
+  const backupQuery = trpc.backup.status.useQuery(undefined, {
+    enabled: !booksLocked,
+    refetchInterval: 60_000,
+  })
   const questionKey = `screenQuestion.${route}` as TKey
 
   return (
@@ -35,26 +48,28 @@ export function TopBar(): React.JSX.Element {
         {t(questionKey)}
       </h1>
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-4)' }}>
-        <span
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 'var(--space-2)',
-            padding: '7px var(--space-4)',
-            borderRadius: 'var(--radius-full)',
-            background: 'var(--money-in-wash)',
-            border: '1px solid var(--money-in-border)',
-          }}
-        >
-          <Wallet size={18} color="var(--money-in)" aria-hidden="true" />
-          <span style={{ fontFamily: 'var(--font-ui)', fontSize: 'var(--text-sm)', fontWeight: 'var(--weight-medium)', color: 'var(--money-in)' }}>
-            {t('topBar.drawer')}
+      {!booksLocked && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-4)' }}>
+          <span
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 'var(--space-2)',
+              padding: '7px var(--space-4)',
+              borderRadius: 'var(--radius-full)',
+              background: 'var(--money-in-wash)',
+              border: '1px solid var(--money-in-border)',
+            }}
+          >
+            <Wallet size={18} color="var(--money-in)" aria-hidden="true" />
+            <span style={{ fontFamily: 'var(--font-ui)', fontSize: 'var(--text-sm)', fontWeight: 'var(--weight-medium)', color: 'var(--money-in)' }}>
+              {t('topBar.drawer')}
+            </span>
+            <MoneyAmount value={drawerQuery.data?.piastres ?? 0} size="sm" tone="in" />
           </span>
-          <MoneyAmount value={drawerBalance} size="sm" tone="in" />
-        </span>
-        <BackupPill status="ok" />
-      </div>
+          <BackupPill status={backupQuery.data?.pillStatus ?? 'ok'} time={backupQuery.data?.lastTime ?? undefined} />
+        </div>
+      )}
     </header>
   )
 }

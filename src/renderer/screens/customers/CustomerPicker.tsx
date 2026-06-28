@@ -26,7 +26,9 @@ export function CustomerPicker({ open, onPick, onClose }: {
       style={{
         position: 'fixed',
         inset: 0,
-        zIndex: 50,
+        // Above the payment modal (Radix content sits at 51) — the picker is opened from inside it
+        // to attach a credit remainder to a customer, so it must stack on top to be clickable.
+        zIndex: 80,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',

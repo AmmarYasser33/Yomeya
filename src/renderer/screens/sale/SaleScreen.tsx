@@ -13,11 +13,14 @@ import {
   EmptyState,
   Toast,
   Button,
+  MoneyAmount,
 } from '../../components'
 import type { QuickItem } from '../../components'
 import { useBarcodeWedge } from './useBarcodeWedge'
 import { ReturnModal } from './ReturnModal'
+import { CustomerPicker } from '../customers/CustomerPicker'
 import { makeTrpcClient } from '../../lib/trpc'
+import type { ItemHit } from '../../../main/routers/pos'
 
 // ---------------------------------------------------------------------------
 // Exported pure helper — unit-tested in sale.test.tsx
@@ -58,10 +61,15 @@ export function SaleScreen(): React.JSX.Element {
     useSaleStore()
 
   const [query, setQuery] = React.useState('')
+  const [hits, setHits] = React.useState<ItemHit[]>([])
+  const [highlight, setHighlight] = React.useState(0)
   const [paying, setPaying] = React.useState(false)
   const [returning, setReturning] = React.useState(false)
   const [toast, setToast] = React.useState<ToastState | null>(null)
   const [quickItems, setQuickItems] = React.useState<QuickItem[]>([])
+  // Customer carrying any credit remainder of the current sale (mixed/credit sale).
+  const [customer, setCustomer] = React.useState<{ id: number; name: string } | null>(null)
+  const [pickingCustomer, setPickingCustomer] = React.useState(false)
 
   const subtotal = invoiceSubtotal(lines)
   const discount = discountKind && discountValue
@@ -130,11 +138,14 @@ export function SaleScreen(): React.JSX.Element {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lines, discountKind, discountValue])
 
-  function buildDraft() {
+  function buildDraft(split?: { paidCash: number; onCredit: number }) {
+    const paidCash = split ? split.paidCash : total
+    const onCredit = split ? split.onCredit : 0
     return {
       branchId: 1,
-      onCredit: 0,
-      paidCash: total,
+      customerId: onCredit > 0 ? customer?.id : undefined,
+      onCredit,
+      paidCash,
       discountKind: discountKind ?? undefined,
       discountValue: discountValue > 0 ? discountValue : undefined,
       lines: lines.map((l) => ({
@@ -147,47 +158,91 @@ export function SaleScreen(): React.JSX.Element {
     }
   }
 
-  // Barcode wedge
-  useBarcodeWedge((code) => {
-    handleSearch(code)
-  })
-
-  function handleSearch(val: string) {
+  // Live search: debounce the typed query and surface a results dropdown the cashier picks from —
+  // no more blindly taking the first hit on Enter, and no silent zero-price line on a typo.
+  React.useEffect(() => {
     const client = clientRef.current
-    if (!client || !val.trim()) return
-    ;(async () => {
-      try {
-        const hits = await client.pos.searchItems.query({ q: val.trim() })
-        if (hits.length > 0) {
-          const h = hits[0]
-          addLine({ itemId: h.itemId, variantId: h.variantId ?? undefined, description: h.name, qty: 1, unitPrice: h.price, costAvg: h.costAvg })
-          setQuery('')
-        } else {
-          handleQuickSale()
-        }
-      } catch {
-        handleQuickSale()
-      }
-    })()
+    if (!client) return
+    const q = query.trim()
+    if (q === '') { setHits([]); return }
+    const id = setTimeout(() => {
+      client.pos.searchItems
+        .query({ q })
+        .then((res) => { setHits(res); setHighlight(0) })
+        .catch(() => setHits([]))
+    }, 180)
+    return () => clearTimeout(id)
+  }, [query])
+
+  function pickHit(h: ItemHit) {
+    addLine({ itemId: h.itemId, variantId: h.variantId ?? undefined, description: h.name, qty: 1, unitPrice: h.price, costAvg: h.costAvg })
+    setQuery('')
+    setHits([])
+    setHighlight(0)
   }
+
+  // Enter in the search box: take the highlighted result if the dropdown is already showing. If Enter
+  // beats the debounce (fast typist / scanner), look the query up now and take the first match — and
+  // when nothing matches, say so instead of fabricating a free line. A deliberate quick sale is the
+  // dedicated button below.
+  function handleSearchSubmit() {
+    if (hits.length > 0) { pickHit(hits[highlight] ?? hits[0]); return }
+    const client = clientRef.current
+    const q = query.trim()
+    if (!client || !q) return
+    client.pos.searchItems
+      .query({ q })
+      .then((res) => {
+        if (res.length > 0) pickHit(res[0])
+        else flash({ tone: 'warn', title: t('pos.searchNoMatch') })
+      })
+      .catch(() => {/* bridge unavailable */})
+  }
+
+  function handleSearchKeys(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (hits.length === 0) return
+    if (e.key === 'ArrowDown') { e.preventDefault(); setHighlight((h) => Math.min(h + 1, hits.length - 1)) }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setHighlight((h) => Math.max(h - 1, 0)) }
+    else if (e.key === 'Escape') { e.preventDefault(); setHits([]) }
+  }
+
+  // Barcode wedge: a scan is precise — add the exact barcode match (or the only hit) straight away.
+  function handleScan(code: string) {
+    const client = clientRef.current
+    const raw = code.trim()
+    if (!client || !raw) return
+    client.pos.searchItems
+      .query({ q: raw })
+      .then((res) => {
+        const hit = res.find((h) => h.barcode === raw) ?? res[0]
+        if (hit) pickHit(hit)
+        else flash({ tone: 'warn', title: t('pos.searchNoMatch') })
+      })
+      .catch(() => {/* bridge unavailable */})
+  }
+  useBarcodeWedge(handleScan)
 
   function handleQuickSale() {
     addLine({ description: t('pos.quickSaleLabel'), qty: 1, unitPrice: 0 })
     flash({ tone: 'info', title: t('pos.quickSale'), message: t('pos.emptyCta') })
   }
 
+  function cancelSale() {
+    clear()
+    setCustomer(null)
+  }
+
   function handleGridPick(item: QuickItem) {
     addLine({ description: item.name, qty: 1, unitPrice: item.price })
   }
 
-  async function handlePayConfirm() {
+  async function handlePayConfirm(split: { paidCash: number; onCredit: number }) {
     setPaying(false)
     const client = clientRef.current
     if (!client) return
-    // paidCash is the amount DUE (buildDraft sets it to total). Cash tendered above the total is
-    // change handed back to the customer — recording it would unbalance the sale (paidCash must
-    // equal total when onCredit is 0) and the drawer would overstate by the change.
-    const draft = buildDraft()
+    // The payment modal supplies the split: paidCash goes to the drawer (never more than the total —
+    // overpay is change handed back, not booked), and any shortfall is onCredit on the customer's tab.
+    const draft = buildDraft(split)
     try {
       await flushDraftAroundSave(
         {
@@ -198,6 +253,7 @@ export function SaleScreen(): React.JSX.Element {
         draft,
       )
       clear()
+      setCustomer(null)
       flash({ tone: 'success', title: t('pos.saved') })
     } catch (err: unknown) {
       const msg = appErrorMessage(err)
@@ -213,7 +269,7 @@ export function SaleScreen(): React.JSX.Element {
       else if (e.key === KEYMAP.discount.key) { e.preventDefault(); setDiscount(discountKind ? undefined : 'percent', 5) }
       else if (e.key === KEYMAP.quickSale.key) { e.preventDefault(); handleQuickSale() }
       else if (e.key === KEYMAP.return.key) { e.preventDefault(); setReturning(true) }
-      else if (e.key === KEYMAP.cancel.key) { clear() }
+      else if (e.key === KEYMAP.cancel.key) { cancelSale() }
       else if (e.key === '+') bumpQty(1)
       else if (e.key === '-') bumpQty(-1)
     }
@@ -255,13 +311,79 @@ export function SaleScreen(): React.JSX.Element {
 
       {/* Search + quick sale */}
       <div style={{ display: 'flex', gap: 12 }}>
-        <SearchBarcodeInput
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          onSubmit={handleSearch}
-          placeholder={t('pos.searchPlaceholder')}
-          style={{ flex: 1 }}
-        />
+        <div style={{ flex: 1, position: 'relative' }}>
+          <SearchBarcodeInput
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onSubmit={handleSearchSubmit}
+            onKeyDown={handleSearchKeys}
+            placeholder={t('pos.searchPlaceholder')}
+            aria-expanded={hits.length > 0}
+            aria-controls="sale-search-results"
+          />
+          {hits.length > 0 && (
+            <ul
+              id="sale-search-results"
+              role="listbox"
+              style={{
+                position: 'absolute',
+                insetInlineStart: 0,
+                insetInlineEnd: 0,
+                top: 'calc(100% + 4px)',
+                zIndex: 40,
+                listStyle: 'none',
+                margin: 0,
+                padding: 4,
+                maxHeight: 320,
+                overflowY: 'auto',
+                background: 'var(--surface-card)',
+                border: '1px solid var(--border-default)',
+                borderRadius: 'var(--radius-md)',
+                boxShadow: 'var(--shadow-lg)',
+              }}
+            >
+              {hits.map((h, i) => {
+                const detail = [h.size, h.color].filter(Boolean).join(' ')
+                const label = detail ? `${h.name} — ${detail}` : h.name
+                const outOfStock = h.qty <= 0
+                return (
+                  <li key={`${h.itemId}:${h.variantId ?? 'item'}`} role="option" aria-selected={i === highlight}>
+                    <button
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onMouseEnter={() => setHighlight(i)}
+                      onClick={() => pickHit(h)}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 12,
+                        width: '100%',
+                        textAlign: 'start',
+                        padding: '10px 12px',
+                        border: 'none',
+                        borderRadius: 'var(--radius-sm)',
+                        cursor: 'pointer',
+                        background: i === highlight ? 'var(--surface-sunken)' : 'transparent',
+                        fontFamily: 'var(--font-ui)',
+                      }}
+                    >
+                      <span style={{ fontSize: 'var(--text-md)', fontWeight: 'var(--weight-medium)', color: 'var(--text-strong)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {label}
+                      </span>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10, flex: 'none' }}>
+                        <span style={{ fontSize: 'var(--text-xs)', color: outOfStock ? 'var(--money-out)' : 'var(--text-subtle)' }}>
+                          {outOfStock ? t('pos.searchOut') : `${t('pos.searchStock')} ${h.qty}`}
+                        </span>
+                        <MoneyAmount value={h.price} size="sm" />
+                      </span>
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </div>
         <Button variant="secondary" size="md" fKey={KEYMAP.quickSale.key} onClick={handleQuickSale}>
           {t('pos.quickSale')}
         </Button>
@@ -354,7 +476,7 @@ export function SaleScreen(): React.JSX.Element {
         >
           {t('pos.return')}
         </Button>
-        <Button variant="ghost" size="lg" onClick={clear}>
+        <Button variant="ghost" size="lg" onClick={cancelSale}>
           {t('pos.cancel')}
         </Button>
       </div>
@@ -364,6 +486,15 @@ export function SaleScreen(): React.JSX.Element {
         open={paying}
         onConfirm={handlePayConfirm}
         onClose={() => setPaying(false)}
+        customerName={customer?.name ?? null}
+        onChooseCustomer={() => setPickingCustomer(true)}
+        picker={pickingCustomer && (
+          <CustomerPicker
+            open
+            onPick={(id, name) => { setCustomer({ id, name }); setPickingCustomer(false) }}
+            onClose={() => setPickingCustomer(false)}
+          />
+        )}
       />
 
       <ReturnModal

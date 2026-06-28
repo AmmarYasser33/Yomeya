@@ -128,6 +128,10 @@ export const dict = {
       exact: 'مظبوط — مفيش باقي',
       change: 'الباقي للزبون',
       short: 'ناقص',
+      onCredit: 'الباقي على الحساب',
+      chooseCustomer: 'اختر العميل (آجل)',
+      changeCustomer: 'تغيير العميل',
+      creditNeedsCustomer: 'اختَر العميل عشان تسجّل الآجل',
       back: 'رجوع',
       confirm: 'تمام البيعة',
     },
@@ -143,6 +147,9 @@ export const dict = {
     discount: 'خصم',
     quickSale: 'بيع سريع',
     quickSaleLabel: 'بيع متنوع',
+    searchNoMatch: 'مفيش صنف بالاسم ده — جرّب تاني أو اعمل بيع سريع',
+    searchStock: 'فاضل',
+    searchOut: 'خلص',
     return: 'مرتجع',
     items: 'أكتر 12 صنف',
     total: 'الإجمالي',
@@ -168,6 +175,7 @@ export const dict = {
     savedReturn: 'اتسجل المرتجع',
     errors: {
       unbalanced: 'المدفوع لا يساوي الإجمالي',
+      creditNeedsCustomer: 'الآجل لازم يتسجّل على عميل',
     },
   },
   inventory: {

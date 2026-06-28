@@ -1,6 +1,21 @@
 // @vitest-environment jsdom
 import { render, screen } from '@testing-library/react'
-import { it, expect } from 'vitest'
+import { it, expect, vi } from 'vitest'
+
+// The TopBar fetches the drawer balance + backup status via the provider hooks; stub them so the
+// shell renders without a real tRPC Provider. makeTrpcClient throws (no bridge) — Shell catches it.
+vi.mock('../../../src/renderer/lib/trpc', async (orig) => {
+  const actual = (await orig()) as Record<string, unknown>
+  return {
+    ...actual,
+    makeTrpcClient: () => { throw new Error('no bridge in jsdom') },
+    trpc: {
+      cash: { drawerBalance: { useQuery: () => ({ data: undefined }) } },
+      backup: { status: { useQuery: () => ({ data: undefined }) } },
+    },
+  }
+})
+
 import { Shell, ROUTES } from '../../../src/renderer/app/Shell'
 import { useAppStore } from '../../../src/renderer/stores/root'
 import { NAV_ITEMS } from '../../../src/renderer/app/nav'

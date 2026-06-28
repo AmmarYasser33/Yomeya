@@ -9,9 +9,16 @@ export interface PaymentModalProps {
   /** Amount due in integer piastres. */
   total: number
   open?: boolean
-  /** Called with { received, change } (both piastres) when confirmed — only if enough. */
-  onConfirm?: (result: { received: number; change: number }) => void
+  /** Reports the payment split (piastres): paidCash to the drawer, onCredit onto the customer's tab. */
+  onConfirm?: (result: { paidCash: number; onCredit: number }) => void
   onClose?: () => void
+  /** Name of the customer carrying the credit remainder (when the cash tendered is short). */
+  customerName?: string | null
+  /** Opens the customer picker — required before an underpayment can be confirmed on credit. */
+  onChooseCustomer?: () => void
+  /** Customer-picker element, rendered INSIDE the dialog subtree so it stays interactive over the
+   *  modal (a body-portalled sibling would be frozen by the dialog's pointer-events lock). */
+  picker?: React.ReactNode
   style?: React.CSSProperties
 }
 
@@ -37,6 +44,9 @@ export function PaymentModal({
   open = true,
   onConfirm,
   onClose,
+  customerName,
+  onChooseCustomer,
+  picker,
   style = {},
 }: PaymentModalProps): React.JSX.Element {
   const [received, setReceived] = React.useState('')
@@ -45,9 +55,14 @@ export function PaymentModal({
   const exact = received.trim() === ''
   const receivedPiastres = exact ? total : parseMoney(received)
   const change = receivedPiastres - total
-  const enough = receivedPiastres >= total
+  // The split: cash never exceeds the total (overpay is change handed back, not booked); any shortfall
+  // becomes credit on the customer's tab. A credit remainder may only be confirmed once a customer is set.
+  const paidCash = Math.min(receivedPiastres, total)
+  const onCredit = Math.max(0, total - receivedPiastres)
+  const hasCustomer = customerName != null && customerName !== ''
+  const canConfirm = onCredit === 0 || hasCustomer
   const confirm = () => {
-    if (enough && onConfirm) onConfirm({ received: receivedPiastres, change })
+    if (canConfirm && onConfirm) onConfirm({ paidCash, onCredit })
   }
 
   const quick = React.useMemo(() => {
@@ -199,7 +214,7 @@ export function PaymentModal({
                 justifyContent: 'space-between',
                 padding: '14px 18px',
                 borderRadius: 'var(--radius-md)',
-                background: enough ? 'var(--money-in-wash)' : 'var(--money-out-wash)',
+                background: onCredit > 0 ? 'var(--warn-wash)' : 'var(--money-in-wash)',
               }}
             >
               <span
@@ -207,27 +222,52 @@ export function PaymentModal({
                   fontFamily: 'var(--font-ui)',
                   fontSize: 'var(--text-lg)',
                   fontWeight: 700,
-                  color: enough ? 'var(--money-in)' : 'var(--money-out)',
+                  color: onCredit > 0 ? 'var(--warn)' : 'var(--money-in)',
                 }}
               >
-                {exact
-                  ? t('components.paymentModal.exact')
-                  : enough
-                    ? t('components.paymentModal.change')
-                    : t('components.paymentModal.short')}
+                {onCredit > 0
+                  ? t('components.paymentModal.onCredit')
+                  : exact
+                    ? t('components.paymentModal.exact')
+                    : t('components.paymentModal.change')}
               </span>
-              <MoneyAmount value={Math.abs(change)} tone={enough ? 'in' : 'out'} size="lg" />
+              <MoneyAmount
+                value={onCredit > 0 ? onCredit : Math.abs(change)}
+                tone={onCredit > 0 ? 'neutral' : 'in'}
+                size="lg"
+                style={onCredit > 0 ? { color: 'var(--warn)' } : undefined}
+              />
             </div>
+
+            {onCredit > 0 && (
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 12,
+                  marginTop: -8,
+                }}
+              >
+                <span style={{ fontFamily: 'var(--font-ui)', fontSize: 'var(--text-sm)', color: hasCustomer ? 'var(--text-body)' : 'var(--text-subtle)' }}>
+                  {hasCustomer ? customerName : t('components.paymentModal.creditNeedsCustomer')}
+                </span>
+                <Button variant="secondary" size="md" onClick={onChooseCustomer}>
+                  {hasCustomer ? t('components.paymentModal.changeCustomer') : t('components.paymentModal.chooseCustomer')}
+                </Button>
+              </div>
+            )}
           </div>
 
           <div style={{ display: 'flex', gap: 12, padding: '0 24px 22px' }}>
             <Button variant="secondary" size="lg" onClick={onClose} style={{ flex: 1 }}>
               {t('components.paymentModal.back')}
             </Button>
-            <Button variant="success" size="lg" fKey="Enter" disabled={!enough} onClick={confirm} style={{ flex: 2 }}>
+            <Button variant="success" size="lg" fKey="Enter" disabled={!canConfirm} onClick={confirm} style={{ flex: 2 }}>
               {t('components.paymentModal.confirm')}
             </Button>
           </div>
+          {picker}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
