@@ -89,7 +89,7 @@ What Yomeya must **never** look or sound like:
 ## Accessibility & Inclusion
 
 - **WCAG AA at a 16px base**, calibrated for a primary audience aged 40–60 reading in uneven, variable shop light. Type floor is a hard **16px** (`--text-sm`); default body **18px** (`--text-md`). 13px (`--text-2xs`) is allowed **only** for badges/micro-labels, never body. No gray-on-gray, no sub-16px UI text.
-- **Keyboard-first.** Every action has a key (direct-type search, Enter to add, +/− for qty, F2 cash, F3 credit, F4 discount, F5 quick-sale, F8 return, F9 close-day, Esc cancel). Focus must always be obvious — a clear **3px indigo focus ring** on every focusable element, never removed.
+- **Keyboard-first.** Every action has a key (direct-type search, Enter to add, +/− for qty, F2 cash, F4 discount, F5 quick-sale, F8 return, F9 close-day, Esc cancel; credit/mixed sale is reached through the payment modal — tender below the total, then pick a customer — not a dedicated key). Focus must always be obvious — a clear **3px indigo focus ring** on every focusable element, never removed.
 - **Full RTL.** `dir="rtl"`, the fixed nav sits on the **right** (264px), logical inline-start/end properties throughout. All money/quantities are isolated LTR (`unicode-bidi: isolate`) with tabular lining figures so columns align and digits never reshape.
 - **Color is never the only signal.** The three meanings (in / out / warning) are reinforced by sign, label, icon, and position, so a colorblind owner reads the screen the same way (green-700 / red-700 / amber-700, all AA on paper).
 - **Large targets** for 40+ hands and eventual touch: inputs/buttons 48px (≥44px target), payment actions 56px, quick tiles 64px.

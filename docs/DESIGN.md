@@ -181,7 +181,7 @@ A warm, paper-like palette anchored by one ink-indigo brand accent. Every foregr
 
 **The Three Meanings Rule.** Color *is* meaning, so the owner reads the screen without thinking. GREEN = money in / success. RED = money out / overdue (>30 days) / destructive. AMBER = non-blocking warning. If a color is not carrying one of these three meanings, it does not appear. No decorative accent, ever.
 
-**The One Ink Rule.** There is exactly one brand accent — ink indigo. It anchors the sidebar, headers, and primary *non-money* actions only. Money confirmations are green; destructive actions are red. The current invoice row is a light indigo wash plus a 2px leading accent border — a highlight, never a heavy fill.
+**The One Ink Rule.** There is exactly one brand accent — ink indigo. It anchors the sidebar, headers, and primary *non-money* actions only. Money confirmations are green; destructive actions are red. The current invoice row is a light indigo wash plus a 3px leading accent border — a highlight, never a heavy fill.
 
 **The Warm Paper Rule.** The page is warm off-white (#F7F1E6); cards are white; borders and sunken fills are warm paper tones; text is warm ink. Cold blue-gray slate/zinc neutrals and any gray-on-gray pairing below AA are forbidden.
 
@@ -265,7 +265,7 @@ The money-rendering law: Latin tabular figures, thousands separators, always 2 d
 
 ### Invoice Table + Total Panel (signature)
 
-- **Invoice table:** RTL grid (`56px 1fr 128px 132px 148px` — # · الصنف · الكمية · السعر · الإجمالي), 56px rows striped between white and `row-stripe`. The **current row** gets an indigo wash (`row-active`) plus a 2px leading accent border (`inset 3px 0 0 brand`) — the signature focus cue. Line totals compute internally (qty × price). Optional per-row −/+ stepper in the 128px qty column.
+- **Invoice table:** RTL grid (`56px 1fr 140px 132px 148px` — # · الصنف · الكمية · السعر · الإجمالي), 56px rows striped between white and `row-stripe`. The **current row** gets an indigo wash (`row-active`) plus a 3px leading accent border (`inset 3px 0 0 brand`) — the signature focus cue. Line totals compute internally (qty × price). Optional per-row −/+ stepper (40px buttons) in the 140px qty column.
 - **Total panel:** a giant panel on the ink-indigo brand surface directly beneath the table; the running total renders as a 56px MoneyAmount (weight 800, light figures on indigo), deliberately readable from two meters. Shows `عدد الأصناف: {n}` and a discount row only when discount > 0.
 
 ### Status: Badge, DebtAgeBadge, BackupPill
@@ -284,11 +284,11 @@ A per-cell stock matrix for "model" items (e.g. abayas): rows = sizes × columns
 
 ### Payment Modal (signature)
 
-The «استلمت كام؟» cash modal: the owner types the cash handed over and the modal computes `الباقي` (change) live. **Leaving the input empty signals exact payment.** Up to 4 quick-amount chips derived from the total and the [50,100,200,500] banknotes. Confirm "تمام البيعة" is the green success button (Enter F-key) and is disabled until the tender covers the total; shortfall shows red `ناقص`, surplus shows the green change line.
+The «استلمت كام؟» cash modal: the owner types the cash handed over and the modal computes `الباقي` (change) live. **Leaving the input empty signals exact payment.** Up to 4 quick-amount chips derived from the total and the [50,100,200,500] banknotes. Confirm "تمام البيعة" is the green success button (Enter F-key). Cash **at or above** the total confirms a cash sale (surplus shows as the green change line); cash **below** the total is allowed as a credit/mixed sale (`paidCash = min(received, total)`, the remainder becomes `onCredit`) **only once a customer is chosen** via the embedded `CustomerPicker` — otherwise confirm stays disabled and the shortfall shows red `ناقص`.
 
 ### Navigation
 
-A fixed **264px right-side** sidebar (RTL) on the ink-indigo brand surface, with exactly the product's screens; each item is an **icon plus an Arabic label** (never icon-only), ~28px icon. A 64px top bar always carries the live drawer balance and the backup pill. Active item uses a brand-tint wash with light text.
+A fixed **264px right-side** sidebar (RTL) on the ink-indigo brand surface, with exactly the product's screens; each item is an **icon plus an Arabic label** (never icon-only), 20px icon. A 64px top bar always carries the live drawer balance and the backup pill. Active item uses a brand-tint wash with light text.
 
 ### Toast & Empty State
 
@@ -305,7 +305,7 @@ A fixed **264px right-side** sidebar (RTL) on the ink-indigo brand surface, with
 - **Do** keep neutrals warm: page `#F7F1E6`, white cards, warm ink text (`#221E18` / `#463F35`).
 - **Do** place the fixed 264px nav on the right with each item an icon **plus** an Arabic label, and keep the live drawer balance + backup pill in the 64px top bar at all times.
 - **Do** size controls large for 40+ hands: 48px inputs/buttons, 56px payment actions, 64px quick-grid/F-key tiles; minimum window 1366×768.
-- **Do** show a 3px indigo focus ring on every focusable element and support the full keyboard map (F2/F3/F4/F5/F8/F9/Esc, direct-type search, Enter, +/−).
+- **Do** show a 3px indigo focus ring on every focusable element and support the keyboard map (F2 cash, F4 discount, F5 quick-sale, F8 return, F9 close, Esc, direct-type search, Enter, +/− qty; credit/mixed is reached via the payment modal, not a key).
 - **Do** write every empty state as one reassuring Egyptian sentence + one clear CTA, and make every screen answer exactly one question.
 - **Do** correct mistakes with a reversing entry — financials are append-only; balances are cached inside the same atomic transaction.
 
