@@ -5,3 +5,7 @@ dist/
 .superpowers/
 Yomeya Design System/
 .playwright-mcp
+
+.agents/
+.claude/
+skills-lock.json
