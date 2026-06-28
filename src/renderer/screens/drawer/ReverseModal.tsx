@@ -3,6 +3,7 @@ import * as Dialog from '@radix-ui/react-dialog'
 import { Button, Input } from '../../components'
 import { t } from '../../i18n'
 import { makeTrpcClient } from '../../lib/trpc'
+import { invalidateMoney } from '../../lib/queryClient'
 import { useCashStore } from '../../stores/cash'
 
 interface ReverseModalProps {
@@ -36,6 +37,7 @@ export function ReverseModal({ open, movementId, onClose, onDone }: ReverseModal
       await client.cash.reverse.mutate({ movementId, note: note.trim() })
       const bal = await client.cash.drawerBalance.query()
       useCashStore.getState().setDrawerBalance(bal.piastres)
+      invalidateMoney() // refresh the always-mounted TopBar drawer pill (it reads the query cache, not the store)
       reset()
       onDone()
     } catch { /* surface via caller */ } finally {

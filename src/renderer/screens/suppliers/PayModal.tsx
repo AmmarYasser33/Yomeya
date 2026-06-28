@@ -3,14 +3,18 @@ import { useEscapeToClose } from '../../lib/useModalDismiss'
 import { Button, Input } from '../../components'
 import { t, parseMoney } from '../../i18n'
 import { trpc } from '../../lib/trpc'
+import { invalidateMoney } from '../../lib/queryClient'
 
 export function PayModal({ supplierId, open, onClose }: { supplierId: number; open: boolean; onClose: () => void }) {
   const utils = trpc.useUtils()
   const { data: supplier } = trpc.parties.getSupplier.useQuery({ id: supplierId })
   const pay = trpc.parties.pay.useMutation({
     onSuccess: () => {
-      utils.parties.listSuppliers.invalidate()
+      utils.parties.listSuppliers.invalidate()        // payable ledger + payable total
+      utils.parties.listSupplierOptions.invalidate()  // all-suppliers tab + search balances
+      utils.parties.getSupplier.invalidate({ id: supplierId })
       utils.parties.supplierStatement.invalidate({ id: supplierId })
+      invalidateMoney()                               // payment leaves the drawer (TopBar pill)
       onClose()
     },
   })

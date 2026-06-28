@@ -4,6 +4,7 @@ import { Button, Input, MoneyAmount } from '../../components'
 import { t, parseMoney } from '../../i18n'
 import { trpc } from '../../lib/trpc'
 import { useSuppliersStore, toPurchaseLine } from '../../stores/suppliers'
+import { invalidateMoney } from '../../lib/queryClient'
 import { PurchaseLineGrid } from './PurchaseLineGrid'
 
 export function NewPurchaseModal({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -17,6 +18,7 @@ export function NewPurchaseModal({ open, onClose }: { open: boolean; onClose: ()
     onSuccess: () => {
       utils.parties.listSuppliers.invalidate()
       utils.parties.listSupplierOptions.invalidate()
+      invalidateMoney() // any cash paid now leaves the drawer (TopBar pill) + lands in the movements ledger
       reset()
       setSupplierId(null)
       setPaidRaw('')

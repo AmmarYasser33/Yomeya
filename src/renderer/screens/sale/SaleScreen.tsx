@@ -20,6 +20,7 @@ import { useBarcodeWedge } from './useBarcodeWedge'
 import { ReturnModal } from './ReturnModal'
 import { CustomerPicker } from '../customers/CustomerPicker'
 import { makeTrpcClient } from '../../lib/trpc'
+import { invalidateMoney } from '../../lib/queryClient'
 import type { ItemHit } from '../../../main/routers/pos'
 
 // ---------------------------------------------------------------------------
@@ -252,6 +253,7 @@ export function SaleScreen(): React.JSX.Element {
         },
         draft,
       )
+      invalidateMoney() // the cash part lands in the drawer — refresh the always-mounted TopBar pill
       clear()
       setCustomer(null)
       flash({ tone: 'success', title: t('pos.saved') })

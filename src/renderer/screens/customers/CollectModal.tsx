@@ -3,14 +3,18 @@ import { useEscapeToClose } from '../../lib/useModalDismiss'
 import { Button, Input, Toast } from '../../components'
 import { t, parseMoney } from '../../i18n'
 import { trpc } from '../../lib/trpc'
+import { invalidateMoney } from '../../lib/queryClient'
 
 export function CollectModal({ customerId, open, onClose }: { customerId: number; open: boolean; onClose: () => void }) {
   const utils = trpc.useUtils()
   const { data: customer } = trpc.parties.getCustomer.useQuery({ id: customerId })
   const collect = trpc.parties.collect.useMutation({
     onSuccess: () => {
-      utils.parties.listCustomers.invalidate()
+      utils.parties.listCustomers.invalidate()        // debtor ledger + receivable total
+      utils.parties.listCustomerOptions.invalidate()  // all-customers tab + search balances
+      utils.parties.getCustomer.invalidate({ id: customerId })
       utils.parties.customerStatement.invalidate({ id: customerId })
+      invalidateMoney()                               // collected cash hits the drawer (TopBar pill)
       onClose()
     },
   })

@@ -2,15 +2,15 @@ import { useState } from 'react'
 import { Button, Input } from '../../components'
 import { t, parseMoney } from '../../i18n'
 import { trpc } from '../../lib/trpc'
+import { invalidateMoney } from '../../lib/queryClient'
 import { useExpensesStore, type ExpenseCategory } from '../../stores/expenses'
 
 const CATEGORIES: ExpenseCategory[] = ['rent', 'electricity', 'wages', 'transport', 'other']
 
 export function ExpenseEntry() {
-  const utils = trpc.useUtils()
   const record = trpc.cash.recordExpense.useMutation({
     onSuccess: () => {
-      utils.cash.listMovements.invalidate()
+      invalidateMoney() // expense leaves the drawer (TopBar pill) + appears in the movements ledger
       setRaw('')
       setNote('')
     },

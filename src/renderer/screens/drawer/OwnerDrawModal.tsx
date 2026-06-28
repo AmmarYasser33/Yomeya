@@ -3,6 +3,7 @@ import * as Dialog from '@radix-ui/react-dialog'
 import { Button, Input, MoneyAmount } from '../../components'
 import { parseMoney, t } from '../../i18n'
 import { makeTrpcClient } from '../../lib/trpc'
+import { invalidateMoney } from '../../lib/queryClient'
 import { useCashStore } from '../../stores/cash'
 
 interface OwnerDrawModalProps {
@@ -38,6 +39,7 @@ export function OwnerDrawModal({ open, onClose, onDone }: OwnerDrawModalProps): 
       await client.cash.ownerDraw.mutate({ amount: amtPiastres, note: note.trim() || undefined })
       const bal = await client.cash.drawerBalance.query()
       useCashStore.getState().setDrawerBalance(bal.piastres)
+      invalidateMoney() // refresh the always-mounted TopBar drawer pill (it reads the query cache, not the store)
       reset()
       onDone()
     } catch { /* surface via caller */ } finally {
