@@ -116,8 +116,8 @@ export function SaleScreen(): React.JSX.Element {
     })()
     ;(async () => {
       try {
-        const hits = await client.pos.searchItems.query({ q: '' })
-        setQuickItems(hits.slice(0, 12).map((h) => ({ name: h.name, price: h.price })))
+        const tiles = await client.pos.quickItems.query()
+        setQuickItems(tiles.map((it) => ({ name: it.name, price: it.price })))
       } catch { /* IPC unavailable in test/jsdom */ }
     })()
   }, [addLine])

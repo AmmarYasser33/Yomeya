@@ -1,6 +1,6 @@
 // src/main/routers/pos.ts
 import { z } from 'zod'
-import { sql, eq, and } from 'drizzle-orm'
+import { sql, eq, and, desc } from 'drizzle-orm'
 import { router, publicProcedure } from '../trpc/trpc'
 import { items, variants, settings, invoices, invoiceLines } from '../db/schema'
 import { normalizeArabic } from '../lib/arabic-normalize'
@@ -33,6 +33,7 @@ export interface ItemHit {
   name: string; size: string | null; color: string | null
   price: number; costAvg: number; qty: number; barcode: string | null
 }
+export interface QuickItemTile { itemId: number; name: string; price: number }
 
 const saleLineSchema = z.object({
   itemId: z.number().int().positive().optional(),
@@ -143,6 +144,24 @@ export const posRouter = router({
       }
       return hits
     }),
+
+  // The sale screen's quick grid: the shop's best-selling active items (most units sold first), so the
+  // common products are one tap away. Falls back to listing active items when there's little/no sales
+  // history yet — so a freshly stocked shop still sees tiles instead of an empty grid. Public, because
+  // the POS (and this grid) must work in sales-only / books-locked mode.
+  quickItems: publicProcedure.query(({ ctx }): QuickItemTile[] => {
+    const sold = sql<number>`COALESCE(SUM(CASE WHEN ${invoices.kind} = 'sale' THEN ${invoiceLines.qty} ELSE 0 END), 0)`
+    return ctx.db
+      .select({ itemId: items.id, name: items.name, price: items.price })
+      .from(items)
+      .leftJoin(invoiceLines, eq(invoiceLines.itemId, items.id))
+      .leftJoin(invoices, eq(invoices.id, invoiceLines.invoiceId))
+      .where(eq(items.isActive, 1))
+      .groupBy(items.id)
+      .orderBy(desc(sold), desc(items.id))
+      .limit(12)
+      .all()
+  }),
 
   getDraft: publicProcedure.query(({ ctx }): SaleDraft | null => {
     const v = settingValue(ctx.db, 'draft_invoice')

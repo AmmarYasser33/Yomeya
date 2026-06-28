@@ -19,6 +19,7 @@
     "e2e:customers": "node e2e/customers.mjs",
     "e2e:suppliers": "node e2e/suppliers.mjs",
     "e2e:realtime": "node e2e/realtime.mjs",
+    "e2e:quickgrid": "node e2e/quickgrid.mjs",
     "preview": "electron-vite preview",
     "test": "vitest run",
     "test:reports": "vitest run tests/main/reports tests/main/routers/reports.test.ts",
