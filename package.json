@@ -17,6 +17,7 @@
     "e2e:sale": "node e2e/sale.mjs",
     "e2e:credit": "node e2e/sale-credit.mjs",
     "e2e:customers": "node e2e/customers.mjs",
+    "e2e:suppliers": "node e2e/suppliers.mjs",
     "preview": "electron-vite preview",
     "test": "vitest run",
     "test:reports": "vitest run tests/main/reports tests/main/routers/reports.test.ts",

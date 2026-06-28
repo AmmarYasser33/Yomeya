@@ -4,12 +4,21 @@ import { Button, Input } from '../../components'
 import { t } from '../../i18n'
 import { trpc } from '../../lib/trpc'
 
-export function NewSupplierModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function NewSupplierModal({
+  open,
+  onClose,
+  onCreated,
+}: {
+  open: boolean
+  onClose: () => void
+  onCreated?: (id: number, name: string) => void
+}) {
   const utils = trpc.useUtils()
   const create = trpc.parties.createSupplier.useMutation({
-    onSuccess: () => {
+    onSuccess: (data) => {
       utils.parties.listSuppliers.invalidate()
       utils.parties.listSupplierOptions.invalidate() // so the new supplier shows in the purchase picker immediately
+      onCreated?.(data.id, name.trim())
       onClose()
     },
   })
