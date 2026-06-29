@@ -38,4 +38,16 @@ export const reportsRouter = router({
   exportCsv: protectedProcedure
     .input(z.object({ report: reportNameSchema, period: periodSchema, dir: z.string() }))
     .mutation(({ ctx, input }) => ({ path: exportReportCsv(ctx.db, input.report, input.period, input.dir) })),
+
+  // Open the OS folder picker so the renderer can obtain a destination for exportCsv. Electron's
+  // dialog is a Main-only API; imported lazily so loading this router (e.g. in Node test runs) never
+  // pulls in electron at module scope. Returns null when the owner cancels.
+  chooseExportDir: protectedProcedure.mutation(async () => {
+    const { dialog, BrowserWindow } = await import('electron')
+    const win = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0] ?? null
+    const res = await (win
+      ? dialog.showOpenDialog(win, { properties: ['openDirectory', 'createDirectory'] })
+      : dialog.showOpenDialog({ properties: ['openDirectory', 'createDirectory'] }))
+    return { dir: res.canceled || res.filePaths.length === 0 ? null : res.filePaths[0]! }
+  }),
 })
