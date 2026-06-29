@@ -43,3 +43,11 @@ it('detects LOCKED via the standard UNAUTHORIZED code when the envelope is strip
 it('translates via err.message when the envelope is stripped', () => {
   expect(appErrorMessage({ message: 'auth.locked' })).toBe(dict.auth.locked)
 })
+
+// A booking attempt on a closed business day rejects with CONFLICT / close.dayLocked. The owner must
+// see a clear Arabic line, not the generic "حصل خطأ".
+it('translates the day-locked conflict to a specific message', () => {
+  const dayLocked = { data: { app: { code: 'CONFLICT', messageKey: 'close.dayLocked' } } }
+  expect(appErrorMessage(dayLocked)).toBe(dict.close.dayLocked)
+  expect(appErrorMessage(dayLocked)).not.toBe(dict.common.error)
+})

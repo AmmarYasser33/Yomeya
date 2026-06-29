@@ -22,6 +22,7 @@
     "e2e:quickgrid": "node e2e/quickgrid.mjs",
     "e2e:add": "node e2e/add-product.mjs",
     "e2e:typesearch": "node e2e/type-search.mjs",
+    "e2e:daylocked": "node e2e/day-locked.mjs",
     "preview": "electron-vite preview",
     "test": "vitest run",
     "test:reports": "vitest run tests/main/reports tests/main/routers/reports.test.ts",
