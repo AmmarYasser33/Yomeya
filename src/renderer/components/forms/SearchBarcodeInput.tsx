@@ -15,19 +15,23 @@ export interface SearchBarcodeInputProps {
   'aria-controls'?: string
 }
 
-export function SearchBarcodeInput({
-  value,
-  onChange,
-  onSubmit,
-  onKeyDown,
-  placeholder,
-  style = {},
-  'aria-expanded': ariaExpanded,
-  'aria-controls': ariaControls,
-}: SearchBarcodeInputProps): React.JSX.Element {
+export const SearchBarcodeInput = React.forwardRef<HTMLInputElement, SearchBarcodeInputProps>(function SearchBarcodeInput(
+  {
+    value,
+    onChange,
+    onSubmit,
+    onKeyDown,
+    placeholder,
+    style = {},
+    'aria-expanded': ariaExpanded,
+    'aria-controls': ariaControls,
+  },
+  ref,
+) {
   return (
     <div style={{ position: 'relative', ...style }}>
       <Input
+        ref={ref}
         icon={
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <circle cx="11" cy="11" r="7" />
@@ -68,4 +72,4 @@ export function SearchBarcodeInput({
       </span>
     </div>
   )
-}
+})

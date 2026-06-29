@@ -23,6 +23,22 @@ import { makeTrpcClient } from '../../lib/trpc'
 import { invalidateMoney } from '../../lib/queryClient'
 import type { ItemHit } from '../../../main/routers/pos'
 
+// A single printable letter (Arabic or Latin) — the only keys that "type anywhere" routes into the
+// search box. Digits are left for the (numeric) barcode wedge, which never moves focus.
+const LETTER = /\p{L}/u
+
+// True when focus is inside a text-entry control, so a global keystroke should be left alone rather
+// than hijacked into the search box.
+function isTypingInField(): boolean {
+  const el = document.activeElement
+  return (
+    el instanceof HTMLInputElement ||
+    el instanceof HTMLTextAreaElement ||
+    el instanceof HTMLSelectElement ||
+    (el instanceof HTMLElement && el.isContentEditable)
+  )
+}
+
 // ---------------------------------------------------------------------------
 // Exported pure helper — unit-tested in sale.test.tsx
 // ---------------------------------------------------------------------------
@@ -71,6 +87,9 @@ export function SaleScreen(): React.JSX.Element {
   // Customer carrying any credit remainder of the current sale (mixed/credit sale).
   const [customer, setCustomer] = React.useState<{ id: number; name: string } | null>(null)
   const [pickingCustomer, setPickingCustomer] = React.useState(false)
+
+  // The search/barcode field — focused programmatically when the cashier just starts typing.
+  const searchRef = React.useRef<HTMLInputElement>(null)
 
   const subtotal = invoiceSubtotal(lines)
   const discount = discountKind && discountValue
@@ -201,14 +220,28 @@ export function SaleScreen(): React.JSX.Element {
   }
 
   function handleSearchKeys(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (e.key === 'Escape') {
+      // Step back within the box one level at a time — close the dropdown, then clear the query, then
+      // leave the field — and never let Escape bubble to the global cancel-sale shortcut (which would
+      // wipe the whole cart). stopImmediatePropagation is required: cancel-sale is a window listener,
+      // so React's preventDefault alone would not stop it.
+      if (hits.length > 0) setHits([])
+      else if (query) setQuery('')
+      else e.currentTarget.blur()
+      e.preventDefault()
+      e.nativeEvent.stopImmediatePropagation()
+      return
+    }
     if (hits.length === 0) return
     if (e.key === 'ArrowDown') { e.preventDefault(); setHighlight((h) => Math.min(h + 1, hits.length - 1)) }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setHighlight((h) => Math.max(h - 1, 0)) }
-    else if (e.key === 'Escape') { e.preventDefault(); setHits([]) }
   }
 
   // Barcode wedge: a scan is precise — add the exact barcode match (or the only hit) straight away.
   function handleScan(code: string) {
+    // If the search box is focused, its own Enter handler owns this input — standing down here keeps a
+    // scan (or a manual Enter) from adding the item twice.
+    if (document.activeElement === searchRef.current) return
     const client = clientRef.current
     const raw = code.trim()
     if (!client || !raw) return
@@ -274,8 +307,17 @@ export function SaleScreen(): React.JSX.Element {
       else if (e.key === KEYMAP.quickSale.key) { e.preventDefault(); handleQuickSale() }
       else if (e.key === KEYMAP.return.key) { e.preventDefault(); setReturning(true) }
       else if (e.key === KEYMAP.cancel.key) { cancelSale() }
-      else if (e.key === '+') bumpQty(1)
-      else if (e.key === '-') bumpQty(-1)
+      // Qty steppers fire only when no text field owns focus — otherwise typing a '-' in a hyphenated
+      // search would silently bump (or, at qty 1, delete) the active invoice line.
+      else if (e.key === '+' && !isTypingInField()) bumpQty(1)
+      else if (e.key === '-' && !isTypingInField()) bumpQty(-1)
+      // Type anywhere → search: a letter pressed while nothing is focused jumps into the search box and
+      // seeds the query (digits stay with the numeric barcode wedge, which never moves focus).
+      else if (!e.ctrlKey && !e.metaKey && e.key.length === 1 && LETTER.test(e.key) && !isTypingInField()) {
+        e.preventDefault()
+        setQuery((q) => q + e.key)
+        searchRef.current?.focus()
+      }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -317,6 +359,7 @@ export function SaleScreen(): React.JSX.Element {
       <div style={{ display: 'flex', gap: 12 }}>
         <div style={{ flex: 1, position: 'relative' }}>
           <SearchBarcodeInput
+            ref={searchRef}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onSubmit={handleSearchSubmit}

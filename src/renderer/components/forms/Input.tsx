@@ -18,18 +18,21 @@ export interface InputProps extends Omit<React.InputHTMLAttributes<HTMLInputElem
   style?: React.CSSProperties
 }
 
-export function Input({
-  label,
-  hint,
-  error,
-  icon = null,
-  numeric = false,
-  suffix = null,
-  prominent = false,
-  id,
-  style = {},
-  ...rest
-}: InputProps): React.JSX.Element {
+export const Input = React.forwardRef<HTMLInputElement, InputProps>(function Input(
+  {
+    label,
+    hint,
+    error,
+    icon = null,
+    numeric = false,
+    suffix = null,
+    prominent = false,
+    id,
+    style = {},
+    ...rest
+  },
+  ref,
+) {
   const [focus, setFocus] = React.useState(false)
   const generatedId = React.useId()
   const inputId = id || generatedId
@@ -77,6 +80,7 @@ export function Input({
           </span>
         )}
         <input
+          ref={ref}
           id={inputId}
           onFocus={() => setFocus(true)}
           onBlur={() => setFocus(false)}
@@ -117,4 +121,4 @@ export function Input({
       )}
     </div>
   )
-}
+})

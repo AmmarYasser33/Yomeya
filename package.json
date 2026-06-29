@@ -21,6 +21,7 @@
     "e2e:realtime": "node e2e/realtime.mjs",
     "e2e:quickgrid": "node e2e/quickgrid.mjs",
     "e2e:add": "node e2e/add-product.mjs",
+    "e2e:typesearch": "node e2e/type-search.mjs",
     "preview": "electron-vite preview",
     "test": "vitest run",
     "test:reports": "vitest run tests/main/reports tests/main/routers/reports.test.ts",
