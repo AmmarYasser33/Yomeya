@@ -76,8 +76,8 @@ the sale/return writers are **public** in Plan 1's file too (they run on the ope
 | Procedure | Input (zod) | Output | Errors |
 | --- | --- | --- | --- |
 | `searchItems({q})` | `{ q: string }` | `ItemHit[]` | — |
-| `saveSale(SaleDraft)` | `SaleDraft` (below) | `{ invoice: InvoiceDetail }` | `pos.errors.unbalanced`, `pos.errors.creditNeedsCustomer` (Plan 2), `close.dayLocked`, `pos.itemMissing`, `pos.variantMissing` |
-| `saveReturn(ReturnDraft)` | `ReturnDraft` (below) | `{ invoice: InvoiceDetail }` | `pos.emptyReturn`, `pos.returnOverCap`, `pos.invoiceMissing`, `close.dayLocked` |
+| `saveSale(SaleDraft)` | `SaleDraft` (below) | `{ invoice: InvoiceDetail }` | `pos.errors.unbalanced`, `pos.errors.creditNeedsCustomer` (Plan 2), `pos.itemMissing`, `pos.variantMissing` |
+| `saveReturn(ReturnDraft)` | `ReturnDraft` (below) | `{ invoice: InvoiceDetail }` | `pos.emptyReturn`, `pos.returnOverCap`, `pos.invoiceMissing` |
 | `getInvoice({id})` | `{ id: number⁺ }` | `InvoiceDetail` | `pos.invoiceMissing` |
 | `findReturnable({q})` | `{ q: string }` | `InvoiceDetail[]` | — |
 | `getDraft()` | — | `SaleDraft \| null` | — |
@@ -140,14 +140,14 @@ Owner: Plan 2 (customers + suppliers + purchases live in one `partiesRouter`).
 | `getCustomer({id})` `*` | `{ id: number⁺ }` | `PartyDetail` | `parties.errors.customerNotFound` |
 | `createCustomer(PartyInput)` `*` | `PartyInput` (below) | `{ id: number }` | — |
 | `customerStatement({id})` `*` | `{ id: number⁺ }` | `StatementLine[]` | `parties.errors.customerNotFound` |
-| `collect({customerId,amount,note?})` `*` | `{ customerId: number⁺; amount: number⁺; note?: string }` | `{ movementId: number }` | `parties.errors.customerNotFound`, `cash.positiveAmount`, `close.dayLocked` |
+| `collect({customerId,amount,note?})` `*` | `{ customerId: number⁺; amount: number⁺; note?: string }` | `{ movementId: number }` | `parties.errors.customerNotFound`, `cash.positiveAmount` |
 | `listSuppliers()` `*` | — | `LedgerRow[]` (payable ledger: balance > 0) | — |
 | `listSupplierOptions()` `*` | — | `PartyOption[]` (ALL suppliers — picker source) | — |
 | `getSupplier({id})` `*` | `{ id: number⁺ }` | `PartyDetail` | `parties.errors.supplierNotFound` |
 | `createSupplier(PartyInput)` `*` | `PartyInput` | `{ id: number }` | — |
 | `supplierStatement({id})` `*` | `{ id: number⁺ }` | `StatementLine[]` | `parties.errors.supplierNotFound` |
-| `pay({supplierId,amount,note?})` `*` | `{ supplierId: number⁺; amount: number⁺; note?: string }` | `{ movementId: number }` | `parties.errors.supplierNotFound`, `cash.positiveAmount`, `close.dayLocked` |
-| `savePurchase(PurchaseDraft)` `*` | `PurchaseDraft` (below) | `{ purchase: { id: number; no: number } }` | `parties.errors.unbalanced`, `parties.errors.creditNeedsSupplier`, `parties.errors.lineTarget`, `parties.errors.itemNotFound`, `parties.errors.variantNotFound`, `close.dayLocked` |
+| `pay({supplierId,amount,note?})` `*` | `{ supplierId: number⁺; amount: number⁺; note?: string }` | `{ movementId: number }` | `parties.errors.supplierNotFound`, `cash.positiveAmount` |
+| `savePurchase(PurchaseDraft)` `*` | `PurchaseDraft` (below) | `{ purchase: { id: number; no: number } }` | `parties.errors.unbalanced`, `parties.errors.creditNeedsSupplier`, `parties.errors.lineTarget`, `parties.errors.itemNotFound`, `parties.errors.variantNotFound` |
 
 ```ts
 LedgerRow = { id: number; name: string; balance: number; phone: string|null; ageDays: number; lastNote: string|null } // listCustomers/listSuppliers = debtor/payable ledgers (balance > 0)
@@ -171,17 +171,17 @@ Invariant: `customers.balance = Σ on_credit charges − Σ customer_payment` (r
 ## cash — `appRouter.cash` · i18n `cash.*` (all `*`)
 
 Owner: Plan 1 (`recordExpense` **appended** by Plan 2 — same file, append-only). The shared
-transaction helper `recordMovement(tx, input)` (in `src/main/lib/cash-core.ts`) calls `assertDayOpen`
-internally, so every movement write can throw `close.dayLocked`.
+transaction helper `recordMovement(tx, input)` (in `src/main/lib/cash-core.ts`) is never day-gated —
+selling and closing are never blocked by a prior close.
 
 | Procedure | Input (zod) | Output | Errors |
 | --- | --- | --- | --- |
 | `listMovements({filter?})` `*` | `{ filter?: string }` | `Movement[]` | — |
 | `drawerBalance()` `*` | — | `{ piastres: number }` | — |
-| `deposit({amount,note?})` `*` | `{ amount: number⁺; note?: string }` | `{ id: number }` (writes `type='opening_deposit'`) | `close.dayLocked` |
-| `ownerDraw({amount,note?})` `*` | `{ amount: number⁺; note?: string }` | `{ id: number }` | `close.dayLocked` |
-| `recordExpense({amount,category,note?})` `*` | `{ amount: number⁺; category: 'rent'\|'electricity'\|'wages'\|'transport'\|'other' (default 'other'); note?: string }` | `{ id: number }` | `close.dayLocked` |
-| `reverse({movementId,note})` `*` | `{ movementId: number⁺; note: string (min 1) }` | `{ id: number }` | `cash.movementMissing`, `cash.reversalNote`, `cash.reversalSign`, `close.dayLocked` |
+| `deposit({amount,note?})` `*` | `{ amount: number⁺; note?: string }` | `{ id: number }` (writes `type='opening_deposit'`) | — |
+| `ownerDraw({amount,note?})` `*` | `{ amount: number⁺; note?: string }` | `{ id: number }` | — |
+| `recordExpense({amount,category,note?})` `*` | `{ amount: number⁺; category: 'rent'\|'electricity'\|'wages'\|'transport'\|'other' (default 'other'); note?: string }` | `{ id: number }` | — |
+| `reverse({movementId,note})` `*` | `{ movementId: number⁺; note: string (min 1) }` | `{ id: number }` | `cash.movementMissing`, `cash.reversalNote`, `cash.reversalSign` |
 
 ```ts
 Movement = { id: number; type: MovementType; amount: number; refKind: string|null; refId: number|null;
@@ -211,7 +211,7 @@ Owner: Plan 1.
 | Procedure | Input (zod) | Output | Errors |
 | --- | --- | --- | --- |
 | `getExpected()` `*` | — | `{ opening: number; expected: number; breakdown: { in: number; out: number } }` | — |
-| `closeDay({counted,note?})` `*` | `{ counted: number≥0; note?: string }` | `{ dayClose: DayClose }` (a non-zero diff writes a `close_adjustment` movement; note required when present) | `close.dayLocked` (second close of the same business day; `UNIQUE(branch_id, business_date)` backstops) |
+| `closeDay({counted,note?})` `*` | `{ counted: number≥0; note?: string }` | `{ dayClose: DayClose }` (a non-zero diff writes a `close_adjustment` movement; note required when present; a repeat close the same calendar day is allowed and opens at the prior counted — sessions, not one-per-day) | — |
 | `lastClose()` `*` | — | `DayClose \| null` | — |
 
 ```ts
@@ -348,7 +348,7 @@ back via `restoreSnapshot` on failure, and clears the key after the result (succ
 - **inventory**: `inventory.itemMissing`, `inventory.variantMissing`, `inventory.targetRequired`
 - **parties**: `parties.errors.customerNotFound`, `parties.errors.supplierNotFound`, `parties.errors.itemNotFound`, `parties.errors.variantNotFound`, `parties.errors.lineTarget`, `parties.errors.unbalanced`, `parties.errors.creditNeedsSupplier`
 - **cash**: `cash.positiveAmount`, `cash.movementMissing`, `cash.reversalNote`, `cash.reversalSign`, `cash.counterMissing`
-- **close**: `close.dayLocked`
+- **close**: — (no error keys)
 - **reports**: `reports.exportFailed`
 - **backup**: `backup.noSnapshots`, `backup.snapshotMissing`, `backup.manifestMissing`, `backup.restorePathInvalid`
 - **printing**: `printing.invoiceNotFound`
