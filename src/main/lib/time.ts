@@ -7,20 +7,11 @@ const cairoParts = new Intl.DateTimeFormat('en-CA', {
   hour12: false,
 })
 
+// Calendar day in the fixed IANA zone Africa/Cairo, midnight boundary (DST via the zone DB).
 export function businessDate(tsMs: number): string {
   const parts = cairoParts.formatToParts(tsMs)
   const get = (type: string) => parts.find((p) => p.type === type)?.value ?? ''
-  const hour = Number(get('hour'))
-  const year = get('year')
-  const month = get('month')
-  const day = get('day')
-  if (hour < 6) {
-    const prev = new Date(tsMs - 12 * 60 * 60 * 1000)
-    const prevParts = cairoParts.formatToParts(prev.getTime())
-    const g = (type: string) => prevParts.find((p) => p.type === type)?.value ?? ''
-    return `${g('year')}-${g('month')}-${g('day')}`
-  }
-  return `${year}-${month}-${day}`
+  return `${get('year')}-${get('month')}-${get('day')}`
 }
 
 export function now(): number {

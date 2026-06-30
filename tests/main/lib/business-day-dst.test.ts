@@ -2,10 +2,16 @@
 import { it, expect } from 'vitest'
 import { businessDate } from '../../../src/main/lib/time'
 
-it('attributes a pre-6am instant on a DST-transition night to the previous day', () => {
-  // Egypt reinstated DST; the last-Thursday-of-April spring-forward is a representative case.
-  // 2026-04-24 02:30 UTC ~ 04:30/05:30 Cairo (pre-6am either way) -> previous day 2026-04-23.
-  expect(businessDate(Date.UTC(2026, 3, 24, 2, 30))).toBe('2026-04-23')
-  // 2026-04-24 05:00 UTC ~ 07:00/08:00 Cairo (post-6am) -> same day 2026-04-24.
-  expect(businessDate(Date.UTC(2026, 3, 24, 5, 0))).toBe('2026-04-24')
+// The calendar-day boundary must take its offset from the Africa/Cairo zone DB, not a hardcoded one.
+// Deep-summer and deep-winter instants prove EEST (UTC+3) vs EET (UTC+2) without depending on the
+// exact spring/fall transition date.
+
+it('uses the Cairo summer offset (UTC+3) at the midnight boundary', () => {
+  // 2026-07-15 21:30 UTC = 00:30 Cairo Jul 16 (EEST) → Jul 16, not Jul 15
+  expect(businessDate(Date.UTC(2026, 6, 15, 21, 30))).toBe('2026-07-16')
+})
+
+it('uses the Cairo winter offset (UTC+2) at the midnight boundary', () => {
+  // 2026-01-15 21:30 UTC = 23:30 Cairo Jan 15 (EET) → still Jan 15
+  expect(businessDate(Date.UTC(2026, 0, 15, 21, 30))).toBe('2026-01-15')
 })
