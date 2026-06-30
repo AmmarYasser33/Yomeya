@@ -22,7 +22,6 @@ import { CustomerPicker } from '../customers/CustomerPicker'
 import { makeTrpcClient } from '../../lib/trpc'
 import { invalidateMoney } from '../../lib/queryClient'
 import type { ItemHit } from '../../../main/routers/pos'
-import { Moon } from 'lucide-react'
 
 // A single printable letter (Arabic or Latin) — the only keys that "type anywhere" routes into the
 // search box. Digits are left for the (numeric) barcode wedge, which never moves focus.
@@ -88,9 +87,6 @@ export function SaleScreen(): React.JSX.Element {
   // Customer carrying any credit remainder of the current sale (mixed/credit sale).
   const [customer, setCustomer] = React.useState<{ id: number; name: string } | null>(null)
   const [pickingCustomer, setPickingCustomer] = React.useState(false)
-  // True once today's business day has been closed — every sale/return is then rejected with
-  // close.dayLocked, so we pre-empt with a banner and disable the booking actions.
-  const [dayClosed, setDayClosed] = React.useState(false)
 
   // The search/barcode field — focused programmatically when the cashier just starts typing.
   const searchRef = React.useRef<HTMLInputElement>(null)
@@ -141,12 +137,6 @@ export function SaleScreen(): React.JSX.Element {
       try {
         const tiles = await client.pos.quickItems.query()
         setQuickItems(tiles.map((it) => ({ itemId: it.itemId, name: it.name, price: it.price })))
-      } catch { /* IPC unavailable in test/jsdom */ }
-    })()
-    ;(async () => {
-      try {
-        const status = await client.pos.dayStatus.query()
-        setDayClosed(status.closed)
       } catch { /* IPC unavailable in test/jsdom */ }
     })()
   }, [addLine])
@@ -312,10 +302,10 @@ export function SaleScreen(): React.JSX.Element {
   React.useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if (paying || returning) return
-      if (e.key === KEYMAP.payCash.key) { e.preventDefault(); if (lines.length && !dayClosed) setPaying(true) }
+      if (e.key === KEYMAP.payCash.key) { e.preventDefault(); if (lines.length) setPaying(true) }
       else if (e.key === KEYMAP.discount.key) { e.preventDefault(); setDiscount(discountKind ? undefined : 'percent', 5) }
       else if (e.key === KEYMAP.quickSale.key) { e.preventDefault(); handleQuickSale() }
-      else if (e.key === KEYMAP.return.key) { e.preventDefault(); if (!dayClosed) setReturning(true) }
+      else if (e.key === KEYMAP.return.key) { e.preventDefault(); setReturning(true) }
       else if (e.key === KEYMAP.cancel.key) { cancelSale() }
       // Qty steppers fire only when no text field owns focus — otherwise typing a '-' in a hyphenated
       // search would silently bump (or, at qty 1, delete) the active invoice line.
@@ -332,7 +322,7 @@ export function SaleScreen(): React.JSX.Element {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [paying, returning, lines, discountKind, dayClosed])
+  }, [paying, returning, lines, discountKind])
 
   const invoiceRows = lines.map((l) => ({
     name: l.description ?? t('pos.quickSaleLabel'),
@@ -364,29 +354,6 @@ export function SaleScreen(): React.JSX.Element {
       >
         {t('pos.title')}
       </h2>
-
-      {/* Day-closed banner: selling is locked until the next business day. Calm amber nudge, not an error. */}
-      {dayClosed && (
-        <div
-          role="status"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 'var(--space-3)',
-            padding: 'var(--space-3) var(--space-4)',
-            background: 'var(--warn-wash)',
-            border: '1px solid var(--warn-border)',
-            borderRadius: 'var(--radius-md)',
-            color: 'var(--warn)',
-            fontFamily: 'var(--font-ui)',
-            fontSize: 'var(--text-md)',
-            fontWeight: 'var(--weight-medium)',
-          }}
-        >
-          <Moon size={20} aria-hidden />
-          <span>{t('close.dayLocked')}</span>
-        </div>
-      )}
 
       {/* Search + quick sale */}
       <div style={{ display: 'flex', gap: 12 }}>
@@ -533,8 +500,7 @@ export function SaleScreen(): React.JSX.Element {
           variant="success"
           size="lg"
           fKey={KEYMAP.payCash.key}
-          disabled={dayClosed}
-          onClick={() => !dayClosed && lines.length > 0 && setPaying(true)}
+          onClick={() => lines.length > 0 && setPaying(true)}
           style={{ flex: 2 }}
         >
           {t('pos.payCash')}
@@ -552,8 +518,7 @@ export function SaleScreen(): React.JSX.Element {
           variant="secondary"
           size="lg"
           fKey={KEYMAP.return.key}
-          disabled={dayClosed}
-          onClick={() => !dayClosed && setReturning(true)}
+          onClick={() => setReturning(true)}
           style={{ flex: 1 }}
         >
           {t('pos.return')}

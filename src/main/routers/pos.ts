@@ -2,10 +2,10 @@
 import { z } from 'zod'
 import { sql, eq, and, desc } from 'drizzle-orm'
 import { router, publicProcedure } from '../trpc/trpc'
-import { items, variants, settings, invoices, invoiceLines, dayCloses } from '../db/schema'
+import { items, variants, settings, invoices, invoiceLines } from '../db/schema'
 import { normalizeArabic } from '../lib/arabic-normalize'
 import { appError } from '../trpc/errors'
-import { now, businessDate } from '../lib/time'
+import { now } from '../lib/time'
 import { recordMovement, bumpCounter, addToCustomerBalance } from '../lib/cash-core'
 import { invoiceSubtotal, discountAmount, distributeDiscount, provisionalCost } from '../lib/sale-math'
 import { weightedAverage } from '../lib/cost'
@@ -161,16 +161,6 @@ export const posRouter = router({
       .orderBy(desc(sold), desc(items.id))
       .limit(12)
       .all()
-  }),
-
-  // Public so the POS — which runs in sales-only mode without the books unlocked — can tell whether
-  // today's business day is already closed. While closed, saveSale/saveReturn reject with
-  // close.dayLocked, so the screen pre-empts with a banner instead of letting the owner hit the error.
-  dayStatus: publicProcedure.query(({ ctx }): { closed: boolean; businessDate: string } => {
-    const bd = businessDate(now())
-    const closed = ctx.db.select().from(dayCloses)
-      .where(and(eq(dayCloses.branchId, 1), eq(dayCloses.businessDate, bd))).get()
-    return { closed: Boolean(closed), businessDate: bd }
   }),
 
   getDraft: publicProcedure.query(({ ctx }): SaleDraft | null => {
