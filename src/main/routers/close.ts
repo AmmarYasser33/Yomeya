@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { isNull, eq, desc, and } from 'drizzle-orm'
 import { router, protectedProcedure } from '../trpc/trpc'
 import { cashMovements, dayCloses, appMeta } from '../db/schema'
-import { signedAmount, expected as expectedFn, closeDiff, drawerBalance, assertDayOpen } from '../lib/cash-core'
+import { signedAmount, expected as expectedFn, closeDiff, drawerBalance } from '../lib/cash-core'
 import { now, businessDate } from '../lib/time'
 
 export interface DayClose {
@@ -49,7 +49,6 @@ export const closeRouter = router({
       const ts = now()
       const id = ctx.db.transaction((tx: any) => {
         const bd = businessDate(ts)
-        assertDayOpen(tx, BRANCH, bd) // reject a second close of the same business day (UNIQUE also backstops)
         const last = lastCloseRow(tx)
         const opening = last ? last.counted : 0
         const b = openBreakdown(tx)

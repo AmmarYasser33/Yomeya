@@ -1,8 +1,7 @@
 // src/main/lib/cash-core.ts
 import { sql, eq, and } from 'drizzle-orm'
-import { cashMovements, dayCloses, counters, customers } from '../db/schema'
+import { cashMovements, counters, customers } from '../db/schema'
 import { appError } from '../trpc/errors'
-import { businessDate } from './time'
 
 export const OUTFLOW_TYPES = ['purchase_cash', 'supplier_payment', 'expense', 'owner_draw', 'return_refund'] as const
 
@@ -20,12 +19,6 @@ export interface RecordMovementInput {
   expenseCategory?: 'rent' | 'electricity' | 'wages' | 'transport' | 'other'
   note?: string
   createdAt: number
-}
-
-export function assertDayOpen(tx: any, branchId: number, bd: string): void {
-  const closed = tx.select().from(dayCloses)
-    .where(and(eq(dayCloses.branchId, branchId), eq(dayCloses.businessDate, bd))).get()
-  if (closed) throw appError('CONFLICT', 'close.dayLocked')
 }
 
 // Gapless per-(branch,kind) counter via the drizzle query builder (NOT a raw RETURNING string).
@@ -51,7 +44,6 @@ export function recordMovement(tx: any, input: RecordMovementInput): { id: numbe
   } else if (input.amount <= 0) {
     throw appError('VALIDATION', 'cash.positiveAmount')
   }
-  assertDayOpen(tx, input.branchId, businessDate(input.createdAt))
   const row = tx.insert(cashMovements).values({
     branchId: input.branchId, type: input.type, amount: input.amount,
     refKind: input.refKind ?? null, refId: input.refId ?? null,

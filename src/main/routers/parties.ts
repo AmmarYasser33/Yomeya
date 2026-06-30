@@ -4,8 +4,8 @@ import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3'
 import { router, protectedProcedure } from '../trpc/trpc'
 import { appError } from '../trpc/errors'
 import { customers, invoices, cashMovements, suppliers, purchases, purchaseLines, items, variants } from '../db/schema'
-import { now, businessDate } from '../lib/time'
-import { recordMovement, addToCustomerBalance, assertDayOpen, bumpCounter } from '../lib/cash-core'
+import { now } from '../lib/time'
+import { recordMovement, addToCustomerBalance, bumpCounter } from '../lib/cash-core'
 import { reconstructAging, customerAgeDaysFrom, weightedAvg, toBaseUnit } from '../lib/books-math'
 
 export type LedgerRow = {
@@ -194,7 +194,6 @@ export const partiesRouter = router({
     .mutation(({ ctx, input }): { movementId: number } => {
       const ts = now()
       return ctx.db.transaction((tx) => {
-        // No explicit day guard: recordMovement calls assertDayOpen internally.
         const c = tx.select().from(customers).where(eq(customers.id, input.customerId)).get()
         if (!c) throw appError('NOT_FOUND', 'parties.errors.customerNotFound')
         const { id } = recordMovement(tx as any, {
@@ -270,7 +269,6 @@ export const partiesRouter = router({
     .mutation(({ ctx, input }): { movementId: number } => {
       const ts = now()
       return ctx.db.transaction((tx) => {
-        // No explicit day guard: recordMovement calls assertDayOpen internally.
         const s = tx.select().from(suppliers).where(eq(suppliers.id, input.supplierId)).get()
         if (!s) throw appError('NOT_FOUND', 'parties.errors.supplierNotFound')
         const { id } = recordMovement(tx as any, {
@@ -287,9 +285,6 @@ export const partiesRouter = router({
     .mutation(({ ctx, input }): { purchase: { id: number; no: number } } => {
       const ts = now()
       return ctx.db.transaction((tx) => {
-        // savePurchase writes non-movement rows (purchases/purchase_lines) before any
-        // movement, so guard the day explicitly here (recordMovement guards only its own write).
-        assertDayOpen(tx as any, input.branchId, businessDate(ts))
         const no = bumpCounter(tx as any, input.branchId, 'purchase')
         const pRes = tx.insert(purchases).values({
           branchId: input.branchId, no, supplierId: input.supplierId ?? null,

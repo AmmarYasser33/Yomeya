@@ -4,10 +4,9 @@ import { openDb, runMigrations } from '../../../src/main/db/client'
 import { seed } from '../../../src/main/db/seed'
 import { createCaller } from '../../../src/main/trpc/router'
 import { __resetTokens } from '../../../src/main/auth/tokens'
-import { customers, cashMovements, items, invoices, suppliers, dayCloses, variants } from '../../../src/main/db/schema'
+import { customers, cashMovements, items, invoices, suppliers, variants } from '../../../src/main/db/schema'
 import { purchases, purchaseLines } from '../../../src/main/db/schema'
 import { eq } from 'drizzle-orm'
-import { businessDate, now } from '../../../src/main/lib/time'
 
 let db: ReturnType<typeof openDb>
 let caller: ReturnType<typeof createCaller>
@@ -258,19 +257,6 @@ it('listSuppliers reports ageDays = 0 (suppliers carry no aging badge) on real D
   expect(sup.balance).toBe(87500)
   expect(sup.ageDays).toBe(0) // supplier rows never reconstruct aging
   expect(sup.phone).toBe('0100 700 1122')
-})
-
-it('pay is atomic: a mid-transaction failure leaves no movement and no balance change', async () => {
-  // Spy approach does not intercept because addToSupplierBalance is called via its local binding
-  // within the same module. Use the day-lock fallback: close today's business date so
-  // recordMovement's internal assertDayOpen throws 'close.dayLocked', rolling back the whole txn.
-  db.insert(suppliers).values({ id: 8, name: 'مورد', balance: 87500 }).run()
-  const before = db.select().from(cashMovements).all().length
-  const bd = businessDate(now())
-  db.insert(dayCloses).values({ branchId: 1, businessDate: bd, opening: 0, expected: 0, counted: 0, diff: 0, createdAt: now() }).run()
-  await expect(caller.parties.pay({ supplierId: 8, amount: 50000 })).rejects.toThrow()
-  expect(db.select().from(cashMovements).all().length).toBe(before) // movement rolled back with the txn
-  expect(db.select().from(suppliers).where(eq(suppliers.id, 8)).get()!.balance).toBe(87500) // unchanged
 })
 
 // savePurchase: weighted-average cost update + bulk-to-base conversion, all inside one atomic txn.

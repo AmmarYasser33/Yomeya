@@ -34,15 +34,9 @@ it('closes the day: links movements, records a diff adjustment, carries forward'
   expect((await caller.close.lastClose())!.counted).toBe(49500)
 })
 
-it('next-day expected carries the prior counted as opening', async () => {
+it('expected after a close carries the prior counted as opening (post-close deposit allowed)', async () => {
   await caller.close.closeDay({ counted: 50000 })
-  // today is now locked; simulate a NEXT-day deposit by writing the movement directly with a
-  // timestamp on the following business day (the router uses now() internally and would, correctly,
-  // refuse a same-day write after close). getExpected sums the unlinked (post-close) movements.
-  db.insert(cashMovements).values({
-    branchId: 1, type: 'opening_deposit', amount: 10000, dayCloseId: null,
-    createdAt: Date.now() + 24 * 3600 * 1000,
-  }).run()
+  await caller.cash.deposit({ amount: 10000 }) // a post-close deposit is no longer gated
   const exp = await caller.close.getExpected()
   expect(exp.opening).toBe(50000)
   expect(exp.expected).toBe(60000)
@@ -53,10 +47,13 @@ it('exactly-zero diff posts no adjustment', async () => {
   expect(db.select().from(cashMovements).all().some((m) => m.type === 'close_adjustment')).toBe(false)
 })
 
-it('rejects closing an already-closed business day', async () => {
+it('allows a second close on the same day, opening at the prior counted (sessions)', async () => {
   await caller.close.closeDay({ counted: 50000 })
-  // a second close of the same business day must be refused (CONFLICT)
-  await expect(caller.close.closeDay({ counted: 50000 })).rejects.toThrow()
+  await caller.cash.deposit({ amount: 8000 })
+  const { dayClose } = await caller.close.closeDay({ counted: 58000 })
+  expect(dayClose.opening).toBe(50000)
+  expect(dayClose.expected).toBe(58000)
+  expect(dayClose.diff).toBe(0)
 })
 
 it('writes the light drawer invariant result to app_meta on close', async () => {

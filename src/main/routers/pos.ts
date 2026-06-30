@@ -6,7 +6,7 @@ import { items, variants, settings, invoices, invoiceLines, dayCloses } from '..
 import { normalizeArabic } from '../lib/arabic-normalize'
 import { appError } from '../trpc/errors'
 import { now, businessDate } from '../lib/time'
-import { recordMovement, bumpCounter, addToCustomerBalance, assertDayOpen } from '../lib/cash-core'
+import { recordMovement, bumpCounter, addToCustomerBalance } from '../lib/cash-core'
 import { invoiceSubtotal, discountAmount, distributeDiscount, provisionalCost } from '../lib/sale-math'
 import { weightedAverage } from '../lib/cost'
 
@@ -237,9 +237,6 @@ export const posRouter = router({
 
     const ts = now()
     const id = ctx.db.transaction((tx: any) => {
-      // A credit-only sale never reaches recordMovement (its internal day guard), so guard the day
-      // here too — otherwise a no-cash sale could mutate stock/counters/customer balance after close.
-      assertDayOpen(tx, input.branchId, businessDate(ts))
       const no = bumpCounter(tx, input.branchId, 'sale')
       const inserted = tx.insert(invoices).values({
         branchId: input.branchId, no, kind: 'sale', customerId: input.customerId ?? null,
@@ -302,9 +299,6 @@ export const posRouter = router({
 
     const ts = now()
     const id = ctx.db.transaction((tx: any) => {
-      // A fully-credit return refunds entirely to the customer book (cash_part 0) and never reaches
-      // recordMovement, so guard the day here too — a no-cash return must not mutate a closed day.
-      assertDayOpen(tx, input.branchId, businessDate(ts))
       // resolve return lines into { …, qty<0, unitPrice (gross, for display), unitCost, lineRefund<0 }.
       // lineRefund is the NET amount being refunded for this return line — prorated from the ORIGINAL
       // line's stored net total (which is already net of the distributed invoice discount), so a

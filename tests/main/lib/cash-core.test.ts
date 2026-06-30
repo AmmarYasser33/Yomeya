@@ -6,7 +6,7 @@ import { dayCloses, counters, customers } from '../../../src/main/db/schema'
 import { eq } from 'drizzle-orm'
 import {
   recordMovement, drawerBalance, bumpCounter, addToCustomerBalance,
-  signedSum, expected, closeDiff, assertDayOpen,
+  signedSum, expected, closeDiff,
 } from '../../../src/main/lib/cash-core'
 
 let db: ReturnType<typeof openDb>
@@ -63,8 +63,10 @@ it('computes expected and diff (pure)', () => {
   expect(closeDiff(56000, 56500)).toBe(-500) // عجز
 })
 
-it('blocks a movement on an already-closed business day', () => {
+it('records a movement even when the day has a close row (no day-lock)', () => {
   db.insert(dayCloses).values({ branchId: 1, businessDate: '2026-06-20', opening: 0, expected: 0, counted: 0, diff: 0, createdAt: 1 }).run()
-  expect(() => assertDayOpen(db, 1, '2026-06-20')).toThrow()
-  expect(() => assertDayOpen(db, 1, '2026-06-21')).not.toThrow()
+  expect(() => recordMovement(db, {
+    branchId: 1, type: 'opening_deposit', amount: 5000, createdAt: Date.UTC(2026, 5, 20, 9, 0),
+  })).not.toThrow()
+  expect(drawerBalance(db, 1).piastres).toBe(5000)
 })

@@ -3,9 +3,8 @@ import { it, expect, beforeEach } from 'vitest'
 import { openDb, runMigrations } from '../../../src/main/db/client'
 import { seed } from '../../../src/main/db/seed'
 import { createCaller } from '../../../src/main/trpc/router'
-import { items, cashMovements, counters, customers, invoices, dayCloses } from '../../../src/main/db/schema'
+import { items, cashMovements, counters } from '../../../src/main/db/schema'
 import { eq } from 'drizzle-orm'
-import { now, businessDate } from '../../../src/main/lib/time'
 
 let db: ReturnType<typeof openDb>
 let caller: ReturnType<typeof createCaller>
@@ -66,22 +65,12 @@ it('invoice-less return: free line, cost 0, refund out', async () => {
   expect(refund!.amount).toBe(2500)
 })
 
-it('rejects a credit-only return on a closed business day and writes nothing (no-cash writes are day-guarded)', async () => {
-  // A full return of a fully-credit sale refunds entirely to the customer book (cash_part 0), so it
-  // never reaches recordMovement; without an explicit guard it could mutate state after day close.
-  db.insert(customers).values({ id: 1, name: 'عميل', balance: 0 }).run()
-  const { invoice: sale } = await caller.pos.saveSale({
-    branchId: 1, customerId: 1, onCredit: 8000, paidCash: 0,
-    lines: [{ itemId: 1, qty: 2, unitPrice: 4000 }],
-  })
-  const bd = businessDate(now())
-  db.insert(dayCloses).values({ branchId: 1, businessDate: bd, opening: 0, expected: 0, counted: 0, diff: 0, createdAt: now() }).run()
-  await expect(caller.pos.saveReturn({ branchId: 1, refInvoiceId: sale.id, lines: [{ itemId: 1, qty: 2 }] }))
-    .rejects.toThrow()
-  expect(db.select().from(counters).where(eq(counters.kind, 'return')).get()!.value).toBe(0)
-  expect(db.select().from(invoices).all().filter((i) => i.kind === 'return')).toHaveLength(0)
-  expect(db.select().from(customers).where(eq(customers.id, 1)).get()!.balance).toBe(8000) // return rolled back
-  expect(db.select().from(items).where(eq(items.id, 1)).get()!.qty).toBe(6) // 10 - 2 (beforeEach cash sale) - 2 (credit sale); return rolled back
+it('allows a return after the day is closed — selling is never gated', async () => {
+  await caller.close.closeDay({ counted: 8000 }) // beforeEach booked an 8000 cash sale
+  const { invoice } = await caller.pos.saveReturn({ branchId: 1, refInvoiceId: 1, lines: [{ itemId: 1, qty: 2 }] })
+  expect(invoice.kind).toBe('return')
+  expect(invoice.total).toBe(-8000)
+  expect(db.select().from(items).where(eq(items.id, 1)).get()!.qty).toBe(10) // 8 after sale, +2 back
 })
 
 it('is atomic: an over-cap return reserves no return counter number', async () => {

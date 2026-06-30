@@ -59,7 +59,6 @@ export const cashRouter = router({
     .mutation(({ ctx, input }): { id: number } => {
       const ts = now()
       return ctx.db.transaction((tx) => {
-        // No explicit day guard: recordMovement calls assertDayOpen internally.
         const { id } = recordMovement(tx as any, {
           branchId: BRANCH, type: 'expense', amount: input.amount,
           expenseCategory: input.category, note: input.note, createdAt: ts,
