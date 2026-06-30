@@ -1,6 +1,6 @@
 import * as React from 'react'
 import { StatCard, MoneyAmount, Button, Input, Badge, BackupPill } from '../../components'
-import { parseMoney, t } from '../../i18n'
+import { parseMoney, t, formatDateTime } from '../../i18n'
 import { KEYMAP } from '../../../main/lib/keymap'
 import { makeTrpcClient } from '../../lib/trpc'
 import type { DayClose } from '../../../main/routers/close'
@@ -14,6 +14,11 @@ export function diffTone(diff: number): 'in' | 'out' | 'warn' {
   if (diff === 0) return 'in'   // مطابق — green
   if (diff < 0) return 'out'    // عجز — red
   return 'warn'                 // زيادة — amber (surplus is amber by design)
+}
+
+/** "آخر تقفيلة: <time>" for the last close, or null when there is none yet. */
+export function lastCheckpointText(close: DayClose | null): string | null {
+  return close ? `${t('close.lastCheckpoint')} ${formatDateTime(close.createdAt)}` : null
 }
 
 // ---------------------------------------------------------------------------
@@ -48,6 +53,8 @@ export function CloseScreen(): React.JSX.Element {
       try {
         const data = await client.close.getExpected.query()
         setExpectedData(data)
+        const last = await client.close.lastClose.query()
+        setLastClose(last)
       } catch { /* IPC unavailable in test */ }
     })()
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -224,6 +231,11 @@ export function CloseScreen(): React.JSX.Element {
               <MoneyAmount value={expectedPiastres} size="lg" weight={800} />
             </div>
           </div>
+          {lastCheckpointText(lastClose) && (
+            <div style={{ marginTop: 12, fontFamily: 'var(--font-ui)', fontSize: 'var(--text-sm)', color: 'var(--text-muted)' }}>
+              {lastCheckpointText(lastClose)}
+            </div>
+          )}
           <Button
             variant="primary"
             size="lg"
