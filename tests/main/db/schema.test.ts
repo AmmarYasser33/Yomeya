@@ -35,7 +35,8 @@ it('rejects a purchase line with neither item nor variant', () => {
 it('allows a negative close_adjustment with no reversal ref (shortage close)', () => {
   expect(() => db.prepare(`INSERT INTO cash_movements (branch_id,type,amount,created_at) VALUES (1,'close_adjustment',-500,0)`).run()).not.toThrow()
 })
-it('rejects closing the same business day twice', () => {
-  db.prepare(`INSERT INTO day_closes (branch_id,business_date,opening,expected,counted,diff,created_at) VALUES (1,'2026-06-21',0,0,0,0,0)`).run()
-  expect(() => db.prepare(`INSERT INTO day_closes (branch_id,business_date,opening,expected,counted,diff,created_at) VALUES (1,'2026-06-21',0,0,0,0,0)`).run()).toThrow()
+it('allows more than one day_close per (branch, business_date) — sessions, not one-per-day', () => {
+  db.prepare(`INSERT INTO day_closes (branch_id,business_date,opening,expected,counted,diff,created_at) VALUES (1,'2026-06-21',0,0,0,0,1)`).run()
+  expect(() => db.prepare(`INSERT INTO day_closes (branch_id,business_date,opening,expected,counted,diff,created_at) VALUES (1,'2026-06-21',0,0,0,0,2)`).run()).not.toThrow()
+  expect((db.prepare(`SELECT COUNT(*) AS n FROM day_closes WHERE branch_id=1 AND business_date='2026-06-21'`).get() as { n: number }).n).toBe(2)
 })

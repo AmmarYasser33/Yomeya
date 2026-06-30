@@ -169,7 +169,7 @@ export const dayCloses = sqliteTable('day_closes', {
   note: text('note'),
   createdAt: integer('created_at').notNull(),
 }, (t) => ({
-  uniqDate: unique().on(t.branchId, t.businessDate),
+  branchDateIdx: index('day_closes_branch_date_idx').on(t.branchId, t.businessDate),
 }))
 
 export const stockAdjustments = sqliteTable('stock_adjustments', {
