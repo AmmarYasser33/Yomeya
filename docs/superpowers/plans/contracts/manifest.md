@@ -278,14 +278,17 @@ BackupManifest = { schemaVersion: number; lastInvoiceNo: number; invoiceCount: n
 
 ---
 
-## services / printing — `appRouter.printing` · i18n `printing.*` (all `*`)
+## services / printing — `appRouter.printing` · i18n `printing.*` (`testPage`/`getPrinters` `*`; `printReceipt` **public**)
 
 Owner: Plan 4. `makePrintingRouter(deps)` is a factory so tests inject fake deps; `printReceipt`
-never rejects on a printer fault — it returns `{ ok: false, via: 'none' }`.
+never rejects on a printer fault — it returns `{ ok: false, via: 'none' }`. **`printReceipt` is PUBLIC**
+(reconciled 2026-06-30): selling is public under the sell-anytime model, so a cashier in sales-only
+mode must be able to print/reprint a receipt without unlocking the books — it only reads an existing
+invoice + shop name + printer config. `testPage`/`getPrinters` stay protected (Settings-only).
 
 | Procedure | Input (zod) | Output | Errors |
 | --- | --- | --- | --- |
-| `printReceipt({invoiceId})` `*` | `{ invoiceId: number }` | `{ result: PrintResult }` | `printing.invoiceNotFound` |
+| `printReceipt({invoiceId})` | `{ invoiceId: number }` | `{ result: PrintResult }` | `printing.invoiceNotFound` |
 | `testPage()` `*` | — | `{ result: PrintResult }` | — |
 | `getPrinters()` `*` | — | `{ printers: string[] }` | — |
 
@@ -299,23 +302,28 @@ PrintResult = { ok: boolean; via: 'primary'|'fallback'|'none' }
 
 Owner: Plan 1 creates `licenseRouter` with `trialState()` and registers `license` **once**. Plan 4
 **extends the same router in place** — appends `status()`, `deviceCode()`, `activate(...)` — and does
-**not** create `routers/license.ts` and does **not** re-register. All four are **public** (the owner
-must reach activation/trial state before unlocking the books); `status().mode` is **derived** from
-`trialState()`, not a second trial computation.
+**not** create `routers/license.ts` and does **not** re-register. **Implementation note (2026-06-30):**
+`licenseRouter` is a plain `const router({...})`, NOT a `makeLicenseRouter(deps)` factory; the
+license-verify deps are injected via a module-level `__setLicenseDeps(...)` setter (mirroring the
+existing `__setSignedStore`), and `now`/`TRIAL_DAYS` are non-injectable. All four procedures are
+**public** (the owner must reach activation/trial state before unlocking the books); `status().mode`
+is **derived** from `trialState()`, not a second trial computation.
 
 | Procedure | Input (zod) | Output | Errors |
 | --- | --- | --- | --- |
 | `trialState()` | — | `TrialState` | — |
 | `status()` | — | `LicenseStatus` | — |
 | `deviceCode()` | — | `{ code: string }` | — |
-| `activate({licenseFile})` | `{ licenseFile: string }` | `{ result: 'ok' }` | `license.malformed` |
+| `activate({licenseFile})` | `{ licenseFile: string }` | `{ result: 'ok' }` | `license.malformed`, `license.wrongDevice`, `license.expired`, `license.invalid` |
 
 ```ts
 TrialState = { firstRunAt: number; daysLeft: number; expired: boolean; clockRolledBack: boolean; readOnly: boolean } // firstRunAt = max(db, signedStore); readOnly = expired || clockRolledBack
 LicenseStatus = { activated: boolean; mode: 'active'|'trial'|'readonly'; fingerprint: string; expiresAt: number|null }
 ```
 
-The renderer's `useAppStore.readOnly` reads `trialState().readOnly`.
+The renderer's `useAppStore.readOnly` reads `trialState().readOnly` (Plan-1 baseline). **Plan 4 refines
+this** to track `status().mode === 'readonly'`, so a valid stored license overrides an expired trial
+(an activated owner past day 30 is not blocked).
 
 ---
 
@@ -352,6 +360,6 @@ back via `restoreSnapshot` on failure, and clears the key after the result (succ
 - **reports**: `reports.exportFailed`
 - **backup**: `backup.noSnapshots`, `backup.snapshotMissing`, `backup.manifestMissing`, `backup.restorePathInvalid`
 - **printing**: `printing.invoiceNotFound`
-- **license**: `license.malformed`
+- **license**: `license.malformed`, `license.wrongDevice`, `license.expired`, `license.invalid` (the last three from `activate` on a verify failure)
 
 `number⁺` = `z.number().int().positive()`, `number≥0` = `z.number().int().nonnegative()`.

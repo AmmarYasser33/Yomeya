@@ -18,7 +18,8 @@
 - One atomic DB transaction per money operation; gapless per-kind counters via `UPDATE…RETURNING` inside the txn; a mid-failure leaves zero effect and reserves no number.
 - Semantic design tokens only (green=in, red=out/overdue/destructive, amber=non-blocking warn); icons always paired with an Arabic label; no gradients/blur/bounce.
 - Security flags non-negotiable: `contextIsolation: true`, `sandbox: true`, `nodeIntegration: false`; strict CSP `default-src 'self'`; zod on every IPC input. Secrets (license, signed `first_run_at`, Drive token) via `safeStorage`; PIN = scrypt verified in Main.
-- Collision discipline: each vertical owns its router + screen folder + store slice + i18n keys + tests in its own worktree; the shared files (`trpc/router.ts` barrel, `NAV_ITEMS`, `i18n/ar.ts`, the Zustand root, the settings-panel registry, `drizzle/` migrations) are APPEND-ONLY — append entries, never rewrite. Any schema change is a NEW numbered drizzle migration, never an edit to Plan 0's base migration.
+- **Execution model (reconciled 2026-06-30):** branch Plan 4 from **`development`** — the live trunk where Plans 1–3 and all post-Plan-3 fixes actually landed (NOT `yomeya-kernel`/`yomeya-books`, which are stale snapshots missing those fixes and the seams Plan 4 consumes). The "code is truth" rule (CLAUDE.md) governs on any conflict, so where this plan or the frozen manifest disagree with the code, follow the code. Parallel per-vertical worktrees are optional; what is binding is the append-only shared-file discipline below.
+- Collision discipline: each vertical owns its router + screen folder + store slice + i18n keys + tests; the shared files (`trpc/router.ts` barrel, `NAV_ITEMS`, `i18n/ar.ts`, the Zustand root, `drizzle/` migrations) are APPEND-ONLY — append entries, never rewrite (and MERGE into a pre-existing namespace object rather than re-opening its key). Settings panels are NOT registered by editing the registry file: each panel **self-registers** with a module-scope `registerSettingsPanel({ key, titleKey, Component })` call at the bottom of its own `.tsx`, and is activated by a side-effect `import` line appended to `src/renderer/app/settings/index.ts` (the `ShopDataPanel`/`PinPanel`/`BackupPanel` pattern). The registry's panel type is `{ key: string; titleKey: TKey; Component: ComponentType }` — note `titleKey` and capital `Component`. Any schema change is a NEW numbered drizzle migration (the base is now `0000` + `0001`; the next is `0002`), never an edit to an existing migration.
 - The license local check makes NO network calls; activation end-to-end "done" waits on the Keygen droplet acceptance check (external ops). Updater real auto-update waits on S3/CloudFront hosting (external ops). The barcode-sticker feature is gated on the abaya-sticker beta confirmation.
 
 ## File Structure
@@ -319,9 +320,9 @@ export async function getPrinters(deps: Pick<PrintDeps, 'listPrinters'>): Promis
 - Test: `tests/main/routers/printing.test.ts`
 
 **Interfaces:**
-- Consumes (Plan 0): `router`, `protectedProcedure` from `src/main/trpc/router.ts`; `appError` from `src/main/trpc/errors.ts`; `Ctx = { db, token }`; `createCaller(ctx)`; the `settings`/`invoices`/`invoiceLines` Drizzle tables from `src/main/db/schema.ts`; `openDb`/`runMigrations`; `seed`. Consumes `printReceipt`, `getPrinters`, `PrinterConfig`, `PrintDeps` (V4.1.2); `ReceiptData` (V4.1.1).
+- Consumes (Plan 0): `router`, `publicProcedure`, `protectedProcedure` from `src/main/trpc/trpc.ts`; `appError` from `src/main/trpc/errors.ts`; `Ctx = { db, token }`; `createCaller(ctx)`; the `settings`/`invoices`/`invoiceLines`/`items`/`variants` Drizzle tables from `src/main/db/schema.ts`; `openDb`/`runMigrations`; `seed`. Consumes `printReceipt`, `getPrinters`, `PrinterConfig`, `PrintDeps` (V4.1.2); `ReceiptData` (V4.1.1).
 - **Frozen settings-storage shape (Fix).** `printing.readShop` reads the shop through the frozen settings shape (Plan 0 Cross-Plan Seam Contract — "Settings storage"): `settings['shop'] = JSON.stringify({ name, phone?, address?, taxId?, commercialReg? })`, written by `settings.setShop`. The router parses that EXACT shape via the same shared accessor the first-run wizard uses — it does NOT assume an unspecified shape. (Only `name`/`phone`/`address` are surfaced on the receipt; `taxId`/`commercialReg` are read-through-tolerant, not required.)
-- Produces: `printingRouter` registered as `appRouter.printing` with `printReceipt({ invoiceId: number }) → { result: PrintResult }`, `testPage() → { result: PrintResult }`, `getPrinters() → { printers: string[] }` (all protected); `buildPrintDeps(): PrintDeps` (constructs the real `electron-pos-printer` + `node-thermal-printer` + hidden-`BrowserWindow` deps); `makePrintingRouter(deps: PrintDeps)` (factory so tests inject fake deps).
+- Produces: `printingRouter` registered as `appRouter.printing` with `printReceipt({ invoiceId: number }) → { result: PrintResult }` (**public** — see the router comment; selling is public so reprint must be too), `testPage() → { result: PrintResult }` (protected), `getPrinters() → { printers: string[] }` (protected); `buildPrintDeps(): PrintDeps` (constructs the real `electron-pos-printer` + `node-thermal-printer` + hidden-`BrowserWindow` deps); `makePrintingRouter(deps: PrintDeps)` (factory so tests inject fake deps).
 
 The hidden-`BrowserWindow` raster path satisfies the single-window architecture: a transient offscreen window is created for rasterization and destroyed after.
 
@@ -390,9 +391,9 @@ it('prints a test page and lists printers', async () => {
 // src/main/routers/printing.ts
 import { z } from 'zod'
 import { eq } from 'drizzle-orm'
-import { router, protectedProcedure } from '../trpc/trpc'
+import { router, publicProcedure, protectedProcedure } from '../trpc/trpc'
 import { appError } from '../trpc/errors'
-import { settings, invoices, invoiceLines } from '../db/schema'
+import { settings, invoices, invoiceLines, items, variants } from '../db/schema'
 import { printReceipt, getPrinters as listVia, type PrintDeps, type PrinterConfig } from '../services/printing/print'
 import type { ReceiptData } from '../services/printing/render'
 
@@ -408,6 +409,23 @@ function readPrinterCfg(db: any): PrinterConfig {
   return { printerName: v.printerName, widthMm: v.widthMm === 58 ? 58 : 80, drawerKick: !!v.drawerKick, netAddress: v.netAddress }
 }
 
+// Resolve the printed line name. Post-Plan-3 `saveSale` stores itemId/variantId and STRIPS the
+// display `description` for catalog lines, so a naive `description ?? '#'+itemId` prints "#3" — fall
+// back through the catalog (variant → its parent item + size/color → item name) before the free note.
+function resolveLineName(db: any, l: any): string {
+  if (l.variantId) {
+    const v = db.select().from(variants).where(eq(variants.id, l.variantId)).get()
+    const it = v ? db.select().from(items).where(eq(items.id, v.itemId)).get() : null
+    const bits = [it?.name, v?.size, v?.color].filter(Boolean)
+    if (bits.length) return bits.join(' ')
+  }
+  if (l.itemId) {
+    const it = db.select().from(items).where(eq(items.id, l.itemId)).get()
+    if (it?.name) return it.name
+  }
+  return l.description ?? `#${l.itemId ?? l.variantId ?? ''}`
+}
+
 function invoiceToReceipt(db: any, invoiceId: number): ReceiptData {
   const inv = db.select().from(invoices).where(eq(invoices.id, invoiceId)).get()
   if (!inv) throw appError('NOT_FOUND', 'printing.invoiceNotFound')
@@ -419,7 +437,7 @@ function invoiceToReceipt(db: any, invoiceId: number): ReceiptData {
     shopName: shop.name, shopPhone: shop.phone, shopAddress: shop.address,
     invoiceNo: `${prefix}-${String(inv.no).padStart(6, '0')}`,
     createdAt: inv.createdAt,
-    lines: lines.map((l: any) => ({ name: l.description ?? `#${l.itemId ?? l.variantId}`, qty: l.qty, unitPrice: l.unitPrice, total: l.total })),
+    lines: lines.map((l: any) => ({ name: resolveLineName(db, l), qty: l.qty, unitPrice: l.unitPrice, total: l.total })),
     subtotal: inv.subtotal, discount: inv.discountValue ?? 0, total: inv.total,
     paidCash: inv.paidCash, change: change > 0 ? change : 0,
   }
@@ -434,11 +452,15 @@ const TEST_RECEIPT: ReceiptData = {
 
 export function makePrintingRouter(deps: PrintDeps) {
   return router({
-    printReceipt: protectedProcedure.input(z.object({ invoiceId: z.number().int().positive() }))
+    // PUBLIC: selling is public (sell-anytime), so a cashier in sales-only mode must be able to
+    // print/reprint a receipt without unlocking the books. It only reads an existing invoice +
+    // shop name + printer config — the same receipt the customer already holds; no books data leaks.
+    printReceipt: publicProcedure.input(z.object({ invoiceId: z.number().int().positive() }))
       .mutation(async ({ ctx, input }) => {
         const data = invoiceToReceipt(ctx.db, input.invoiceId)
         return { result: await printReceipt(data, readPrinterCfg(ctx.db), deps) }
       }),
+    // testPage/getPrinters stay protected — they live only in the (books-gated) Settings screen.
     testPage: protectedProcedure.mutation(async ({ ctx }) => {
       const shop = readShop(ctx.db)
       const data = { ...TEST_RECEIPT, shopName: shop.name || TEST_RECEIPT.shopName }
@@ -513,7 +535,7 @@ printing: {
 },
 ```
 
-- [ ] **Step 4: Run it — expect PASS.** Run: `npx vitest run tests/main/routers/printing.test.ts && npx tsc --noEmit` — Expected: PASS (4 tests green) and a clean typecheck (the new `printing.*` keys resolve).
+- [ ] **Step 4: Run it — expect PASS.** Run: `npx vitest run tests/main/routers/printing.test.ts && npx tsc -p tsconfig.node.json --noEmit && npx tsc -p tsconfig.web.json --noEmit` — Expected: PASS (4 tests green) and a clean typecheck (the new `printing.*` keys resolve).
 
 - [ ] **Step 5: Commit**: `git add -A && git commit -m "feat: printing router with invoice receipt, test page, printer list"`
 
@@ -523,7 +545,7 @@ printing: {
 
 **Files:**
 - Create: `src/renderer/screens/settings/panels/PrinterPanel.tsx`, `src/renderer/stores/printing.ts`
-- Modify: `src/renderer/app/settings/registry.ts` (append `PrinterPanel` via `registerSettingsPanel`)
+- Modify: `src/renderer/app/settings/index.ts` (append a side-effect `import '../../screens/settings/panels/PrinterPanel'` so the panel's own module-scope `registerSettingsPanel` runs — the `BackupPanel` pattern; do NOT edit `registry.ts`, which holds no registration calls)
 - Test: `tests/renderer/screens/settings/PrinterPanel.test.tsx`
 
 **Interfaces:**
@@ -638,11 +660,19 @@ export function PrinterPanel() {
 }
 ```
 
-Append to `src/renderer/app/settings/registry.ts` (append-only — add the import and one registration call beneath the existing ones):
+Register the panel the way every other panel does — a module-scope call at the BOTTOM of `PrinterPanel.tsx` (the `SettingsPanel` shape is `{ key, titleKey, Component }` — note `titleKey` and capital `Component`, NOT `labelKey`/`component`), with `registerSettingsPanel` imported into the panel file:
 
 ```ts
-import { PrinterPanel } from '../../screens/settings/panels/PrinterPanel'
-registerSettingsPanel({ key: 'printer', labelKey: 'printing.title', component: PrinterPanel })
+// at the top of PrinterPanel.tsx, alongside the other imports:
+import { registerSettingsPanel } from '../../../app/settings/registry'
+// at the bottom of PrinterPanel.tsx, after the component:
+registerSettingsPanel({ key: 'printer', titleKey: 'printing.title', Component: PrinterPanel })
+```
+
+Then append ONE side-effect import to `src/renderer/app/settings/index.ts` (append-only — this is what actually runs the registration; editing `registry.ts` would not, and would create a registry→panel cycle):
+
+```ts
+import '../../screens/settings/panels/PrinterPanel'
 ```
 
 - [ ] **Step 4: Run it — expect PASS.** Run: `npx vitest run tests/renderer/screens/settings/PrinterPanel.test.tsx` — Expected: PASS (2 tests green).
@@ -654,14 +684,14 @@ registerSettingsPanel({ key: 'printer', labelKey: 'printing.title', component: P
 ### Task V4.2.1: Design pass — activation / trial / clock screen (UNDRAWN — do this FIRST)
 
 **Files:**
-- Create: `docs/superpowers/plans/contracts/design-activation.md` (the agreed visual spec for the activation/trial/clock screen, gated by `design/SKILL.md`)
+- Create: `docs/superpowers/plans/contracts/design-activation.md` (the agreed visual spec for the activation/trial/clock screen, gated by `docs/DESIGN.md` + the `impeccable` skill)
 - Test: (design-review gate, no automated test)
 
 **Interfaces:**
-- Consumes: `design/SKILL.md` adherence rules; the tokens and components from Plan 0 (`Button`, `Input`, `Badge`, `EmptyState`); the brand wordmark chip variant.
+- Consumes: the adherence rules in `docs/DESIGN.md` + `.impeccable/design.json` (the legacy `design/SKILL.md` was removed 2026-06-28); the tokens and components from Plan 0 (`Button`, `Input`, `Badge`, `EmptyState`); the brand wordmark chip variant.
 - Produces: a written, adherence-passing visual spec the implementer (V4.2.4) builds against — covering three states: (a) trial countdown, (b) activation (device code + QR + paste/import), (c) clock-rollback notice. Read-only enforcement reuses the existing sale-only lock visual and needs no new design.
 
-- [ ] **Step 1: Load the design skill and the adherence rules.** Run the `frontend-design:frontend-design` (and/or `impeccable`) skill and read `design/SKILL.md` + `design/_adherence.oxlintrc.json`. Note the hard rules: semantic tokens only, the three colour meanings, icons always paired with an Arabic label, no gradients/blur/bounce, one-sentence + one-CTA empty states, radii never pill-shaped on containers, money in Latin tabular figures.
+- [ ] **Step 1: Load the design skill and the adherence rules.** Run the `frontend-design:frontend-design` (and/or `impeccable`) skill and read `docs/DESIGN.md` + its machine-readable sidecar `.impeccable/design.json` (these replaced the removed `design/SKILL.md` + `design/_adherence.oxlintrc.json` on 2026-06-28); cross-check token names against `src/renderer/styles/tokens/`. Note the hard rules: semantic tokens only, the three colour meanings, icons always paired with an Arabic label, no gradients/blur/bounce, one-sentence + one-CTA empty states, radii never pill-shaped on containers, money in Latin tabular figures.
 
 - [ ] **Step 2: Draft the three-state spec.** Write `docs/superpowers/plans/contracts/design-activation.md` describing, for each state, the layout (single centered card on `--surface-brand` like the lock screen; chip wordmark at top), the copy (Egyptian colloquial, blame-free), the components used, and the exact tokens. Required content per state:
   - **Trial countdown:** a calm card, brand wordmark chip, headline `"تجربتك لسه شغالة"`, a day-count line via a `Badge` (tone `brand` while >5 days, `warn` at ≤5, `danger` on the last day), one primary CTA `"فعّل البرنامج"` opening the activation state. No alarm styling.
@@ -821,17 +851,17 @@ export function verifyLicense(signed: SignedLicense, currentFingerprint: string,
 
 **Files:**
 - Create: `src/main/services/license/store.ts`
-- Modify: `src/main/services/license/index.ts` (Plan 1 owns this file and its `licenseRouter`; Plan 4 EXTENDS the existing router in place — appends `status()`/`deviceCode()`/`activate()` to the SAME `router({...})` and threads the new deps into `makeLicenseRouter`'s `LicenseDeps`). **Do NOT create `src/main/routers/license.ts`. Do NOT touch the barrel — Plan 1 already registered `license` once.** `src/renderer/i18n/ar.ts` (append `license.*`).
+- Modify: `src/main/services/license/index.ts` (Plan 1 owns this file. **Reality check:** it is NOT a `makeLicenseRouter(deps)` factory — it is a plain `export const licenseRouter = router({ trialState })`, with a module-level `SIGNED` store swapped for tests via `__setSignedStore`, and `now`/`TRIAL_DAYS` are NOT injectable (imported / hardcoded). Plan 4 EXTENDS the existing const router in place — appends `status()`/`deviceCode()`/`activate()` to the SAME `router({...})` — and injects the new license-verify deps via a NEW module-level setter `__setLicenseDeps(...)` that mirrors the existing `__setSignedStore`. There is no `LicenseDeps` type to widen.) **Do NOT create `src/main/routers/license.ts`. Do NOT touch the barrel — Plan 1 already registered `license` once (it imports the const, not a factory).** `src/renderer/i18n/ar.ts` (MERGE into the existing `license:` block — see below).
 - Test: `tests/main/services/license/store.test.ts`, `tests/main/services/license/router.test.ts`
 
 **Boundary / ownership (read-only enforcement):** The read-only-mode ENFORCEMENT test — that selling stops while viewing/reports/export/backup stay open once the trial expires — belongs to **Plan 1 V1.5** (the trial seam that authors `trialState()`/`TrialState` and wires `useAppStore.readOnly`). Plan 4 verifies only the license **status()/activation transitions** (trial → active on a valid file; trial → readonly when the trial is over and no license is stored). This split is explicit so neither plan duplicates the other's coverage.
 
 **Interfaces:**
-- Consumes (Plan 0): `router`, `publicProcedure` from `src/main/trpc/router.ts`; `appError`; `Ctx`; `appMeta` table from schema; `now` from `src/main/lib/time.ts`. Consumes `deriveFingerprint`/`FingerprintDeps` (V4.2.2) and `verifyLicense`/`SignedLicense` (V4.2.2).
-- Consumes (Plan 1, frozen seam — `src/main/services/license/index.ts`): the EXISTING `makeLicenseRouter(deps)` and its `licenseRouter` registered once on the barrel; `trialState() → TrialState` already on the router with `TrialState = { firstRunAt: number; daysLeft: number; expired: boolean; clockRolledBack: boolean; readOnly: boolean }` (Plan 1's SUPERSET shape — Plan 4 keeps it verbatim, does not narrow it); `firstRunAt = max(db, signedStore)` (the signedStore-backed first-run that makes `useAppStore.readOnly` work). Plan 4 does NOT run a parallel `computeTrial`.
+- Consumes (Plan 0): `router`, `publicProcedure` from `src/main/trpc/trpc.ts` (the primitives base — sub-routers import from there, not the barrel); `z` from `zod`; `appError`; `Ctx`; `appMeta` table from schema; `now` from `src/main/lib/time.ts`. Consumes `deriveFingerprint`/`FingerprintDeps` (V4.2.2) and `verifyLicense`/`SignedLicense` (V4.2.2).
+- Consumes (Plan 1, frozen seam — `src/main/services/license/index.ts`): the EXISTING `licenseRouter` **const** (a plain `router({ trialState })` — **no** `makeLicenseRouter` factory, **no** `LicenseDeps` type; the signed-store is the module-level `SIGNED` swapped by `__setSignedStore(store)`, and `now`/`TRIAL_DAYS` are non-injectable), registered once on the barrel; the pure helper `trialState(db, nowMs, signedStore) → TrialState` from `./trial` with `TrialState = { firstRunAt: number; daysLeft: number; expired: boolean; clockRolledBack: boolean; readOnly: boolean }` (Plan 1's SUPERSET shape — Plan 4 keeps it verbatim, does not narrow it); `recordFirstRun`; `firstRunAt = max(db, signedStore)` (the signedStore-backed first-run that makes `useAppStore.readOnly` work). Plan 4 does NOT run a parallel `computeTrial` — `status()` calls the SAME `trialState(ctx.db, now(), SIGNED)`.
 - Produces:
   - `store.ts`: `type LicenseStore = { read: () => SignedLicense | null; write: (l: SignedLicense) => void; clear: () => void }`; `makeMemoryStore(): LicenseStore` (test impl); `makeSafeStorageStore(filePath: string): LicenseStore` (encrypts via `safeStorage.encryptString`/`decryptString`, persists to disk).
-  - extension of `index.ts`: Plan 4 widens Plan 1's `LicenseDeps` to additionally carry `{ store: LicenseStore; fingerprint: () => string; verifyKeyPem: string }` (the trial-state deps `{ now, trialDays, signedStore, … }` stay Plan 1's), and appends to the SAME router: `status() → LicenseStatus` (public), `deviceCode() → { code: string }` (public), `activate({ licenseFile: string }) → { result: 'ok' }` (public — verifies and stores). `type LicenseStatus = { activated: boolean; mode: 'active' | 'trial' | 'readonly'; fingerprint: string; expiresAt: number | null }`. These are public, NOT protected (the owner must reach activation before unlocking the books).
+  - extension of `index.ts`: Plan 4 adds `type LicenseVerifyDeps = { store: LicenseStore; fingerprint: () => string; verifyKeyPem: string }`, a module-level holder, and a NEW setter `__setLicenseDeps(deps)` (mirrors `__setSignedStore`; production wires it once at app startup) — there is no factory param to widen. It adds `type LicenseStatus = { activated: boolean; mode: 'active' | 'trial' | 'readonly'; fingerprint: string; expiresAt: number | null }` and appends to the SAME const router: `status() → LicenseStatus` (public), `deviceCode() → { code: string }` (public), `activate({ licenseFile: string }) → { result: 'ok' }` (public — verifies and stores). These are public, NOT protected (the owner must reach activation before unlocking the books).
 
 `status().mode` is **DERIVED from the existing `trialState()`**, not from a second trial computation: read `trialState()`; if a stored license verifies → `mode='active'`; else if `trialState().readOnly` (or `expired`) → `mode='readonly'`; else → `mode='trial'`. `status()` adds the license dimension (activated/fingerprint/expiresAt) on top of the trial dimension Plan 1 already owns.
 
@@ -865,7 +895,10 @@ import { openDb, runMigrations } from '../../../../src/main/db/client'
 import { seed } from '../../../../src/main/db/seed'
 import { appMeta } from '../../../../src/main/db/schema'
 import { router } from '../../../../src/main/trpc/router'
-import { makeLicenseRouter } from '../../../../src/main/services/license'
+// licenseRouter is Plan 1's EXISTING const router (trialState only). Plan 4 appends status/deviceCode/
+// activate IN PLACE. There is NO makeLicenseRouter factory — license-verify deps are injected via the
+// module setter __setLicenseDeps, exactly like Plan 1's __setSignedStore for the trial store.
+import { licenseRouter, __setLicenseDeps, __setSignedStore } from '../../../../src/main/services/license'
 import { makeMemoryStore } from '../../../../src/main/services/license/store'
 import type { LicensePayload } from '../../../../src/main/services/license/verify'
 
@@ -884,23 +917,26 @@ let db: ReturnType<typeof openDb>
 function setMeta(key: string, value: string) {
   db.insert(appMeta).values({ key, value }).onConflictDoUpdate({ target: appMeta.key, set: { value } }).run()
 }
-// makeLicenseRouter is Plan 1's factory, widened by Plan 4 to take the license-verify deps
-// alongside Plan 1's trial deps. signedStore is Plan 1's tamper-resistant first-run source.
-function caller(store = makeMemoryStore(), now = () => 10 * DAY) {
-  const r = router({ license: makeLicenseRouter({ store, fingerprint: () => FP, verifyKeyPem, now, trialDays: 30, signedStore: { readFirstRunAt: () => null } }) })
-  return r.createCaller({ db, token: null })
-}
+// The router is now-NON-injectable (it uses the real now()=Date.now()), so anchor first_run_at
+// RELATIVE to Date.now() instead of freezing time — this matches the production router exactly.
+const caller = () => router({ license: licenseRouter }).createCaller({ db, token: null })
 
-beforeEach(() => { db = openDb(':memory:'); runMigrations(db); seed(db) })
+beforeEach(() => {
+  db = openDb(':memory:'); runMigrations(db); seed(db)
+  // fresh in-memory signed-store per test so a prior test's first_run_at can't leak across cases
+  const sig: Record<string, string> = {}
+  __setSignedStore({ get: (k) => sig[k] ?? null, set: (k, v) => { sig[k] = v } })
+})
 
 it('returns a device code derived from the fingerprint', async () => {
+  __setLicenseDeps({ store: makeMemoryStore(), fingerprint: () => FP, verifyKeyPem })
   const out = await caller().license.deviceCode()
-  expect(out.code).toContain('device-fp'.slice(0, 6))
+  expect(out.code).toContain(FP.slice(0, 6).toUpperCase()) // code is upper-cased
 })
 
 it('reports trial mode and derives status().mode from trialState()', async () => {
-  setMeta('first_run_at', String(5 * DAY))
-  setMeta('last_seen_at', String(10 * DAY))
+  __setLicenseDeps({ store: makeMemoryStore(), fingerprint: () => FP, verifyKeyPem })
+  setMeta('first_run_at', String(Date.now() - 5 * DAY)) // 5 days into the 30-day trial
   const c = caller()
   const out = await c.license.status()
   expect(out.mode).toBe('trial')
@@ -912,32 +948,34 @@ it('reports trial mode and derives status().mode from trialState()', async () =>
 })
 
 it('drops to readonly when the trial is over (trialState.readOnly) and no license is stored', async () => {
-  setMeta('first_run_at', String(0))
-  setMeta('last_seen_at', String(40 * DAY))
-  const c = caller(makeMemoryStore(), () => 40 * DAY)
+  __setLicenseDeps({ store: makeMemoryStore(), fingerprint: () => FP, verifyKeyPem })
+  setMeta('first_run_at', String(Date.now() - 40 * DAY)) // past the 30-day trial
+  const c = caller()
   expect((await c.license.trialState()).readOnly).toBe(true)
   expect((await c.license.status()).mode).toBe('readonly') // derived, not re-computed
 })
 
 it('activates with a valid signed license and then reports active', async () => {
   const store = makeMemoryStore()
+  __setLicenseDeps({ store, fingerprint: () => FP, verifyKeyPem })
   const file = signLicenseFile({ fingerprint: FP, expiresAt: null, licenseId: 'L1', issuedAt: 0 })
-  const c = caller(store)
+  const c = caller()
   const r = await c.license.activate({ licenseFile: file })
   expect(r.result).toBe('ok')
   expect((await c.license.status()).mode).toBe('active')
 })
 
 it('rejects activation of a license bound to a different device', async () => {
+  __setLicenseDeps({ store: makeMemoryStore(), fingerprint: () => FP, verifyKeyPem })
   const file = signLicenseFile({ fingerprint: 'WRONG', expiresAt: null, licenseId: 'L1', issuedAt: 0 })
   await expect(caller().license.activate({ licenseFile: file })).rejects.toThrow()
 })
 
 it('clearing a stored license drops status() back to trial (transfer-by-clear)', async () => {
-  setMeta('first_run_at', String(5 * DAY))
-  setMeta('last_seen_at', String(10 * DAY))
   const store = makeMemoryStore()
-  const c = caller(store)
+  __setLicenseDeps({ store, fingerprint: () => FP, verifyKeyPem })
+  setMeta('first_run_at', String(Date.now() - 5 * DAY))
+  const c = caller()
   await c.license.activate({ licenseFile: signLicenseFile({ fingerprint: FP, expiresAt: null, licenseId: 'L1', issuedAt: 0 }) })
   expect((await c.license.status()).mode).toBe('active')
   store.clear()
@@ -995,85 +1033,106 @@ export function makeSafeStorageStore(filePath: string): LicenseStore {
 }
 ```
 
-EXTEND Plan 1's `src/main/services/license/index.ts` **in place** — do NOT create `src/main/routers/license.ts`. Plan 1 already defines `makeLicenseRouter(deps)` (with `trialState()` and `TrialState = { firstRunAt; daysLeft; expired; clockRolledBack; readOnly }`) and registers `license` on the barrel once. Plan 4's edit is purely additive: widen Plan 1's `LicenseDeps` with the three license-verify deps, add the `LicenseStatus` type, and append three procedures to the SAME `router({ ... })`. The trial-state computation is Plan 1's `trialState()` — `status()` only DERIVES `mode` from it (never re-computes the trial, never reads `app_meta` itself).
+EXTEND Plan 1's `src/main/services/license/index.ts` **in place** — do NOT create `src/main/routers/license.ts`. The real file is a plain `export const licenseRouter = router({ trialState })` (no factory) with a module-level `SIGNED` store and `__setSignedStore`, importing `now` from `lib/time` and `trialState`/`recordFirstRun` from `./trial`. Plan 4's edit is purely additive: add a `LicenseVerifyDeps` holder + `__setLicenseDeps` setter (mirroring `__setSignedStore`), add the `LicenseStatus` type, and append three procedures to the SAME `router({ ... })`. The trial-state computation is Plan 1's pure `trialState(db, nowMs, signedStore)` — `status()` calls it with `now()`/`SIGNED` and only DERIVES `mode` from the result (never re-computes the trial, never reads `app_meta` itself).
 
 ```ts
-// src/main/services/license/index.ts — Plan 4 ADDITIVE edit (Plan 1 owns the file)
-// (1) widen the existing deps type — append, do not redefine the trial-state fields:
-//     export type LicenseDeps = {
-//       // ...Plan 1's trial deps (now, trialDays, signedStore, ...) stay verbatim...
-//       store: LicenseStore
-//       fingerprint: () => string
-//       verifyKeyPem: string
-//     }
+// src/main/services/license/index.ts — Plan 4 ADDITIVE edit (Plan 1 owns the trialState part).
+// The real file is a plain const router with a module-level signed store + __setSignedStore — NOT a
+// factory. Plan 4 mirrors that pattern: a module-level license-verify deps holder + __setLicenseDeps.
 import { z } from 'zod'
-import { publicProcedure } from '../../trpc/trpc'
+import { router, publicProcedure } from '../../trpc/trpc'
 import { appError } from '../../trpc/errors'
+import { trialState, recordFirstRun, type SignedStore } from './trial'
+import { now } from '../../lib/time'
 import { verifyLicense, type SignedLicense } from './verify'
 import type { LicenseStore } from './store'
 
+// ── Plan 1 (unchanged) ───────────────────────────────────────────────
+const memSigned: Record<string, string> = {}
+let SIGNED: SignedStore = { get: (k) => memSigned[k] ?? null, set: (k, v) => { memSigned[k] = v } }
+export function __setSignedStore(s: SignedStore): void { SIGNED = s }
+
+// ── Plan 4 additions ─────────────────────────────────────────────────
+export type LicenseVerifyDeps = { store: LicenseStore; fingerprint: () => string; verifyKeyPem: string }
 export type LicenseStatus = { activated: boolean; mode: 'active' | 'trial' | 'readonly'; fingerprint: string; expiresAt: number | null }
+let LICENSE: LicenseVerifyDeps | null = null
+export function __setLicenseDeps(d: LicenseVerifyDeps): void { LICENSE = d } // wired once at app startup
+function lic(): LicenseVerifyDeps {
+  if (!LICENSE) throw new Error('license deps not wired')
+  return LICENSE
+}
 
-// (2) inside the SAME makeLicenseRouter(deps) body, append to the existing router({ ... }) —
-//     trialState() is ALREADY there (Plan 1); these three are Plan 4's appends:
-
-//   deviceCode: publicProcedure.query(() => {
-//     const fp = deps.fingerprint()
-//     return { code: `${fp.slice(0, 6)}-${fp.slice(6, 12)}-${fp.slice(12, 18)}`.toUpperCase() }
-//   }),
-
-//   status: publicProcedure.query(({ ctx }): LicenseStatus => {
-//     const fp = deps.fingerprint()
-//     const stored = deps.store.read()
-//     if (stored) {
-//       const v = verifyLicense(stored, fp, deps.verifyKeyPem, deps.now())
-//       if (v.valid) return { activated: true, mode: 'active', fingerprint: fp, expiresAt: v.payload.expiresAt }
-//     }
-//     // DERIVE mode from Plan 1's trialState — no parallel computeTrial, no app_meta read here:
-//     const trial = trialStateFor(ctx)               // the same helper trialState() calls
-//     const mode = trial.readOnly || trial.expired ? 'readonly' : 'trial'
-//     return { activated: false, mode, fingerprint: fp, expiresAt: null }
-//   }),
-
-//   activate: publicProcedure.input(z.object({ licenseFile: z.string().min(1) })).mutation(({ input }) => {
-//     let signed: SignedLicense
-//     try { signed = JSON.parse(input.licenseFile) } catch { throw appError('VALIDATION', 'license.malformed') }
-//     const v = verifyLicense(signed, deps.fingerprint(), deps.verifyKeyPem, deps.now())
-//     if (!v.valid) {
-//       const key = v.reason === 'fingerprint' ? 'license.wrongDevice'
-//         : v.reason === 'expired' ? 'license.expired' : 'license.invalid'
-//       throw appError('VALIDATION', key)
-//     }
-//     deps.store.write(signed)
-//     return { result: 'ok' as const }
-//   }),
+export const licenseRouter = router({
+  // Plan 1 (unchanged):
+  trialState: publicProcedure.query(({ ctx }) => {
+    const t = now()
+    recordFirstRun(ctx.db, t, SIGNED)
+    return trialState(ctx.db, t, SIGNED)
+  }),
+  // Plan 4 appends to the SAME router:
+  deviceCode: publicProcedure.query(() => {
+    const fp = lic().fingerprint()
+    return { code: `${fp.slice(0, 6)}-${fp.slice(6, 12)}-${fp.slice(12, 18)}`.toUpperCase() }
+  }),
+  status: publicProcedure.query(({ ctx }): LicenseStatus => {
+    const d = lic()
+    const fp = d.fingerprint()
+    const t = now()
+    const stored = d.store.read()
+    if (stored) {
+      const v = verifyLicense(stored, fp, d.verifyKeyPem, t)
+      if (v.valid) return { activated: true, mode: 'active', fingerprint: fp, expiresAt: v.payload.expiresAt }
+    }
+    // DERIVE mode from Plan 1's trialState (readOnly already folds in expired || clockRolledBack):
+    const trial = trialState(ctx.db, t, SIGNED)
+    return { activated: false, mode: trial.readOnly ? 'readonly' : 'trial', fingerprint: fp, expiresAt: null }
+  }),
+  activate: publicProcedure.input(z.object({ licenseFile: z.string().min(1) })).mutation(({ input }) => {
+    const d = lic()
+    let signed: SignedLicense
+    try { signed = JSON.parse(input.licenseFile) } catch { throw appError('VALIDATION', 'license.malformed') }
+    const v = verifyLicense(signed, d.fingerprint(), d.verifyKeyPem, now())
+    if (!v.valid) {
+      const key = v.reason === 'fingerprint' ? 'license.wrongDevice'
+        : v.reason === 'expired' ? 'license.expired' : 'license.invalid'
+      throw appError('VALIDATION', key)
+    }
+    d.store.write(signed)
+    return { result: 'ok' as const }
+  }),
+})
 ```
 
 **Transfer is NOT a new public procedure.** The frozen manifest fixes license at exactly `status`/`deviceCode`/`activate`/`trialState` — Plan 4 invents no `deactivate`/`clear` procedure. The transfer button (V4.2.4) is a **concrete documented "import a reissued license file" flow wired to `activate`**: tapping it opens the same paste/import area the activation screen uses, so the owner who received a reissued node-locked file (re-bound to the new fingerprint by the external Keygen step, spec §14) imports it and `activate` re-binds the install. The store's `clear()` exists (used by the router-test transfer-by-clear case and by `activate`-overwrite) but is not exposed as IPC. This is a real action against the frozen surface, not a no-op button.
 
-The barrel is NOT touched (Plan 1 registered `license` once). Plan 1's existing barrel wiring of `makeLicenseRouter({ ... })` gains the three license deps. The fingerprint source wires a **real** MAC/volume fallback (not hardcoded empty arrays):
+The barrel is NOT touched (Plan 1 imports the `licenseRouter` const once). Instead, the license-verify deps are wired ONCE at app startup in `src/main/index.ts` by calling `__setLicenseDeps(...)` (mirroring how the production signed-store would be wired via `__setSignedStore`). The fingerprint source wires a **real** MAC/volume fallback (not hardcoded empty arrays):
 
 ```ts
-// in Plan 1's barrel wiring of makeLicenseRouter (Plan 4 supplies the three extra deps):
+// in src/main/index.ts at startup (after openDb, before windows open):
 //   import { networkInterfaces } from 'os'
-//   import { makeSafeStorageStore } from '../services/license/store'
-//   import { deriveFingerprint } from '../services/license/fingerprint'
-//   store: makeSafeStorageStore(/* userData/license.bin */),
-//   fingerprint: () => deriveFingerprint({
-//     machineId: () => require('node-machine-id').machineIdSync(true),
-//     macAddresses: () => Object.values(networkInterfaces()).flat()
-//       .filter((n): n is NonNullable<typeof n> => !!n && !n.internal).map((n) => n.mac).filter((m) => m && m !== '00:00:00:00:00:00'),
-//     volumeSerial: () => readVolumeSerial(),   // real provider (see fingerprint note below)
-//   }),
-//   verifyKeyPem: LICENSE_VERIFY_KEY_PEM,
+//   import { __setLicenseDeps } from './services/license'
+//   import { makeSafeStorageStore } from './services/license/store'
+//   import { deriveFingerprint } from './services/license/fingerprint'
+//   __setLicenseDeps({
+//     store: makeSafeStorageStore(/* userData/license.bin */),
+//     fingerprint: () => deriveFingerprint({
+//       machineId: () => require('node-machine-id').machineIdSync(true),
+//       macAddresses: () => Object.values(networkInterfaces()).flat()
+//         .filter((n): n is NonNullable<typeof n> => !!n && !n.internal).map((n) => n.mac).filter((m) => m && m !== '00:00:00:00:00:00'),
+//       volumeSerial: () => readVolumeSerial(),   // real provider (see fingerprint note below)
+//     }),
+//     verifyKeyPem: LICENSE_VERIFY_KEY_PEM,
+//   })
 ```
 
 **Fingerprint fallback policy (explicit):** `machineId` (node-machine-id) is the PRIMARY and, in v1, the sole source that drives a non-empty fingerprint — the MAC/volume material is consumed ONLY in `deriveFingerprint`'s fallback branch (machineId empty/throws). `macAddresses` is wired to a real `os.networkInterfaces()` reader; `volumeSerial` is wired to a real provider (Windows `vol`/WMIC serial on win32, blank elsewhere). If a real volume-serial provider is unavailable on a target platform it returns `''` and the MAC list alone carries the fallback — this inertness is intentional and documented, not an accidental hardcoded empty.
 
-Append to `src/renderer/i18n/ar.ts` (append-only):
+MERGE into the **existing** `license:` block in `src/renderer/i18n/ar.ts` — it already holds `readOnly` and `trialDaysLeft` (consumed by `Shell.tsx`/the read-only banner), so add the new keys INTO that object. Do NOT re-open a second `license:` key: a duplicate object literal is a TS/lint error and would silently drop the existing keys.
 
 ```ts
 license: {
+  readOnly: '/* KEEP the existing value */',     // already present — Shell.tsx depends on it
+  trialDaysLeft: '/* KEEP the existing value */', // already present
   title: 'الترخيص',
   trialTitle: 'تجربتك لسه شغالة',
   daysLeft: 'فاضل {n} يوم',
@@ -1099,7 +1158,7 @@ license: {
 
 The `transfer`/`reissueHint` keys label the concrete "import a reissued license file" action below (V4.2.4) — wired to `activate`, not a no-op. (The `transferConfirm`/`transferDone` keys remain available for a future deactivate-confirm copy but are not wired to any IPC in v1, since the frozen manifest exposes no `deactivate` procedure.)
 
-- [ ] **Step 5: Run them — expect PASS.** Run: `npx vitest run tests/main/services/license/store.test.ts tests/main/services/license/router.test.ts && npx tsc --noEmit` — Expected: PASS (7 tests green) and a clean typecheck. The `license` barrel registration is unchanged (Plan 1's single registration); only `makeLicenseRouter`'s body and deps grew.
+- [ ] **Step 5: Run them — expect PASS.** Run: `npx vitest run tests/main/services/license/store.test.ts tests/main/services/license/router.test.ts && npx tsc -p tsconfig.node.json --noEmit && npx tsc -p tsconfig.web.json --noEmit` — Expected: PASS (7 tests green) and a clean typecheck. The `license` barrel registration is unchanged (Plan 1's single registration of the `licenseRouter` const); only the const's body grew (three appended procedures + the `__setLicenseDeps` module seam).
 
 - [ ] **Step 6: Commit**: `git add -A && git commit -m "feat: license store, activation, and device-code on the unified license router"`
 
@@ -1109,7 +1168,7 @@ The `transfer`/`reissueHint` keys label the concrete "import a reissued license 
 
 **Files:**
 - Create: `src/renderer/screens/activation/ActivationScreen.tsx`, `src/renderer/screens/settings/panels/LicensePanel.tsx`, `src/renderer/stores/license.ts`
-- Modify: `src/renderer/app/settings/registry.ts` (append `LicensePanel`)
+- Modify: `src/renderer/app/settings/index.ts` (side-effect import so `LicensePanel` self-registers — the `BackupPanel` pattern, NOT `registry.ts`); `src/renderer/app/Shell.tsx` (MOUNT `ActivationScreen` full-screen ahead of the lock gate — Step 4 below; without this the screen is dead code)
 - Test: `tests/renderer/screens/activation/ActivationScreen.test.tsx`
 
 **Interfaces:**
@@ -1292,16 +1351,48 @@ export function LicensePanel() {
 }
 ```
 
-Append to `src/renderer/app/settings/registry.ts` (append-only):
+Register the panel via the established pattern — a module-scope call at the BOTTOM of `LicensePanel.tsx` (shape `{ key, titleKey, Component }` — note `titleKey`/`Component`, NOT `labelKey`/`component`), then a side-effect import in `src/renderer/app/settings/index.ts`:
 
 ```ts
-import { LicensePanel } from '../../screens/settings/panels/LicensePanel'
-registerSettingsPanel({ key: 'license', labelKey: 'license.title', component: LicensePanel })
+// bottom of LicensePanel.tsx (with `import { registerSettingsPanel } from '../../../app/settings/registry'` up top):
+registerSettingsPanel({ key: 'license', titleKey: 'license.title', Component: LicensePanel })
+// append to src/renderer/app/settings/index.ts (this is what runs the registration):
+import '../../screens/settings/panels/LicensePanel'
 ```
 
-- [ ] **Step 4: Run it — expect PASS.** Run: `npx vitest run tests/renderer/screens/activation/ActivationScreen.test.tsx` — Expected: PASS (3 tests green, including the LicensePanel transfer-reveals-import-then-activate flow).
+- [ ] **Step 4: Wire `ActivationScreen` into the boot/shell gate.** Without this the screen is dead code — `Shell.tsx` currently branches only on `lockState` (PIN), with no concept of license mode. In `src/renderer/app/Shell.tsx`, fetch `license.status()` alongside the existing `trialState()` mount effect and render `ActivationScreen` full-screen AHEAD of the lock gate when the license is unusable:
 
-- [ ] **Step 5: Commit**: `git add -A && git commit -m "feat: activation screen and license settings panel"`
+```tsx
+// in Shell(), alongside the existing trialState effect:
+const [licenseMode, setLicenseMode] = React.useState<'active' | 'trial' | 'readonly' | null>(null)
+React.useEffect(() => {
+  let cancelled = false
+  ;(async () => {
+    try {
+      const client = makeTrpcClient()
+      const s = await client.license.status.query()
+      // license OVERRIDES the raw trial: a valid license must NOT be read-only even past day 30.
+      if (!cancelled) { setLicenseMode(s.mode); setReadOnly(s.mode === 'readonly') }
+    } catch { /* IPC bridge unavailable in test/jsdom */ }
+  })()
+  return () => { cancelled = true }
+}, [setReadOnly])
+
+// gate BEFORE the lock gate — an unusable license blocks even the PIN screen:
+if (licenseMode === 'readonly') {
+  return <div dir="rtl"><ActivationScreen /></div>
+}
+```
+
+This also corrects a latent bug: `setReadOnly` must track `license.status().mode === 'readonly'` (which already returns `'active'` for a valid stored license), NOT the raw `trialState().readOnly` the current Shell effect uses — otherwise an activated owner past day 30 would be wrongly blocked from selling. Keep the trial-countdown sub-state of `ActivationScreen` reachable from `LicensePanel`/an in-app affordance (it is NOT a boot gate during an active trial).
+
+**Clock-rollback wiring (otherwise the clock-rollback sub-state is unreachable).** `trialState().clockRolledBack` only goes true if `app_meta.last_seen_at` is being written — but Plan 1's `tickLastSeen()` is currently called from no entry point, so the flag is always `false` in the built app. For the V4.2.1/V4.2.4 clock-rollback notice to ever fire, add a `tickLastSeen(db, now())` call at app startup and on a periodic timer in `src/main/index.ts` (and have the shell render `ActivationScreen` when `trialState().clockRolledBack` is true, alongside the `readonly` branch).
+
+**Error-envelope robustness.** `activate()` rejections are translated via `e?.data?.app?.messageKey` (`license.wrongDevice`/`expired`/`malformed`/`invalid`). A still-open tRPC-v11 ipc-shim quirk (CLAUDE.md "Known issue") can strip the `data.app` envelope from ERROR responses in the **built** app, so the specific reason may be lost. The `?? 'license.invalid'` fallback already prevents a crash; for accurate messaging, prefer keying off the surviving standard tRPC error `code` + `err.message` (as the auth-fix did) rather than depending on `data.app.messageKey` surviving the transport.
+
+- [ ] **Step 5: Run it — expect PASS.** Run: `npx vitest run tests/renderer/screens/activation/ActivationScreen.test.tsx` — Expected: PASS (3 tests green, including the LicensePanel transfer-reveals-import-then-activate flow).
+
+- [ ] **Step 6: Commit**: `git add -A && git commit -m "feat: activation screen and license settings panel"`
 
 ---
 
@@ -1317,7 +1408,7 @@ registerSettingsPanel({ key: 'license', labelKey: 'license.title', component: Li
   - `type UpdaterStatus = { state: 'idle' | 'checking' | 'available' | 'downloading' | 'downloaded' | 'error'; version?: string; progress?: number; error?: string }`;
   - `type UpdaterDeps = { electronCheck: () => Promise<{ version: string } | null>; download: (onProgress: (pct: number) => void) => Promise<void>; quitAndInstall: () => void; snapshotNow: () => Promise<{ path: string }>; restoreSnapshot: (path: string) => Promise<void>; persistPendingSnapshot: (path: string) => void }` — `snapshotNow`/`restoreSnapshot` BIND Plan 1's two-arg engine fns at the wiring site (`snapshotNow = async () => ({ path: takeSnapshot(db, genPreUpdatePath()).path })`, `restoreSnapshot = (p) => restoreSnapshot(livePath, p)`); `persistPendingSnapshot` writes `app_meta.pending_update_snapshot` (wiring site supplies an `upsertAppMeta`-backed fn).
   - `createUpdater(deps: UpdaterDeps)` returning `{ getStatus(): UpdaterStatus; check(): Promise<UpdaterStatus>; downloadUpdate(): Promise<UpdaterStatus>; installNow(): Promise<{ ok: boolean }>; startSchedule(intervalMs: number): () => void }`. `installNow` ALWAYS snapshots first (if the snapshot throws, the install is refused — `{ ok: false }`); on success it **persists the snapshot path via `persistPendingSnapshot`** (so the next launch can find it after the process exits) and then calls `quitAndInstall`.
-  - `runPostUpdateMigration(db, snapshotPath: string, deps: { restoreSnapshot: (path: string) => Promise<void>; migrate: (db: BetterSQLite3Database<any>) => void }): Promise<{ ok: boolean; rolledBack: boolean }>` — takes an **injectable** `migrate` fn (defaulting at the wiring site to `runMigrations`), runs it inside `db.transaction(...)`; on a migration throw it calls `restoreSnapshot(snapshotPath)` and returns `{ ok: false, rolledBack: true }`. If `restoreSnapshot` ITSELF throws, the error surfaces (recovery-of-recovery is not swallowed). The **host launch flow** reads `app_meta.pending_update_snapshot`, calls this with that path when present, and **deletes the key after the result (success OR rollback)** so a snapshot is consumed exactly once.
+  - `runPostUpdateMigration(db, snapshotPath: string, deps: { restoreSnapshot: (path: string) => Promise<void>; migrate: (db: BetterSQLite3Database<any>) => void }): Promise<{ ok: boolean; rolledBack: boolean }>` — takes an **injectable** `migrate` fn (defaulting at the wiring site to `runMigrations`), runs it directly — it does NOT re-wrap in `db.transaction(...)`, because the default `runMigrations`/drizzle `migrate()` already opens its own per-file transaction and better-sqlite3 forbids nested BEGIN (the rollback guarantee is the file-level snapshot restore, not a SQL txn); on a migration throw it calls `restoreSnapshot(snapshotPath)` and returns `{ ok: false, rolledBack: true }`. If `restoreSnapshot` ITSELF throws, the error surfaces (recovery-of-recovery is not swallowed). The **host launch flow** reads `app_meta.pending_update_snapshot`, calls this with that path when present, and **deletes the key after the result (success OR rollback)** so a snapshot is consumed exactly once.
 
 - [ ] **Step 1: Write the failing test**
 
@@ -1508,8 +1599,10 @@ export async function runPostUpdateMigration(
   deps: { restoreSnapshot: (path: string) => Promise<void>; migrate: (db: BetterSQLite3Database<any>) => void },
 ): Promise<{ ok: boolean; rolledBack: boolean }> {
   try {
-    // the migration runs inside a single transaction so a mid-failure leaves no partial schema
-    db.transaction(() => { deps.migrate(db) })
+    // Do NOT wrap in db.transaction(): the real `migrate` (drizzle's migrate()) already opens its OWN
+    // per-file transaction, and better-sqlite3 forbids a nested BEGIN — wrapping would throw even on a
+    // GOOD migration. The rollback guarantee here is the file-level snapshot restore below, not a SQL txn.
+    deps.migrate(db)
     return { ok: true, rolledBack: false }
   } catch {
     // restore the pre-update snapshot; if recovery ITSELF throws, let it surface (do not swallow)
@@ -1533,7 +1626,8 @@ The default `migrate` is `runMigrations` — supplied at the wiring site (`runPo
 
 **Files:**
 - Create: `src/main/routers/updater.ts`, `src/renderer/screens/settings/panels/UpdatePanel.tsx`, `src/renderer/stores/updater.ts`
-- Modify: `src/main/trpc/router.ts` (append `updater`), `src/renderer/i18n/ar.ts` (append `updater.*`), `src/renderer/app/settings/registry.ts` (append `UpdatePanel`)
+- Add dependency: `npm i electron-updater` (a production/runtime dependency — `buildUpdaterDeps` imports it in Main; pin a version compatible with Electron 42 / electron-builder 26). It is NOT yet in `package.json`.
+- Modify: `src/main/trpc/router.ts` (append `updater`), `src/renderer/i18n/ar.ts` (append `updater.*`), `src/renderer/app/settings/index.ts` (side-effect import so `UpdatePanel` self-registers — the `BackupPanel` pattern, NOT `registry.ts`)
 - Test: `tests/main/routers/updater.test.ts`, `tests/renderer/screens/settings/UpdatePanel.test.tsx`
 
 **Interfaces:**
@@ -1693,7 +1787,7 @@ Append to the barrel in `src/main/trpc/router.ts` (append-only — the updater a
 ```ts
 import { makeUpdaterRouter, buildUpdaterDeps } from '../routers/updater'
 import { createUpdater } from '../services/updater'
-import { takeSnapshot, restoreSnapshot } from '../services/backup' // Plan 1's frozen TWO-ARG engine seam
+import { takeSnapshot, restoreSnapshot } from '../services/backup/snapshot' // Plan 1's frozen TWO-ARG engine seam — takeSnapshot is NOT re-exported by the backup barrel index.ts, so import from /snapshot
 // Adapters BIND db/livePath over Plan 1's two-arg engine (do not fork); buildUpdaterDeps also wires
 // persistPendingSnapshot (upsert app_meta.pending_update_snapshot) since it holds the db handle:
 // const appUpdater = createUpdater(buildUpdaterDeps(
@@ -1724,21 +1818,23 @@ updater: {
   state_checking: 'بنفحص...',
   state_available: 'في تحديث جديد',
   state_downloading: 'بننزّل التحديث',
-  state_downloaded: 'التحديث جاهز — نركّبه بعد التقفيلة',
+  state_downloaded: 'التحديث جاهز — نركّبه لما تقفل البرنامج',
   state_error: 'مش قادرين نفحص دلوقتي',
-  installAfterClose: 'ركّب بعد ما تقفل اليومية',
+  installAfterClose: 'ركّب لما تقفل البرنامج',
   snapshotFirst: 'هناخد نسخة احتياطية الأول',
 },
 ```
 
-Append to `src/renderer/app/settings/registry.ts` (append-only):
+Register the panel via the established pattern — a module-scope call at the BOTTOM of `UpdatePanel.tsx` (shape `{ key, titleKey, Component }` — note `titleKey`/`Component`, NOT `labelKey`/`component`), then a side-effect import in `src/renderer/app/settings/index.ts`:
 
 ```ts
-import { UpdatePanel } from '../../screens/settings/panels/UpdatePanel'
-registerSettingsPanel({ key: 'updater', labelKey: 'updater.title', component: UpdatePanel })
+// bottom of UpdatePanel.tsx (with `import { registerSettingsPanel } from '../../../app/settings/registry'` up top):
+registerSettingsPanel({ key: 'updater', titleKey: 'updater.title', Component: UpdatePanel })
+// append to src/renderer/app/settings/index.ts (this is what runs the registration):
+import '../../screens/settings/panels/UpdatePanel'
 ```
 
-- [ ] **Step 5: Run them — expect PASS.** Run: `npx vitest run tests/main/routers/updater.test.ts tests/renderer/screens/settings/UpdatePanel.test.tsx && npx tsc --noEmit` — Expected: PASS (3 tests green) and a clean typecheck.
+- [ ] **Step 5: Run them — expect PASS.** Run: `npx vitest run tests/main/routers/updater.test.ts tests/renderer/screens/settings/UpdatePanel.test.tsx && npx tsc -p tsconfig.node.json --noEmit && npx tsc -p tsconfig.web.json --noEmit` — Expected: PASS (3 tests green) and a clean typecheck.
 
 - [ ] **Step 6: Commit**: `git add -A && git commit -m "feat: updater router and update settings panel"`
 
@@ -1751,10 +1847,10 @@ registerSettingsPanel({ key: 'updater', labelKey: 'updater.title', component: Up
 - Test: (design-review gate, no automated test)
 
 **Interfaces:**
-- Consumes: `design/SKILL.md` adherence rules; the `Modal`/overlay pattern (fixed overlay `rgba(28,22,12,0.42)`, `--radius-lg` card, `--shadow-modal`, Esc closes); tokens; brand voice.
+- Consumes: the adherence rules in `docs/DESIGN.md` + `.impeccable/design.json` (the legacy `design/SKILL.md` was removed 2026-06-28); the `Modal`/overlay pattern (fixed overlay `rgba(28,22,12,0.42)`, `--radius-lg` card, `--shadow-modal`, Esc closes); tokens; brand voice.
 - Produces: a written, adherence-passing visual spec for the F1 contextual help overlay the implementer (V4.4.3) builds against.
 
-- [ ] **Step 1: Load the design skill + adherence.** Run `frontend-design:frontend-design` / `impeccable`; read `design/SKILL.md`.
+- [ ] **Step 1: Load the design skill + adherence.** Run `frontend-design:frontend-design` / `impeccable`; read `docs/DESIGN.md` + `.impeccable/design.json` (replaced the removed `design/SKILL.md` on 2026-06-28).
 
 - [ ] **Step 2: Draft the overlay spec.** Write `docs/superpowers/plans/contracts/design-help-overlay.md`: the F1 overlay is a non-blocking modal-style panel keyed to the current screen; a `<video>` element plays a bundled ≤60s clip from `resources/help-videos/<screenKey>.mp4` (local file URL — no remote, CSP-safe), with native controls; a one-line Egyptian title `"شرح سريع — {screenName}"`; Esc and a close button dismiss it; if no video exists for the screen, show a one-sentence `EmptyState` with a "ابعتلنا على واتساب" CTA. Use only tokens; pair the help icon with the Arabic label.
 
@@ -1768,6 +1864,7 @@ registerSettingsPanel({ key: 'updater', labelKey: 'updater.title', component: Up
 
 **Files:**
 - Create: `src/main/services/onboarding/sticker.ts`, `src/main/services/onboarding/logs.ts`, `src/main/routers/onboarding.ts`
+- Add dependencies: `npm i bwip-js electron-log` (both runtime deps used in Main; neither is in `package.json` yet). The pure services take these as injected `deps` so the unit tests pass without the libs; only the real barrel wiring imports them.
 - Modify: `src/main/trpc/router.ts` (append `onboarding`), `src/renderer/i18n/ar.ts` (append `onboarding.*`)
 - Test: `tests/main/services/onboarding/sticker.test.ts`, `tests/main/routers/onboarding.test.ts`
 
@@ -1931,13 +2028,21 @@ export function makeOnboardingRouter(deps: { sticker: StickerDeps; logs: LogDeps
 }
 ```
 
-Append to the barrel in `src/main/trpc/router.ts` (append-only — real `sticker.toSvg` wraps `bwip-js`, `logs` wraps `electron-log`):
+Append to the barrel in `src/main/trpc/router.ts` (append-only — real `sticker.toSvg` wraps `bwip-js`, `logs` wraps `electron-log`). Use TOP-LEVEL ESM imports, NOT `require()` — the main bundle is ESM under electron-vite and `require` may not resolve:
 
 ```ts
 import { makeOnboardingRouter } from '../routers/onboarding'
+import * as bwipjs from 'bwip-js'
+import { readFileSync } from 'fs'
+import { app } from 'electron'
+import log from 'electron-log'
 // appRouter = router({ ...existing, onboarding: makeOnboardingRouter({
-//   sticker: { toSvg: (o) => require('bwip-js').toSVG(o) },
-//   logs: { logFiles: () => [/* electron-log paths */], readFile: (p) => require('fs').readFileSync(p, 'utf8'), appVersion: () => require('electron').app.getVersion() },
+//   sticker: { toSvg: (o) => bwipjs.toSVG(o) },
+//   logs: {
+//     logFiles: () => { const f = log.transports.file.getFile?.(); return f ? [f.path] : [] },
+//     readFile: (p) => readFileSync(p, 'utf8'),
+//     appVersion: () => app.getVersion(),
+//   },
 // }) })
 ```
 
@@ -1967,7 +2072,7 @@ onboarding: {
 },
 ```
 
-- [ ] **Step 5: Run them — expect PASS.** Run: `npx vitest run tests/main/services/onboarding/sticker.test.ts tests/main/routers/onboarding.test.ts && npx tsc --noEmit` — Expected: PASS (6 tests green) and a clean typecheck.
+- [ ] **Step 5: Run them — expect PASS.** Run: `npx vitest run tests/main/services/onboarding/sticker.test.ts tests/main/routers/onboarding.test.ts && npx tsc -p tsconfig.node.json --noEmit && npx tsc -p tsconfig.web.json --noEmit` — Expected: PASS (6 tests green) and a clean typecheck.
 
 - [ ] **Step 6: Commit**: `git add -A && git commit -m "feat: onboarding router with stickers, logs, printable guide"`
 
@@ -1981,8 +2086,8 @@ onboarding: {
 
 **Interfaces:**
 - Consumes (Plan 0): `Button`, `Input`, `Badge`, `EmptyState` from `src/renderer/components`; `t` and `parseMoney` from `src/renderer/i18n` (the renderer i18n re-export — renderer code NEVER imports `parseMoney` from `../../../main/lib/money`); the tRPC client (`trpc.settings.setShop`, `trpc.cash.deposit`, `trpc.inventory.createItem`, `trpc.onboarding.completeFirstRun`). Consumes the `onboarding.*` i18n keys (V4.4.2) and the help-overlay visual spec (V4.4.1).
-- **Frozen-seam dependency — `cash.deposit` writes `type='opening_deposit'`** (Plan 0 Cross-Plan Seam Contract: "the only deposit-like movement type, so the opening balance is attributable at day-close"). The wizard's opening-drawer step calls `trpc.cash.deposit({ amount })`; it relies on Plan 1's `cash.deposit` recording an `opening_deposit` cash movement so the seeded opening balance shows up in `close.getExpected()`'s opening line at the first day-close. The wizard owns none of that write — it only depends on the frozen type.
-- **`createItem` shape** comes from Plan 1's frozen `ItemInput` (the manifest's `inventory.createItem(ItemInput)→{id}`), consumed by the renderer as `RouterInputs['inventory']['createItem']` (`RouterInputs = inferRouterInputs<AppRouter>`, re-exported from `src/renderer/lib/trpc.ts` per the renderer↔main boundary). The wizard passes the real required fields (`name`, `price` in قرش, `unit`, `type`) with NO `as any` cast — see Step 4. (If Plan 1's `ItemInput` later marks more fields required, this line is a typecheck error at the wizard, which is the intended early signal — not a silent cast.)
+- **Frozen-seam dependency — `cash.deposit` writes `type='opening_deposit'`** (Plan 0 Cross-Plan Seam Contract: "the only deposit-like movement type, so the opening balance is attributable at day-close"). The wizard's opening-drawer step calls `trpc.cash.deposit({ amount })`; it relies on Plan 1's `cash.deposit` recording an `opening_deposit` cash movement so the seeded balance is counted at the first day-close. **Note (post sell-anytime rework):** `close.getExpected()`'s `opening` field is the PRIOR session's counted amount (0 on a fresh DB), so the seeded deposit appears in the `expected` total and the `breakdown.in` (cash-in) — NOT in `opening`. The wizard owns none of that write — it only depends on the frozen `opening_deposit` type.
+- **`createItem` shape** comes from Plan 1's frozen `ItemInput` (the manifest's `inventory.createItem(ItemInput)→{id}`), consumed by the renderer as `RouterInputs['inventory']['createItem']` (`RouterInputs = inferRouterInputs<AppRouter>`, re-exported from `src/renderer/lib/trpc.ts` per the renderer↔main boundary). The wizard passes the real required fields (`name`, `price` in قرش, `unit`) with NO `as any` cast — see Step 4. **`ItemInput` has NO `type` field** (the router hardcodes `type='simple'` internally — schema `items.type` defaults to `'simple'`), so the wizard must NOT send `type`; doing so is a TS excess-property error against the annotated type. (If Plan 1's `ItemInput` later marks more fields required, this line is a typecheck error at the wizard, which is the intended early signal — not a silent cast.)
 - Produces: `FirstRunWizard` (4 steps: shop name → opening drawer → top items → printer; only step 1 required; "ابدأ الشغل" on the last step writes shop, opening deposit, items, then calls `completeFirstRun`); `HelpOverlay` (F1-triggered video overlay; renders the bundled clip for `screenKey` or an `EmptyState` fallback; Esc/close dismiss).
 
 - [ ] **Step 1: Write the failing wizard test**
@@ -2043,8 +2148,9 @@ it('calls createItem with the frozen ItemInput shape (no as-any) when an item is
   fireEvent.click(screen.getByText('التالي'))   // -> printer
   fireEvent.click(screen.getByText('ابدأ الشغل'))
   await waitFor(() => expect(createItem).toHaveBeenCalledOnce())
-  // the wizard passes the real required ItemInput fields — price in قرش, unit/type/price filled
-  expect(createItem).toHaveBeenCalledWith({ name: 'عباية', price: 12000, unit: 'قطعة', type: 'simple' })
+  // the wizard passes the real required ItemInput fields — price in قرش, unit filled. NOTE: createItem's
+  // input has NO `type` field (the router hardcodes type='simple' internally), so the wizard must NOT send it.
+  expect(createItem).toHaveBeenCalledWith({ name: 'عباية', price: 12000, unit: 'قطعة' })
 })
 ```
 
@@ -2068,9 +2174,14 @@ it('the opening-drawer deposit records an opening_deposit movement attributable 
   const mv = db.select().from(cashMovements).where(eq(cashMovements.type, 'opening_deposit')).all()
   expect(mv).toHaveLength(1)
   expect(mv[0].amount).toBe(50000)
-  // attributable at day-close: it appears in the expected-drawer opening line
+  // Attributable at day-close: the deposit flows into the EXPECTED drawer total and the cash-in
+  // breakdown. NOT `opening` — after the sell-anytime / owner-timed-sessions rework, `opening` is the
+  // PRIOR session's counted amount (close.ts: `opening = last ? last.counted : 0`), which is 0 on a
+  // fresh DB. The opening_deposit is an inflow of THIS session, so it lands in expected/breakdown.in.
   const expected = await caller.close.getExpected()
-  expect(expected.opening).toBe(50000)
+  expect(expected.opening).toBe(0)            // no prior close yet
+  expect(expected.breakdown.in).toBe(50000)   // counted as a cash inflow
+  expect(expected.expected).toBe(50000)       // opening (0) + signed movements (+50000)
 })
 ```
 
@@ -2157,12 +2268,12 @@ export function FirstRunWizard({ onDone }: Props) {
     if (drawer.trim() !== '') await deposit.mutateAsync({ amount: parseMoney(drawer) })
     for (const it of items) {
       // ItemInput is Plan 1's frozen type (inferred via inferRouterInputs on trpc.inventory.createItem).
-      // The wizard supplies the required fields for a simple item — no `as any` cast.
+      // The wizard supplies the required fields for a simple item — no `as any` cast. createItem's input
+      // has NO `type` field (the router hardcodes type='simple'); sending it would be a TS excess-property error.
       const input: RouterInputs['inventory']['createItem'] = {
         name: it.name,
         price: parseMoney(it.price),
         unit: 'قطعة',
-        type: 'simple',
       }
       await createItem.mutateAsync(input)
     }
@@ -2229,9 +2340,43 @@ export function HelpOverlay({ screenKey, hasVideo, onClose }: Props) {
 }
 ```
 
-- [ ] **Step 5: Run them — expect PASS.** Run: `npx vitest run tests/renderer/screens/onboarding/FirstRunWizard.test.tsx tests/renderer/screens/onboarding/HelpOverlay.test.tsx tests/main/services/onboarding/opening-deposit.test.ts && npx tsc --noEmit` — Expected: PASS (6 renderer tests green incl. the no-`as any` createItem-shape assertion, plus the opening_deposit seam test) and a clean typecheck (the `RouterInputs['inventory']['createItem']` annotation resolves, proving the wizard matches Plan 1's frozen `ItemInput`). The opening-deposit seam test runs once Plan 1's `cash`/`close` routers exist (verified at the Phase-4 integration gate).
+- [ ] **Step 5: Wire the wizard + F1 overlay into the shell.** Without this BOTH components are dead code — nothing mounts the wizard and no key opens the overlay (`Shell.tsx`'s `useGlobalKeys` handles only F9/closeDay; `main.tsx` has no onboarding hook). In `src/renderer/app/Shell.tsx`:
 
-- [ ] **Step 6: Commit**: `git add -A && git commit -m "feat: first-run wizard and f1 help overlay"`
+```tsx
+// (a) First-run gate — query onboarding.firstRunState on mount; render the wizard full-screen while !done.
+//     On a genuine first run no PIN exists, so the wizard's protected calls pass (see the pre-PIN note).
+const [firstRunDone, setFirstRunDone] = React.useState<boolean | null>(null)
+React.useEffect(() => {
+  let cancelled = false
+  ;(async () => {
+    try {
+      const s = await makeTrpcClient().onboarding.firstRunState.query()
+      if (!cancelled) setFirstRunDone(s.done)
+    } catch { /* bridge unavailable in test/jsdom */ }
+  })()
+  return () => { cancelled = true }
+}, [])
+if (firstRunDone === false) {
+  return <div dir="rtl"><FirstRunWizard onDone={() => setFirstRunDone(true)} /></div>
+}
+
+// (b) F1 help — add to useGlobalKeys alongside the F9 handler. F1 does NOT collide with the sale
+//     screen's type-to-search (that grabs only single letters, e.key.length === 1):
+if (e.key === 'F1') { e.preventDefault(); useOnboardingStore.getState().openHelp() }
+
+// (c) render the overlay over the main content when helpOpen:
+const helpOpen = useOnboardingStore((s) => s.helpOpen)
+const closeHelp = useOnboardingStore((s) => s.closeHelp)
+const route = useAppStore((s) => s.route)
+// ...inside the shell JSX:
+{helpOpen && <HelpOverlay screenKey={route} hasVideo={/* resolve from a bundled videos manifest */ false} onClose={closeHelp} />}
+```
+
+**Pre-PIN dependency (note).** The wizard's four procedures (`setShop`/`cash.deposit`/`createItem`/`completeFirstRun`) are PROTECTED but succeed on a genuine first run only because `protectedProcedure` enforces nothing until a PIN exists (`isPinConfigured(db)` is false on a fresh install). The wizard MUST run before any PIN is set; if onboarding is re-entered after a PIN exists, these calls return LOCKED. Keep the first-run gate ahead of PIN setup and do not decouple onboarding completion from the no-PIN state.
+
+- [ ] **Step 6: Run them — expect PASS.** Run: `npx vitest run tests/renderer/screens/onboarding/FirstRunWizard.test.tsx tests/renderer/screens/onboarding/HelpOverlay.test.tsx tests/main/services/onboarding/opening-deposit.test.ts && npx tsc -p tsconfig.node.json --noEmit && npx tsc -p tsconfig.web.json --noEmit` — Expected: PASS (6 renderer tests green incl. the no-`as any` createItem-shape assertion, plus the opening_deposit seam test) and a clean typecheck (the `RouterInputs['inventory']['createItem']` annotation resolves, proving the wizard matches Plan 1's frozen `ItemInput`). The opening-deposit seam test runs once Plan 1's `cash`/`close` routers exist (verified at the Phase-4 integration gate).
+
+- [ ] **Step 7: Commit**: `git add -A && git commit -m "feat: first-run wizard and f1 help overlay"`
 
 ---
 
@@ -2245,16 +2390,20 @@ export function HelpOverlay({ screenKey, hasVideo, onClose }: Props) {
 - Consumes: every preceding Task in this plan.
 - Produces: a green Phase-4 gate.
 
-- [ ] **Step 1: Merge the four vertical worktrees and resolve registry appends.** Confirm `src/main/trpc/router.ts` registers `printing`, `license`, `updater`, `onboarding` (append-only, no rewrites); `src/renderer/app/settings/registry.ts` registers `PrinterPanel`, `LicensePanel`, `UpdatePanel`; `src/renderer/i18n/ar.ts` contains the `printing.*`, `license.*`, `updater.*`, `onboarding.*` namespaces with no duplicate keys.
+- [ ] **Step 1: Reconcile the registry/barrel/i18n appends.** (Branch from `development` — see the Execution-model note in Global Constraints; if the verticals were built in parallel worktrees, merge them here, otherwise this is just a consistency pass.) Confirm `src/main/trpc/router.ts` registers `printing`, `updater`, `onboarding` (append-only, no rewrites) and that `license` is the SAME single registration Plan 1 made — `licenseRouter` was EXTENDED in place, never re-registered. Confirm the three new panels self-register at module scope inside their own panel files and are pulled in by side-effect `import` lines appended to `src/renderer/app/settings/index.ts` (the established `ShopDataPanel`/`PinPanel`/`BackupPanel` pattern — NOT by editing `registry.ts`, which contains no registration calls), so `settingsPanels` carries `PrinterPanel`, `LicensePanel`, `UpdatePanel`. Confirm `src/renderer/app/settings/Shell.tsx`/boot wiring mounts `ActivationScreen` (license gate) and `FirstRunWizard` (first-run gate) ahead of the lock gate — see V4.2.4/V4.4.3. Confirm `src/renderer/i18n/ar.ts` MERGES the new keys into the pre-existing namespaces (`license:` already holds `readOnly`/`trialDaysLeft` — do not duplicate the key) and that `printing.*`/`updater.*`/`onboarding.*` have no duplicate keys.
 
-- [ ] **Step 2: Run the full type + test + lint + build gate.** Run, expecting all green:
+- [ ] **Step 2: Run the full type + test + lint + build + e2e gate.** This repo uses solution-style project references, so a bare `npx tsc --noEmit` is a NO-OP — both projects must be typechecked explicitly. The native better-sqlite3 binary is ABI-pinned: it must be on the Node ABI for vitest and on the Electron ABI for `build`/e2e (see CLAUDE.md *Commands*). Run, expecting all green:
 ```bash
-npx tsc --noEmit
+npm run rebuild:node                  # flip better-sqlite3 to the Node ABI for the test gate
+npx tsc -p tsconfig.node.json --noEmit && npx tsc -p tsconfig.web.json --noEmit
 npx vitest run
 npx oxlint --config .oxlintrc.json src/renderer
-npm run build
+npm run build                         # predev/build flips to the Electron ABI; NSIS package
+npm run e2e                           # Playwright smoke on the built app (boot + real tRPC round-trip)
+# then re-run the money/flow e2e suites the branch ships, e.g.:
+npm run e2e:plan2 && npm run e2e:plan3 && npm run e2e:auth && npm run e2e:sale && npm run e2e:credit
 ```
-Expected: PASS — typecheck clean (all new i18n keys resolve), every Task's tests green, adherence lint runs over the new panels/screens, NSIS build succeeds.
+Expected: PASS — both tsc projects clean (all new `printing.*`/`license.*`/`updater.*`/`onboarding.*` keys resolve), every Task's vitest tests green, adherence lint runs over the new panels/screens, NSIS build succeeds, and the built app boots with the four new routers reachable over IPC. (The full e2e list lives in CLAUDE.md; run the suites relevant to the merged verticals — at minimum `e2e` smoke.)
 
 - [ ] **Step 3: Confirm the external-ops-gated items are interface-complete (not end-to-end "done").** Verify the license verifies a locally-generated test license fully offline (V4.2.2 covers this) and that the transfer flow imports a reissued file through `activate` (V4.2.4 test) — the real Keygen droplet acceptance check (a license issued from the panel activating on a clean machine, and the external rebind that produces the reissued transfer file, spec §14) is tracked as an external prerequisite and does not block this gate. Verify the updater snapshot-then-install + rollback path is unit-proven (V4.3.1, including the injected-throwing-migrate rollback and the fake-timer schedule) — the real S3/CloudFront staged-update check is the external prerequisite. Verify the print fallback path is unit-proven (V4.1.2) — the real Xprinter 80mm Arabic-and-barcode test page is the external prerequisite. Read-only ENFORCEMENT (sell-stops / view-stays-open at trial end) is Plan 1 V1.5's gate, not re-tested here.
 
@@ -2268,17 +2417,17 @@ Expected: PASS — typecheck clean (all new i18n keys resolve), every Task's tes
 - V4.1 Thermal printing: HTML→raster receipt (80mm/58mm) → V4.1.1 (`renderReceiptHtml` width 80/58) + V4.1.3 (invoice→receipt). electron-pos-printer primary + node-thermal-printer fallback → V4.1.2 (`printReceipt` primary→fallback) + V4.1.3 (`buildPrintDeps`). "طباعة تجريبية" test page → V4.1.3 (`testPage`) + V4.1.4 (button). Optional ESC `p` drawer kick → V4.1.1 (`DRAWER_KICK`) + V4.1.2 (passed to fallback). Print failure non-blocking → V4.1.2 (`{ ok: false }`, never rejects) + V4.1.4 (failure toast). Hidden BrowserWindow → V4.1.3 (`rasterPrint` offscreen window). Procedures `printReceipt`/`testPage`/`getPrinters` → V4.1.3.
 - V4.2 License/activation: Ed25519 verify of node-locked signed license → V4.2.2 (`verifyLicense`). Fingerprint = node-machine-id PRIMARY with a real `os.networkInterfaces()` MAC + real volume-serial fallback (documented inert when a platform provider is unavailable; machineId remains the sole v1 source) → V4.2.2 (`deriveFingerprint`) + the wiring note in V4.2.3. Activation screen + device code + QR + WhatsApp/distributor flow → V4.2.4 + design pass V4.2.1. Transfer = concrete "import a reissued license file" wired to `activate` (no `deactivate` IPC invented; the external rebind is the documented prerequisite) → V4.2.4 (`LicensePanel` transfer reveals the import field, calls `trpc.license.activate`; tested). Local-only <50ms, no network → V4.2.2 (perf test, pure, no I/O). Consume Plan 1 trial state → V4.2.3: `licenseRouter` is EXTENDED in place on `src/main/services/license/index.ts` (no `routers/license.ts`, no re-registration); `TrialState` kept as Plan 1's superset `{ firstRunAt, daysLeft, expired, clockRolledBack, readOnly }`; `status().mode` DERIVED from `trialState()` (no parallel `computeTrial`, no second `app_meta` read); the signedStore-backed first-run keeps `useAppStore.readOnly` working. Read-only ENFORCEMENT owned by Plan 1 V1.5; Plan 4 verifies only status()/activation transitions (boundary stated in V4.2.3). Keygen droplet external prerequisite → V4.5 Step 3. Procedures `status`/`deviceCode`/`activate`/`trialState` → V4.2.3. Undrawn screen design-first → V4.2.1.
 - V4.3 Updater: electron-updater generic provider → V4.3.2 (`buildUpdaterDeps`). Quiet check on launch + every 6h → V4.3.1 (`startSchedule`, with a fake-timer test asserting immediate-then-6h) wired explicitly at app ready in V4.3.2 (`startSchedule(6*60*60*1000)` + `before-quit` disposer). User-chosen install (post-close) → V4.3.2 (`installAfterClose` key) + V4.3.1 (`installNow`). Mandatory pre-install snapshot adapts over Plan 1's two-arg `takeSnapshot(db, destPath)` engine seam (NOT a fork): `snapshotNow: async () => ({ path: takeSnapshot(db, genPreUpdatePath()).path })`, `restoreSnapshot: (p) => restoreSnapshot(livePath, p)`; `installNow` persists the snapshot path to `app_meta.pending_update_snapshot` before quitting (next launch consumes + clears it) → V4.3.1 (`installNow` snapshots first, persists, refuses on failure) + V4.3.2 wiring. Post-update migration runs inside `db.transaction(...)` with an INJECTABLE `migrate` fn and auto-rollback; the rollback test injects a throwing migrate stub (no `process.cwd` mutation) and asserts `restoreSnapshot(snapshotPath)` + `{ ok:false, rolledBack:true }`; a separate test asserts recovery-of-recovery surfaces (restoreSnapshot throws → error propagates, not swallowed) → V4.3.1 (`runPostUpdateMigration`). `updater.check` is a mutation / `status` a query — matches the frozen manifest, panel `useMutation`/`useQuery` split aligned (V4.3.2 note). S3/CloudFront external prerequisite → V4.5 Step 3. Procedures `check`/`status` → V4.3.2.
-- V4.4 Onboarding & support: 4-step first-run wizard (shop→drawer→top items→printer) → V4.4.3. The opening-drawer step calls `trpc.cash.deposit`, which writes `type='opening_deposit'` (Plan 1's frozen seam) so the opening balance is attributable at day-close — stated in V4.4.3's Interfaces and proven by a dedicated `opening-deposit.test.ts` (`cash.deposit` → an `opening_deposit` movement → appears in `close.getExpected().opening`). The wizard imports `parseMoney` from the renderer i18n re-export (never from `src/main`), and calls `createItem` with the frozen `RouterInputs['inventory']['createItem']` shape — no `as any` cast — proven by a wizard test asserting the exact typed payload. F1 help overlay (bundled videos) → V4.4.3 + design pass V4.4.1. Barcode sticker generation (bwip-js Code128, gated on abaya confirmation) → V4.4.2 (`generateStickerSheet`, exposed but renderer-gated). One-page printable guide → V4.4.2 (`printGuide`). "Send logs to WhatsApp" (electron-log) → V4.4.2 (`collectLogs`). Undrawn F1 overlay design-first → V4.4.1.
+- V4.4 Onboarding & support: 4-step first-run wizard (shop→drawer→top items→printer) → V4.4.3. The opening-drawer step calls `trpc.cash.deposit`, which writes `type='opening_deposit'` (Plan 1's frozen seam) so the seeded balance is counted at day-close — stated in V4.4.3's Interfaces and proven by a dedicated `opening-deposit.test.ts` (`cash.deposit` → an `opening_deposit` movement → flows into `close.getExpected().expected`/`breakdown.in`, NOT `.opening`, which post the sell-anytime rework is the prior session's counted). The wizard imports `parseMoney` from the renderer i18n re-export (never from `src/main`), and calls `createItem` with the frozen `RouterInputs['inventory']['createItem']` shape (no `type` field — the router hardcodes `type='simple'`), no `as any` cast — proven by a wizard test asserting the exact typed payload. F1 help overlay (bundled videos) → V4.4.3 + design pass V4.4.1. Barcode sticker generation (bwip-js Code128, gated on abaya confirmation) → V4.4.2 (`generateStickerSheet`, exposed but renderer-gated). One-page printable guide → V4.4.2 (`printGuide`). "Send logs to WhatsApp" (electron-log) → V4.4.2 (`collectLogs`). Undrawn F1 overlay design-first → V4.4.1.
 - Tests required by the prompt: license verify/fingerprint/expiry + <50ms → V4.2.2; license status()/activation transitions + transfer → V4.2.3/V4.2.4; updater migration rollback (injected throwing migrate, no cwd mutation) + recovery-of-recovery + fake-timer schedule → V4.3.1; print-fallback path → V4.1.2; first-run wizard flow + opening_deposit seam + typed createItem → V4.4.3. All present.
 - Drawer correction modal: BELONGS to Plan 1 V1.3 — NOT built here; flagged as out-of-scope for this plan in the prompt and left to Plan 1.
 
 **(2) Placeholder scan:** No TBD/TODO/"add validation"/"similar to". Every code step shows full failing-test code and full implementation code. Repeated rather than cross-referenced (e.g. each test re-declares its `deps` factory). External-ops items are explicitly interface-complete with the end-to-end check deferred — not a placeholder, a stated boundary.
 
-**(3) Type consistency:** Procedure names match the FROZEN MATRIX exactly — printing `printReceipt({invoiceId})`/`testPage()`/`getPrinters()`; license `status()`/`deviceCode()`/`activate({licenseFile})`/`trialState()`; updater `check()`/`status()`. i18n namespaces `printing.*`/`license.*`/`updater.*` + the support `onboarding.*` namespace (no frozen procedure renamed/invented). Consumes Plan 0 verbatim: `router`/`publicProcedure`/`protectedProcedure`/`appError(code,messageKey,details?)`/`createCaller(ctx)`/`Ctx={db,token}`, the schema tables (`settings`,`invoices`,`invoiceLines`,`appMeta`), `runMigrations`/`getSchemaVersion`/`setSchemaVersion`, `formatMoney`/`parseMoney`/`formatDateTime`/`now`, `registerSettingsPanel`. Consumes Plan 1 by injection/adaptation without redefining: the updater binds Plan 1's two-arg backup ENGINE seam at the wiring site — `snapshotNow: async () => ({ path: takeSnapshot(db, genPreUpdatePath()).path })`, `restoreSnapshot: (p) => restoreSnapshot(livePath, p)` — and persists the pre-update snapshot path to `app_meta.pending_update_snapshot`; it never forks backup; the license EXTENDS Plan 1's `licenseRouter`/`makeLicenseRouter` in place (deriving `status().mode` from Plan 1's `trialState()`, keeping the `TrialState` superset, reusing the signedStore-backed first-run); the wizard depends on Plan 1's `cash.deposit` writing `opening_deposit` and on the frozen `ItemInput`. Money is integer قرش on every IPC field and every component prop (e.g. wizard `parseMoney('500.00') = 50000`, receipt money formatted via `formatMoney`). Append-only discipline: all shared-file edits are additive (barrel, registry, i18n); the license namespace is registered exactly once (by Plan 1) and merely extended; nothing touched on Plan 0's migration.
+**(3) Type consistency:** Procedure names match the FROZEN MATRIX exactly — printing `printReceipt({invoiceId})`/`testPage()`/`getPrinters()`; license `status()`/`deviceCode()`/`activate({licenseFile})`/`trialState()`; updater `check()`/`status()`. i18n namespaces `printing.*`/`license.*`/`updater.*` + the support `onboarding.*` namespace (no frozen procedure renamed/invented). Consumes Plan 0 verbatim: `router`/`publicProcedure`/`protectedProcedure`/`appError(code,messageKey,details?)`/`createCaller(ctx)`/`Ctx={db,token}`, the schema tables (`settings`,`invoices`,`invoiceLines`,`items`,`variants`,`appMeta`), `runMigrations`/`getSchemaVersion`/`setSchemaVersion`, `formatMoney`/`parseMoney`/`formatDateTime`/`now`, `registerSettingsPanel`. Consumes Plan 1 by injection/adaptation without redefining: the updater binds Plan 1's two-arg backup ENGINE seam at the wiring site — `snapshotNow: async () => ({ path: takeSnapshot(db, genPreUpdatePath()).path })`, `restoreSnapshot: (p) => restoreSnapshot(livePath, p)` — and persists the pre-update snapshot path to `app_meta.pending_update_snapshot`; it never forks backup; the license EXTENDS Plan 1's `licenseRouter` **const** in place (there is NO `makeLicenseRouter` factory — the new license-verify deps are injected via a `__setLicenseDeps` module setter mirroring `__setSignedStore`; `status().mode` is derived from Plan 1's `trialState()`, keeping the `TrialState` superset and the signedStore-backed first-run); the wizard depends on Plan 1's `cash.deposit` writing `opening_deposit` and on the frozen `ItemInput` (which has NO `type` field). Money is integer قرش on every IPC field and every component prop (e.g. wizard `parseMoney('500.00') = 50000`, receipt money formatted via `formatMoney`). Append-only discipline: all shared-file edits are additive — the `trpc/router.ts` barrel gains `printing`/`updater`/`onboarding` keys (license is unchanged, the const merely grows); settings panels self-register at module scope and are activated by side-effect `import` lines appended to `src/renderer/app/settings/index.ts` (NOT by editing `registry.ts`, whose shape is `{ key, titleKey, Component }`); the i18n namespaces are extended and the pre-existing `license:` block (which already holds `readOnly`/`trialDaysLeft`) is MERGED into, never re-opened; the shell is wired (license + first-run gates ahead of the lock gate, F1 handler) so the new full-screen surfaces are not dead code; nothing touched on Plan 0's migration.
 
 **(4) Cross-plan + per-plan review fixes applied (Round 2):**
 1. License — no `routers/license.ts`, no re-registration; `licenseRouter` EXTENDED in place on `src/main/services/license/index.ts` with `status()`/`deviceCode()`/`activate()`; `TrialState` kept as Plan 1's superset; `status().mode` derived from `trialState()` (no parallel `computeTrial`); signedStore-backed first-run preserved so `useAppStore.readOnly` keeps working (V4.2.3).
-2. Updater deps — wrapped at the wiring site (`snapshotNow` adapts `takeSnapshot`; `restoreSnapshot` injected directly), backup not forked; `runPostUpdateMigration(db, snapshotPath, { migrate })` takes an injectable `migrate`, runs inside `db.transaction(...)`, restores + returns `{ ok:false, rolledBack:true }` on failure (V4.3.1).
+2. Updater deps — wrapped at the wiring site (`snapshotNow` adapts `takeSnapshot`; `restoreSnapshot` injected directly), backup not forked; `runPostUpdateMigration(db, snapshotPath, { migrate })` takes an injectable `migrate`, runs it **directly** (NOT inside `db.transaction(...)` — the real drizzle `migrate()` already opens its own per-file txn and better-sqlite3 forbids nesting; rollback rests on the file-level snapshot restore), restores + returns `{ ok:false, rolledBack:true }` on failure (V4.3.1).
 3. Rollback test — no `process.cwd` mutation; injects a throwing `migrate` stub, asserts `restoreSnapshot` called with the snapshot path and `{ ok:false, rolledBack:true }`; a separate test asserts recovery-of-recovery surfaces (restoreSnapshot throws → propagates) (V4.3.1).
 4. `cash.deposit` writes `opening_deposit` — stated in the wizard's Interfaces; a test asserts the opening-drawer deposit produces an `opening_deposit` movement attributable at day-close (V4.4.3).
 5. Transfer — concrete "import a reissued license file" wired to `activate` (no `deactivate` IPC invented; external rebind is the documented Keygen prerequisite, spec §14), with a test that the button reveals the import field and activates the file (V4.2.4).
@@ -2289,3 +2438,13 @@ Expected: PASS — typecheck clean (all new i18n keys resolve), every Task's tes
 10. `createItem` — resolved against the frozen `RouterInputs['inventory']['createItem']`, real required fields passed with no `as any`; a wizard test asserts the exact typed payload (V4.4.3).
 11. Fingerprint — real `os.networkInterfaces()` MAC source + real volume-serial provider wired in the barrel; documented that machineId is the sole v1 source and the MAC/volume fallback is intentionally inert when a platform provider is unavailable (V4.2.3).
 12. Coverage boundary — read-only ENFORCEMENT belongs to Plan 1 V1.5 (the trial seam); Plan 4 verifies only license status()/activation transitions; ownership made explicit (V4.2.3 boundary note, V4.5 Step 3).
+
+**(5) Reconciliation to the live code (Round 3, 2026-06-30) — applied after auditing the plan against `development` (Plans 1–3 + post-Plan-3 fixes; "code is truth"):**
+1. **Branch/execution model** — branch from `development`, not `yomeya-kernel`; parallel worktrees optional; append-only discipline retained (Global Constraints).
+2. **Typecheck** — every task replaces the no-op `npx tsc --noEmit` with the two-project `tsc -p tsconfig.node.json && tsc -p tsconfig.web.json`; V4.5 also adds the Node↔Electron ABI flips and the e2e suite.
+3. **Settings registry** — the real shape is `{ key, titleKey, Component }` and panels self-register in their own module + a side-effect `import` in `app/settings/index.ts` (NOT by editing `registry.ts`); fixed in V4.1.4/V4.2.4/V4.3.2.
+4. **License (highest-risk)** — there is NO `makeLicenseRouter` factory / `LicenseDeps` type; `licenseRouter` is a plain const with module-level `SIGNED`/`__setSignedStore`. V4.2.3 rewritten to append to the const and inject verify-deps via a new `__setLicenseDeps`; the router test rewritten accordingly (anchors `first_run_at` relative to `Date.now()` since the router is now-non-injectable). The `license:` i18n block is MERGED (it already holds `readOnly`/`trialDaysLeft`), not re-opened.
+5. **Shell wiring** — `ActivationScreen` (license `readonly`/clock-rollback gate) and `FirstRunWizard` (`firstRunState().done` gate) + the F1→`HelpOverlay` handler are now explicitly mounted into `Shell.tsx` ahead of the lock gate (V4.2.4 Step 4, V4.4.3 Step 5); `setReadOnly` now tracks `license.status().mode==='readonly'` so an activated owner isn't blocked past day 30; `tickLastSeen` wiring noted so the clock-rollback state can fire.
+6. **Printing** — `printReceipt` made **public** (selling is public under sell-anytime, so reprint must be too); `invoiceToReceipt` now resolves item/variant names (real sale lines strip `description`).
+7. **Updater** — `electron-updater` added as a dependency; `takeSnapshot` imported from `../services/backup/snapshot` (not re-exported by the barrel); the post-update migration no longer double-wraps the txn; "after the close" copy softened (no daily-close gating exists anymore).
+8. **Onboarding** — `createItem` no longer sends a non-existent `type` field; the opening-deposit test asserts `expected`/`breakdown.in` (not `.opening`, which the sell-anytime rework redefined as the prior session's counted); `bwip-js`/`electron-log` added as deps with ESM imports (not `require`); pre-PIN dependency of the wizard's protected calls documented.
