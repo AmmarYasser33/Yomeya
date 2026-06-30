@@ -11,7 +11,7 @@
 ## Global Constraints
 
 - Money = INTEGER قرش everywhere — DB, IPC, and every money component prop; convert only via `formatMoney`. No float in any financial path; the only sanctioned float is the single `/100` inside `formatMoney`.
-- Time = INTEGER unix-ms UTC; only `lib/time.ts` formats and derives `business_date`; the 6am business-day boundary is computed in the fixed IANA zone `Africa/Cairo`.
+- Time = INTEGER unix-ms UTC; only `lib/time.ts` formats and derives `business_date`; the midnight calendar-day boundary is computed in the fixed IANA zone `Africa/Cairo`.
 - All UI text comes from typed `i18n` keys; zero Arabic string literals in components; code identifiers are English.
 - Doc-silence: shipped code and commit messages reference no design/tech/product doc and no decision code (`ق`/`ت`/`§`/`ث`). Comments are lean — only the non-obvious earns one.
 - Append-only financials: no UPDATE/DELETE on `invoices`/`cash_movements`; corrections are reversing entries (`reverses_movement_id` + a mandatory note).
