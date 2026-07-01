@@ -1,0 +1,43 @@
+import { useState } from 'react'
+import { t } from '../../../i18n'
+import { Badge, Button, Input } from '../../../components'
+import { trpc } from '../../../lib/trpc'
+import { registerSettingsPanel } from '../../../app/settings/registry'
+
+export function LicensePanel() {
+  const status = trpc.license.status.useQuery()
+  const deviceCode = trpc.license.deviceCode.useQuery()
+  const activate = trpc.license.activate.useMutation()
+  const [importing, setImporting] = useState(false)
+  const [licenseFile, setLicenseFile] = useState('')
+  const [error, setError] = useState<string | null>(null)
+
+  // Transfer = import the reissued, re-bound license file (the external Keygen step rebinds it to
+  // this device's fingerprint). Concrete action wired to activate — not a no-op.
+  async function submit() {
+    setError(null)
+    try { await activate.mutateAsync({ licenseFile }); setImporting(false) }
+    catch (e: any) { setError(t((e?.data?.app?.messageKey ?? 'license.invalid') as any)) }
+  }
+
+  return (
+    <section>
+      <h2>{t('license.title')}</h2>
+      {status.data?.activated
+        ? <Badge tone="success" solid>{t('license.activated')}</Badge>
+        : <Badge tone="warn">{t('license.trialTitle')}</Badge>}
+      <div className="yomeya-num" dir="ltr">{deviceCode.data?.code}</div>
+      <Button variant="secondary" onClick={() => setImporting(true)}>{t('license.transfer')}</Button>
+      {importing && (
+        <div>
+          <p>{t('license.reissueHint')}</p>
+          <Input placeholder={t('license.pasteLicense')} value={licenseFile} onChange={(e) => setLicenseFile(e.target.value)} />
+          <Button variant="primary" onClick={submit}>{t('license.activate')}</Button>
+          {error && <p role="alert">{error}</p>}
+        </div>
+      )}
+    </section>
+  )
+}
+
+registerSettingsPanel({ key: 'license', titleKey: 'license.title', Component: LicensePanel })

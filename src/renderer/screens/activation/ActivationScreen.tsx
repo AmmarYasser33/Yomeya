@@ -1,0 +1,57 @@
+import { useState } from 'react'
+import { t } from '../../i18n'
+import { Button, Input, Badge } from '../../components'
+import { trpc } from '../../lib/trpc'
+import { useLicenseStore } from '../../stores/license'
+
+function trialTone(daysLeft: number): 'brand' | 'warn' | 'danger' {
+  if (daysLeft <= 1) return 'danger'
+  if (daysLeft <= 5) return 'warn'
+  return 'brand'
+}
+
+export function ActivationScreen() {
+  const status = trpc.license.status.useQuery()
+  const trial = trpc.license.trialState.useQuery()
+  const deviceCode = trpc.license.deviceCode.useQuery()
+  const activate = trpc.license.activate.useMutation()
+  const { view, showActivate } = useLicenseStore()
+  const [licenseFile, setLicenseFile] = useState('')
+  const [error, setError] = useState<string | null>(null)
+
+  if (trial.data?.clockRolledBack) {
+    return (
+      <div role="alertdialog">
+        <p>{t('license.clockRolledBack')}</p>
+        <Button variant="secondary" onClick={() => status.refetch()}>{t('license.recheck')}</Button>
+      </div>
+    )
+  }
+
+  if (view === 'activate' || status.data?.mode === 'readonly') {
+    async function submit() {
+      setError(null)
+      try { await activate.mutateAsync({ licenseFile }) }
+      catch (e: any) { setError(t((e?.data?.app?.messageKey ?? 'license.invalid') as any)) }
+    }
+    return (
+      <div>
+        <h1>{t('license.deviceCode')}</h1>
+        <div className="yomeya-num" dir="ltr">{deviceCode.data?.code}</div>
+        <Button variant="secondary">{t('license.sendWhatsapp')}</Button>
+        <Input placeholder={t('license.pasteLicense')} value={licenseFile} onChange={(e) => setLicenseFile(e.target.value)} />
+        <Button variant="primary" onClick={submit}>{t('license.activate')}</Button>
+        {error && <p role="alert">{error}</p>}
+      </div>
+    )
+  }
+
+  const daysLeft = trial.data?.daysLeft ?? 0
+  return (
+    <div>
+      <h1>{t('license.trialTitle')}</h1>
+      <Badge tone={trialTone(daysLeft)}>{t('license.daysLeft').replace('{n}', String(daysLeft))}</Badge>
+      <Button variant="primary" onClick={showActivate}>{t('license.activateCta')}</Button>
+    </div>
+  )
+}
