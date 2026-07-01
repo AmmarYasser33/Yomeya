@@ -36,7 +36,7 @@ export function ActivationScreen() {
     }
     return (
       <div>
-        <h1>{t('license.deviceCode')}</h1>
+        <h2>{t('license.deviceCode')}</h2>
         <div className="yomeya-num" dir="ltr">{deviceCode.data?.code}</div>
         <Button variant="secondary">{t('license.sendWhatsapp')}</Button>
         <Input placeholder={t('license.pasteLicense')} value={licenseFile} onChange={(e) => setLicenseFile(e.target.value)} />
@@ -49,7 +49,7 @@ export function ActivationScreen() {
   const daysLeft = trial.data?.daysLeft ?? 0
   return (
     <div>
-      <h1>{t('license.trialTitle')}</h1>
+      <h2>{t('license.trialTitle')}</h2>
       <Badge tone={trialTone(daysLeft)}>{t('license.daysLeft').replace('{n}', String(daysLeft))}</Badge>
       <Button variant="primary" onClick={showActivate}>{t('license.activateCta')}</Button>
     </div>
