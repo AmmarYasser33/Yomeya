@@ -307,8 +307,10 @@ export function SaleScreen(): React.JSX.Element {
     const client = clientRef.current
     if (!client || lastInvoiceId === null) return
     try {
-      await client.printing.printReceipt.mutate({ invoiceId: lastInvoiceId })
-      flash({ tone: 'success', title: t('printing.testOk') })
+      const out = await client.printing.printReceipt.mutate({ invoiceId: lastInvoiceId })
+      flash(out.result.ok
+        ? { tone: 'success', title: t('pos.printReceiptOk') }
+        : { tone: 'danger', title: t('printing.failed') })
     } catch {
       flash({ tone: 'danger', title: t('printing.failed') })
     }

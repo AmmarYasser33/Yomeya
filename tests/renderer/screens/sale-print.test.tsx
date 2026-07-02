@@ -73,3 +73,32 @@ it('shows the printing.failed toast when printReceipt rejects', async () => {
   fireEvent.click(printBtn)
   await waitFor(() => expect(screen.getByText('الطابعة مش مستجيبة — الفاتورة محفوظة، جرّب تاني')).toBeTruthy())
 })
+
+it('shows the printing.failed toast (not success) when printReceipt resolves with ok:false', async () => {
+  printReceipt.mockResolvedValueOnce({ result: { ok: false, via: 'none' } })
+  useSaleStore.getState().addLine({ description: 'بيع متنوع', qty: 1, unitPrice: 5000 })
+  render(<SaleScreen />)
+  fireEvent.click(screen.getByRole('button', { name: /كاش/ }))
+  const input = await screen.findByPlaceholderText('50.00')
+  fireEvent.change(input, { target: { value: '50' } })
+  fireEvent.click(screen.getByRole('button', { name: /تمام البيعة/ }))
+  await waitFor(() => expect(saveSale).toHaveBeenCalledTimes(1))
+
+  const printBtn = await screen.findByRole('button', { name: /اطبع الإيصال/ })
+  fireEvent.click(printBtn)
+  await waitFor(() => expect(screen.getByText('الطابعة مش مستجيبة — الفاتورة محفوظة، جرّب تاني')).toBeTruthy())
+})
+
+it('shows the receipt-printed toast when printReceipt resolves with ok:true', async () => {
+  useSaleStore.getState().addLine({ description: 'بيع متنوع', qty: 1, unitPrice: 5000 })
+  render(<SaleScreen />)
+  fireEvent.click(screen.getByRole('button', { name: /كاش/ }))
+  const input = await screen.findByPlaceholderText('50.00')
+  fireEvent.change(input, { target: { value: '50' } })
+  fireEvent.click(screen.getByRole('button', { name: /تمام البيعة/ }))
+  await waitFor(() => expect(saveSale).toHaveBeenCalledTimes(1))
+
+  const printBtn = await screen.findByRole('button', { name: /اطبع الإيصال/ })
+  fireEvent.click(printBtn)
+  await waitFor(() => expect(screen.getByText('الإيصال اتطبع')).toBeTruthy())
+})
