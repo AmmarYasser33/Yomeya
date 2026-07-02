@@ -34,3 +34,24 @@ export function buildUpdaterDeps(
     persistPendingSnapshot,
   }
 }
+
+// `updater` is registered on the appRouter now (so the panel is type-safe), but its real deps — the
+// snapshot/restore/persist adapters bound to the live db + livePath — are injected once at app startup.
+// Until then the delegating methods throw, mirroring the license router's `__setLicenseDeps` seam.
+let LIVE: UpdaterDeps | null = null
+export function __setUpdaterDeps(d: UpdaterDeps): void { LIVE = d } // wired once at app startup
+function dep(): UpdaterDeps {
+  if (!LIVE) throw new Error('updater deps not wired')
+  return LIVE
+}
+
+export const appUpdater = createUpdater({
+  electronCheck: () => dep().electronCheck(),
+  download: (onProgress) => dep().download(onProgress),
+  quitAndInstall: () => dep().quitAndInstall(),
+  snapshotNow: () => dep().snapshotNow(),
+  restoreSnapshot: (path) => dep().restoreSnapshot(path),
+  persistPendingSnapshot: (path) => dep().persistPendingSnapshot(path),
+})
+
+export const updaterRouter = makeUpdaterRouter(appUpdater)

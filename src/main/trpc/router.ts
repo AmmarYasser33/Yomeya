@@ -9,6 +9,7 @@ import { licenseRouter } from '../services/license'
 import { partiesRouter } from '../routers/parties'
 import { reportsRouter } from '../routers/reports'
 import { printingRouter } from '../routers/printing'
+import { updaterRouter } from '../routers/updater'
 import type { Ctx } from './context'
 
 export { router, publicProcedure, protectedProcedure } from './trpc'
@@ -24,6 +25,7 @@ export const appRouter = router({
   parties: partiesRouter,
   reports: reportsRouter,
   printing: printingRouter,
+  updater: updaterRouter,
 })
 export type AppRouter = typeof appRouter
 export function createCaller(ctx: Ctx): ReturnType<typeof appRouter.createCaller> {
