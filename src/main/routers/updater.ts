@@ -1,5 +1,10 @@
+import { join } from 'path'
 import { router, protectedProcedure } from '../trpc/trpc'
 import { createUpdater, type UpdaterDeps, type UpdaterStatus } from '../services/updater'
+
+export function genPreUpdatePath(baseDir: string, ts: number): string {
+  return join(baseDir, 'backups', 'pre-update', `pre-${ts}.db`)
+}
 
 export function makeUpdaterRouter(updater: ReturnType<typeof createUpdater>) {
   return router({

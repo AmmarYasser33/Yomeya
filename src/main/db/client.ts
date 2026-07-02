@@ -29,3 +29,15 @@ export function setSchemaVersion(db: BetterSQLite3Database<typeof schema>, n: nu
   db.insert(appMeta).values({ key: 'schema_version', value: String(n) })
     .onConflictDoUpdate({ target: appMeta.key, set: { value: String(n) } }).run()
 }
+
+export function getAppMeta(db: BetterSQLite3Database<typeof schema>, key: string): string | null {
+  return db.select().from(appMeta).where(eq(appMeta.key, key)).get()?.value ?? null
+}
+
+export function upsertAppMeta(db: BetterSQLite3Database<typeof schema>, key: string, value: string): void {
+  db.insert(appMeta).values({ key, value }).onConflictDoUpdate({ target: appMeta.key, set: { value } }).run()
+}
+
+export function deleteAppMeta(db: BetterSQLite3Database<typeof schema>, key: string): void {
+  db.delete(appMeta).where(eq(appMeta.key, key)).run()
+}
