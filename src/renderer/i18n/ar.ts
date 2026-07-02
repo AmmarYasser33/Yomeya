@@ -583,4 +583,16 @@ export const dict = {
     choosePrinter: "اختر الطابعة",
     saved: "اتسجلت إعدادات الطابعة",
   },
+  updater: {
+    title: "التحديثات",
+    check: "افحص التحديثات",
+    state_idle: "البرنامج محدّث",
+    state_checking: "بنفحص...",
+    state_available: "في تحديث جديد",
+    state_downloading: "بننزّل التحديث",
+    state_downloaded: "التحديث جاهز — نركّبه لما تقفل البرنامج",
+    state_error: "مش قادرين نفحص دلوقتي",
+    installAfterClose: "ركّب لما تقفل البرنامج",
+    snapshotFirst: "هناخد نسخة احتياطية الأول",
+  },
 } as const;
