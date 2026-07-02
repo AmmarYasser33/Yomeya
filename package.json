@@ -43,6 +43,7 @@
     "drizzle-orm": "^0.45.2",
     "electron-pos-printer": "^1.4.0",
     "electron-trpc": "^0.7.1",
+    "electron-updater": "^6.8.9",
     "lucide-react": "^0.511.0",
     "node-thermal-printer": "^4.6.0",
     "react": "^19.1.0",
