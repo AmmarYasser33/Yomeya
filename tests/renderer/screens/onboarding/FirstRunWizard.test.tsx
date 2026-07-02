@@ -1,0 +1,59 @@
+// @vitest-environment jsdom
+// tests/renderer/screens/onboarding/FirstRunWizard.test.tsx
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { it, expect, vi } from 'vitest'
+
+const setShop = vi.fn().mockResolvedValue(undefined)
+const deposit = vi.fn().mockResolvedValue({ id: 1 })
+const createItem = vi.fn().mockResolvedValue({ id: 1 })
+const complete = vi.fn().mockResolvedValue({ done: true })
+vi.mock('../../../../src/renderer/lib/trpc', () => ({
+  trpc: {
+    settings: { setShop: { useMutation: () => ({ mutateAsync: setShop }) } },
+    cash: { deposit: { useMutation: () => ({ mutateAsync: deposit }) } },
+    inventory: { createItem: { useMutation: () => ({ mutateAsync: createItem }) } },
+    onboarding: { completeFirstRun: { useMutation: () => ({ mutateAsync: complete }) } },
+  },
+}))
+
+import { FirstRunWizard } from '../../../../src/renderer/screens/onboarding/FirstRunWizard'
+
+it('walks all four steps and persists shop + opening drawer + completes', async () => {
+  render(<FirstRunWizard onDone={() => {}} />)
+  expect(screen.getByText('أهلًا بيك في يومية — 4 خطوات وتبدأ')).toBeTruthy()
+
+  fireEvent.change(screen.getByLabelText('اسم المحل'), { target: { value: 'محل الحاج سامي' } })
+  fireEvent.click(screen.getByText('التالي')) // -> drawer
+
+  fireEvent.change(screen.getByLabelText('كام في الدرج دلوقتي؟'), { target: { value: '500.00' } })
+  fireEvent.click(screen.getByText('التالي')) // -> items
+  fireEvent.click(screen.getByText('التالي')) // -> printer
+  fireEvent.click(screen.getByText('ابدأ الشغل'))
+
+  await waitFor(() => expect(complete).toHaveBeenCalledOnce())
+  expect(setShop).toHaveBeenCalledWith({ name: 'محل الحاج سامي' })
+  expect(deposit).toHaveBeenCalledWith({ amount: 50000 }) // 500.00 ج.م = 50000 قرش
+})
+
+it('blocks advancing past step one without a shop name', () => {
+  render(<FirstRunWizard onDone={() => {}} />)
+  fireEvent.click(screen.getByText('التالي'))
+  // still on step 1: the shop-name field is still present
+  expect(screen.getByLabelText('اسم المحل')).toBeTruthy()
+})
+
+it('calls createItem with the frozen ItemInput shape (no as-any) when an item is added', async () => {
+  render(<FirstRunWizard onDone={() => {}} />)
+  fireEvent.change(screen.getByLabelText('اسم المحل'), { target: { value: 'محل' } })
+  fireEvent.click(screen.getByText('التالي'))   // -> drawer
+  fireEvent.click(screen.getByText('التالي'))   // -> items
+  fireEvent.change(screen.getByLabelText('اسم الصنف'), { target: { value: 'عباية' } })
+  fireEvent.change(screen.getByLabelText('سعر البيع'), { target: { value: '120.00' } })
+  fireEvent.click(screen.getByText('ضيف صنف'))
+  fireEvent.click(screen.getByText('التالي'))   // -> printer
+  fireEvent.click(screen.getByText('ابدأ الشغل'))
+  await waitFor(() => expect(createItem).toHaveBeenCalledOnce())
+  // the wizard passes the real required ItemInput fields — price in قرش, unit filled. NOTE: createItem's
+  // input has NO `type` field (the router hardcodes type='simple' internally), so the wizard must NOT send it.
+  expect(createItem).toHaveBeenCalledWith({ name: 'عباية', price: 12000, unit: 'قطعة' })
+})

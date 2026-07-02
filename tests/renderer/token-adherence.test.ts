@@ -49,6 +49,8 @@ const ALLOWLIST: { file: string; value: string; why: string }[] = [
   { file: 'screens/suppliers/PayModal.tsx', value: 'rgba(28,22,12,0.42)', why: 'modal overlay scrim' },
   // NewPurchaseModal — modal scrim (same warm near-black, alpha overlay)
   { file: 'screens/suppliers/NewPurchaseModal.tsx', value: 'rgba(28,22,12,0.42)', why: 'modal overlay scrim' },
+  // HelpOverlay — modal scrim (same warm near-black, alpha overlay)
+  { file: 'screens/onboarding/HelpOverlay.tsx', value: 'rgba(28,22,12,0.42)', why: 'modal overlay scrim' },
   // Button — on-color text + translucent ring for solid variants
   { file: 'components/buttons/Button.tsx', value: '#fff', why: 'foreground text on solid success/danger fills' },
   { file: 'components/buttons/Button.tsx', value: 'rgba(255,255,255,0.18)', why: 'focus/press ring on solid fills' },
