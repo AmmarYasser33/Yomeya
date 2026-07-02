@@ -1,6 +1,8 @@
 import { it, expect, beforeEach } from 'vitest'
+import { eq } from 'drizzle-orm'
 import { openDb, runMigrations } from '../../../src/main/db/client'
 import { seed } from '../../../src/main/db/seed'
+import { settings } from '../../../src/main/db/schema'
 import { createCaller } from '../../../src/main/trpc/router'
 import { createContext } from '../../../src/main/trpc/context'
 import { setDb } from '../../../src/main/trpc/context'
@@ -64,4 +66,29 @@ it('unlock sets the main-side active session that createContext reads', async ()
   expect(ctx.token).toBe(token)
   __resetTokens()
   expect(getActiveToken()).toBeNull()
+})
+
+it('getPrinter returns defaults on a fresh seeded DB', async () => {
+  const caller = createCaller({ db, token: null })
+  expect(await caller.settings.getPrinter()).toEqual({ widthMm: 80, drawerKick: false })
+})
+
+it('setPrinter then getPrinter round-trips the saved config', async () => {
+  const caller = createCaller({ db, token: null })
+  await caller.settings.setPrinter({ printerName: 'X', widthMm: 58, drawerKick: true })
+  expect(await caller.settings.getPrinter()).toEqual({
+    printerName: 'X',
+    widthMm: 58,
+    drawerKick: true,
+    netAddress: undefined,
+  })
+})
+
+it('persists printer settings under keys the print path reads', async () => {
+  const caller = createCaller({ db, token: null })
+  await caller.settings.setPrinter({ printerName: 'X', widthMm: 58, drawerKick: true, netAddress: '192.168.1.5' })
+  const row = db.select().from(settings).where(eq(settings.key, 'printer')).get()
+  if (!row || row.value === null) throw new Error('expected a printer settings row')
+  const parsed = JSON.parse(row.value)
+  expect(parsed).toMatchObject({ printerName: 'X', widthMm: 58, drawerKick: true, netAddress: '192.168.1.5' })
 })

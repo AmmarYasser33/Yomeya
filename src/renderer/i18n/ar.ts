@@ -174,6 +174,7 @@ export const dict = {
     returnConfirm: "تسجيل المرتجع",
     invoiceHash: "فاتورة #",
     savedReturn: "اتسجل المرتجع",
+    printReceipt: "اطبع الإيصال",
     errors: {
       unbalanced: "المدفوع لا يساوي الإجمالي",
       creditNeedsCustomer: "الآجل لازم يتسجّل على عميل",

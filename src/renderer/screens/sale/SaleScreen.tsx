@@ -87,6 +87,8 @@ export function SaleScreen(): React.JSX.Element {
   // Customer carrying any credit remainder of the current sale (mixed/credit sale).
   const [customer, setCustomer] = React.useState<{ id: number; name: string } | null>(null)
   const [pickingCustomer, setPickingCustomer] = React.useState(false)
+  // The last invoice this screen saved — enables a manual reprint. Never auto-printed.
+  const [lastInvoiceId, setLastInvoiceId] = React.useState<number | null>(null)
 
   // The search/barcode field — focused programmatically when the cashier just starts typing.
   const searchRef = React.useRef<HTMLInputElement>(null)
@@ -280,7 +282,7 @@ export function SaleScreen(): React.JSX.Element {
     // overpay is change handed back, not booked), and any shortfall is onCredit on the customer's tab.
     const draft = buildDraft(split)
     try {
-      await flushDraftAroundSave(
+      const { invoice } = await flushDraftAroundSave(
         {
           setDraft: (d) => client.pos.setDraft.mutate(d as Parameters<typeof client.pos.setDraft.mutate>[0]),
           saveSale: (d) => client.pos.saveSale.mutate(d as Parameters<typeof client.pos.saveSale.mutate>[0]),
@@ -289,12 +291,26 @@ export function SaleScreen(): React.JSX.Element {
         draft,
       )
       invalidateMoney() // the cash part lands in the drawer — refresh the always-mounted TopBar pill
+      setLastInvoiceId(invoice.id)
       clear()
       setCustomer(null)
       flash({ tone: 'success', title: t('pos.saved') })
     } catch (err: unknown) {
       const msg = appErrorMessage(err)
       flash({ tone: 'danger', title: t('common.error'), message: msg })
+    }
+  }
+
+  // Manual reprint of the just-saved invoice — never automatic (many shops have no printer yet).
+  // printReceipt is public, so this works in sales-only mode with no lock friction.
+  async function handlePrintReceipt() {
+    const client = clientRef.current
+    if (!client || lastInvoiceId === null) return
+    try {
+      await client.printing.printReceipt.mutate({ invoiceId: lastInvoiceId })
+      flash({ tone: 'success', title: t('printing.testOk') })
+    } catch {
+      flash({ tone: 'danger', title: t('printing.failed') })
     }
   }
 
@@ -526,6 +542,11 @@ export function SaleScreen(): React.JSX.Element {
         <Button variant="ghost" size="lg" onClick={cancelSale}>
           {t('pos.cancel')}
         </Button>
+        {lastInvoiceId !== null && (
+          <Button variant="secondary" size="lg" onClick={handlePrintReceipt}>
+            {t('pos.printReceipt')}
+          </Button>
+        )}
       </div>
 
       <PaymentModal

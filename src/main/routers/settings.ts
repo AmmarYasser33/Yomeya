@@ -6,6 +6,7 @@ import { settings } from '../db/schema'
 import { hashPin, verifyPin, isLockedOut, registerAttempt } from '../lib/pin'
 import { issueToken, setActiveToken, clearActiveSession } from '../auth/tokens'
 import type { Ctx } from '../trpc/context'
+import type { PrinterConfig } from '../services/printing/print'
 
 export interface Shop {
   name: string
@@ -24,6 +25,13 @@ const shopInput = z.object({
 })
 
 const pinInput = z.object({ pin: z.string() })
+
+const printerInput = z.object({
+  printerName: z.string().optional(),
+  widthMm: z.union([z.literal(58), z.literal(80)]),
+  drawerKick: z.boolean(),
+  netAddress: z.string().optional(),
+})
 
 function readSetting(db: Ctx['db'], key: string): string | null {
   const row = db.select().from(settings).where(eq(settings.key, key)).get()
@@ -60,6 +68,25 @@ export const settingsRouter = router({
       commercialReg: input.commercialReg,
     }
     writeSetting(ctx.db, 'shop', JSON.stringify(shop))
+  }),
+
+  // Public: mirrors printReceipt being public — a sales-only cashier can still read printer config
+  // (no books data). The default matches printing.ts's readPrinterCfg exactly, so an unset config
+  // behaves identically whether read from here or from the print path.
+  getPrinter: publicProcedure.query(({ ctx }): PrinterConfig => {
+    const raw = readSetting(ctx.db, 'printer')
+    if (raw === null || raw === '') return { widthMm: 80, drawerKick: false }
+    const v = JSON.parse(raw) as Partial<PrinterConfig>
+    return {
+      printerName: v.printerName,
+      widthMm: v.widthMm === 58 ? 58 : 80,
+      drawerKick: !!v.drawerKick,
+      netAddress: v.netAddress,
+    }
+  }),
+
+  setPrinter: protectedProcedure.input(printerInput).mutation(({ ctx, input }) => {
+    writeSetting(ctx.db, 'printer', JSON.stringify(input))
   }),
 
   unlock: publicProcedure.input(pinInput).mutation(({ ctx, input }): { token: string } => {

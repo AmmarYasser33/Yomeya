@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 // tests/renderer/screens/sale.test.tsx
-import { render, screen, renderHook } from '@testing-library/react'
+import { render, screen, renderHook, fireEvent, waitFor } from '@testing-library/react'
 import { it, expect, vi } from 'vitest'
 import { useSaleStore } from '../../../src/renderer/stores/sale'
 import { SaleScreen, flushDraftAroundSave } from '../../../src/renderer/screens/sale/SaleScreen'
 import { useBarcodeWedge } from '../../../src/renderer/screens/sale/useBarcodeWedge'
+import * as trpcLib from '../../../src/renderer/lib/trpc'
 
 it('renders the empty sale screen with its CTA', () => {
   useSaleStore.getState().clear()
@@ -36,4 +37,40 @@ it('useBarcodeWedge calls onScan on a fast keystroke burst terminated by Enter',
   for (const ch of '6221031') window.dispatchEvent(new KeyboardEvent('keydown', { key: ch }))
   window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
   expect(onScan).toHaveBeenCalledWith('6221031')
+})
+
+it('prints the last saved invoice via the public printReceipt procedure on button click', async () => {
+  const printReceiptMutate = vi.fn().mockResolvedValue({ result: { ok: true, via: 'primary' } })
+  const fakeClient = {
+    pos: {
+      getDraft: { query: vi.fn().mockResolvedValue(null) },
+      quickItems: { query: vi.fn().mockResolvedValue([]) },
+      searchItems: { query: vi.fn().mockResolvedValue([]) },
+      setDraft: { mutate: vi.fn().mockResolvedValue(undefined) },
+      saveSale: { mutate: vi.fn().mockResolvedValue({ invoice: { id: 42 } }) },
+      clearDraft: { mutate: vi.fn().mockResolvedValue(undefined) },
+    },
+    printing: {
+      printReceipt: { mutate: printReceiptMutate },
+    },
+  }
+  vi.spyOn(trpcLib, 'makeTrpcClient').mockReturnValue(fakeClient as unknown as ReturnType<typeof trpcLib.makeTrpcClient>)
+
+  useSaleStore.getState().clear()
+  useSaleStore.getState().addLine({ description: 'بيع متنوع', qty: 1, unitPrice: 2500 })
+  render(<SaleScreen />)
+
+  // Before any sale is saved, there is nothing to reprint.
+  expect(screen.queryByText('اطبع الإيصال')).toBeNull()
+
+  fireEvent.click(screen.getByText('كاش'))
+  const confirmBtn = await screen.findByText('تمام البيعة')
+  fireEvent.click(confirmBtn)
+
+  const printBtn = await screen.findByText('اطبع الإيصال')
+  fireEvent.click(printBtn)
+
+  await waitFor(() => expect(printReceiptMutate).toHaveBeenCalledWith({ invoiceId: 42 }))
+
+  vi.restoreAllMocks()
 })

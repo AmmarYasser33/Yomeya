@@ -6,6 +6,7 @@ type PrintingState = {
   setWidth: (w: 80 | 58) => void
   setDrawerKick: (v: boolean) => void
   setPrinter: (name: string) => void
+  setAll: (cfg: PrinterSettings) => void
 }
 
 export const usePrintingStore = create<PrintingState>((set) => ({
@@ -13,4 +14,5 @@ export const usePrintingStore = create<PrintingState>((set) => ({
   setWidth: (widthMm) => set((s) => ({ settings: { ...s.settings, widthMm } })),
   setDrawerKick: (drawerKick) => set((s) => ({ settings: { ...s.settings, drawerKick } })),
   setPrinter: (printerName) => set((s) => ({ settings: { ...s.settings, printerName } })),
+  setAll: (settings) => set({ settings }),
 }))
