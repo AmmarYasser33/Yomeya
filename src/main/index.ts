@@ -1,9 +1,23 @@
 import { app, BrowserWindow } from 'electron'
 import { join } from 'path'
+import { readFileSync } from 'fs'
+import { networkInterfaces } from 'os'
+import { machineIdSync } from 'node-machine-id'
+import * as bwipjs from 'bwip-js/node'
+import electronLog from 'electron-log'
 import { WEB_PREFERENCES, WINDOW_OPTS, applyWindowGuards } from './window'
 import { attachTrpcIpc } from './trpc/ipc'
 import { bootDatabase } from './boot'
 import { createLogger } from './lib/logger'
+import { __setLicenseDeps, __setSignedStore } from './services/license'
+import { deriveFingerprint } from './services/license/fingerprint'
+import { tickLastSeen } from './services/license/trial'
+import { makeSafeStorageStore, makeSafeStorageSignedStore } from './services/license/store'
+import { VERIFY_KEY_PEM } from './services/license/verify-key'
+import { __setUpdaterDeps, buildUpdaterDeps, appUpdater, genPreUpdatePath } from './routers/updater'
+import { __setOnboardingDeps } from './routers/onboarding'
+import { takeSnapshot, restoreSnapshot } from './services/backup/snapshot'
+import { upsertAppMeta } from './db/client'
 
 const log = createLogger('app')
 
@@ -22,7 +36,48 @@ export function createWindow(): BrowserWindow {
 
 app.whenReady().then(() => {
   log.info('boot start')
-  bootDatabase(join(app.getPath('userData'), 'yomeya.db'))
+  const dbPath = join(app.getPath('userData'), 'yomeya.db')
+  const db = bootDatabase(dbPath)
+
+  const userData = app.getPath('userData')
+
+  // ---- License ----
+  const fingerprint = deriveFingerprint({
+    machineId: () => { try { return machineIdSync() } catch { return '' } },
+    macAddresses: () =>
+      Object.values(networkInterfaces())
+        .flat()
+        .filter((n): n is NonNullable<typeof n> => !!n && !n.internal && !!n.mac && n.mac !== '00:00:00:00:00:00')
+        .map((n) => n.mac),
+    volumeSerial: () => '',   // inert in v1; machineId is the primary source
+  })
+  __setLicenseDeps({
+    store: makeSafeStorageStore(join(userData, 'license.bin')),
+    fingerprint: () => fingerprint,        // deriveFingerprint result is memoized once here
+    verifyKeyPem: VERIFY_KEY_PEM,
+  })
+  __setSignedStore(makeSafeStorageSignedStore(join(userData, 'signed.bin')))
+  tickLastSeen(db, Date.now())
+
+  // ---- Updater (real-update path is external-ops-gated; next-launch migration flow deferred) ----
+  __setUpdaterDeps(buildUpdaterDeps(
+    async () => ({ path: takeSnapshot(db, genPreUpdatePath(userData, Date.now())).path }),
+    (p) => restoreSnapshot(dbPath, p),
+    (p) => upsertAppMeta(db, 'pending_update_snapshot', p),
+  ))
+  const stopUpdates = appUpdater.startSchedule(6 * 60 * 60 * 1000)
+  app.on('before-quit', () => stopUpdates())
+
+  // ---- Onboarding ----
+  __setOnboardingDeps({
+    sticker: { toSvg: (o) => bwipjs.toSVG(o) },
+    logs: {
+      logFiles: () => { const f = electronLog.transports.file.getFile?.(); return f ? [f.path] : [] },
+      readFile: (p) => readFileSync(p, 'utf8'),
+      appVersion: () => app.getVersion(),
+    },
+  })
+
   attachTrpcIpc()
   createWindow()
   log.info('window created')
