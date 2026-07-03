@@ -57,3 +57,20 @@ it('calls createItem with the frozen ItemInput shape (no as-any) when an item is
   // input has NO `type` field (the router hardcodes type='simple' internally), so the wizard must NOT send it.
   expect(createItem).toHaveBeenCalledWith({ name: 'عباية', price: 12000, unit: 'قطعة' })
 })
+
+it('surfaces a finish error instead of soft-locking when a mutation rejects', async () => {
+  setShop.mockRejectedValueOnce(new Error('boom'))
+  const onDone = vi.fn()
+  render(<FirstRunWizard onDone={onDone} />)
+  fireEvent.change(screen.getByLabelText('اسم المحل'), { target: { value: 'محل' } })
+  fireEvent.click(screen.getByText('التالي')) // -> drawer
+  fireEvent.click(screen.getByText('التالي')) // -> items
+  fireEvent.click(screen.getByText('التالي')) // -> printer
+  fireEvent.click(screen.getByText('ابدأ الشغل'))
+
+  await waitFor(() => expect(screen.getByRole('alert')).toBeTruthy())
+  expect(screen.getByRole('alert').textContent).toBe('حصل خطأ، جرّب تاني')
+  expect(onDone).not.toHaveBeenCalled()
+  // wizard stays mounted and interactive — no soft-lock
+  expect(screen.getByRole('dialog', { name: 'أهلًا بيك في يومية — 4 خطوات وتبدأ' })).toBeTruthy()
+})

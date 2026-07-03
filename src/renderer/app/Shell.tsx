@@ -91,6 +91,8 @@ function RouteContent(): React.JSX.Element {
   const route = useAppStore((s) => s.route)
   const readOnly = useAppStore((s) => s.readOnly)
 
+  // Unreachable while Shell hard-gates on mode==='readonly' with ActivationScreen before RouteContent mounts;
+  // retained as the hook for a softer read-only (view-open) option pending an owner decision.
   if (route === 'sale' && !canSell(readOnly)) {
     return <SaleReadOnlyBanner message={t('license.readOnly')} />
   }

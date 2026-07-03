@@ -12,6 +12,7 @@ export function FirstRunWizard({ onDone }: Props) {
   const [items, setItems] = useState<{ name: string; price: string }[]>([])
   const [itemName, setItemName] = useState('')
   const [itemPrice, setItemPrice] = useState('')
+  const [error, setError] = useState<string | null>(null)
 
   const setShop = trpc.settings.setShop.useMutation()
   const deposit = trpc.cash.deposit.useMutation()
@@ -30,21 +31,28 @@ export function FirstRunWizard({ onDone }: Props) {
   }
 
   async function finish() {
-    await setShop.mutateAsync({ name: shopName })
-    if (drawer.trim() !== '') await deposit.mutateAsync({ amount: parseMoney(drawer) })
-    for (const it of items) {
-      // ItemInput is Plan 1's frozen type (inferred via inferRouterInputs on trpc.inventory.createItem).
-      // The wizard supplies the required fields for a simple item — no `as any` cast. createItem's input
-      // has NO `type` field (the router hardcodes type='simple'); sending it would be a TS excess-property error.
-      const input: RouterInputs['inventory']['createItem'] = {
-        name: it.name,
-        price: parseMoney(it.price),
-        unit: 'قطعة',
+    setError(null)
+    try {
+      await setShop.mutateAsync({ name: shopName })
+      if (drawer.trim() !== '') await deposit.mutateAsync({ amount: parseMoney(drawer) })
+      for (const it of items) {
+        // ItemInput is Plan 1's frozen type (inferred via inferRouterInputs on trpc.inventory.createItem).
+        // The wizard supplies the required fields for a simple item — no `as any` cast. createItem's input
+        // has NO `type` field (the router hardcodes type='simple'); sending it would be a TS excess-property error.
+        const input: RouterInputs['inventory']['createItem'] = {
+          name: it.name,
+          price: parseMoney(it.price),
+          unit: 'قطعة',
+        }
+        await createItem.mutateAsync(input)
       }
-      await createItem.mutateAsync(input)
+      await complete.mutateAsync()
+      onDone()
+    } catch {
+      // v1: a retry after a mid-sequence failure may re-run an already-succeeded setShop/deposit/createItem —
+      // acceptable for now (local writes, rare); this only needs to end the no-feedback soft-lock.
+      setError(t('onboarding.finishError'))
     }
-    await complete.mutateAsync()
-    onDone()
   }
 
   return (
@@ -66,6 +74,7 @@ export function FirstRunWizard({ onDone }: Props) {
         </div>
       )}
       {step === 3 && <p>{t('onboarding.stepPrinter')}</p>}
+      {error != null && <p role="alert">{error}</p>}
       <div>
         {step > 0 && <Button variant="secondary" onClick={() => setStep((s) => s - 1)}>{t('onboarding.back')}</Button>}
         {step < 3

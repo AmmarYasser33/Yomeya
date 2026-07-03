@@ -611,6 +611,7 @@ export const dict = {
     back: "رجوع",
     next: "التالي",
     finish: "ابدأ الشغل",
+    finishError: "حصل خطأ، جرّب تاني",
     helpTitle: "شرح سريع",
     helpMissing: "لسه مفيش فيديو للشاشة دي",
     sendWhatsapp: "ابعتلنا على واتساب",
