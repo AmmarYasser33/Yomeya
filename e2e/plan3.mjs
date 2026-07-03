@@ -8,6 +8,7 @@
 // Run after `npm run build` with the Electron-ABI native binary (`npm run rebuild:electron`):
 //   node e2e/plan3.mjs
 import { _electron as electron } from 'playwright'
+import { passFirstRun } from './_first-run.mjs'
 import { mkdtempSync, rmSync, mkdirSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
@@ -43,6 +44,7 @@ win.on('pageerror', (e) => errors.push(`[pageerror] ${e.message}`))
 
 await win.waitForLoadState('domcontentloaded')
 await win.waitForFunction(() => globalThis.electronTRPC != null, { timeout: 15000 })
+await passFirstRun(win) // fresh DB → first-run wizard blocks the shell; complete it to reach the routes
 
 // ── Part A: reports IPC round-trips over the real bridge ───────────────────────────────────────
 const reports = await win

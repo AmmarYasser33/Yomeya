@@ -18,6 +18,9 @@ const app = await electron.launch({ args: ['out/main/index.js'], env })
 const errors = []
 app.process().stderr?.on('data', (d) => {
   const s = String(d)
+  // Chromium GPU-process compositor warnings are environment noise (headless / VM / no GPU)
+  // and say nothing about whether the app booted — ignore them so they don't mask a real failure.
+  if (/ERROR:gpu[\\/]|GPU state invalid|command_buffer/i.test(s)) return
   if (/preload|error/i.test(s)) errors.push(`[main stderr] ${s.trim()}`)
 })
 

@@ -12,6 +12,7 @@
 // Run after `npm run build` with the Electron-ABI binary (`npm run rebuild:electron`):
 //   node e2e/type-search.mjs
 import { _electron as electron } from 'playwright'
+import { passFirstRun } from './_first-run.mjs'
 import { mkdtempSync, rmSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
@@ -39,6 +40,7 @@ win.on('console', (m) => { if (m.type() === 'error') errors.push(`[console] ${m.
 
 await win.waitForLoadState('domcontentloaded')
 await win.waitForFunction(() => globalThis.electronTRPC != null, { timeout: 15000 })
+await passFirstRun(win) // fresh DB → complete first-run wizard to reach the shell
 
 const ipc = (path, type, input) =>
   win.evaluate(
