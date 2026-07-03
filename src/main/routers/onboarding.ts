@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { eq } from 'drizzle-orm'
-import { router, protectedProcedure } from '../trpc/trpc'
+import { router, publicProcedure, protectedProcedure } from '../trpc/trpc'
 import { appMeta } from '../db/schema'
 import { generateStickerSheet, type StickerDeps } from '../services/onboarding/sticker'
 import { collectLogs, type LogDeps } from '../services/onboarding/logs'
@@ -16,12 +16,13 @@ const GUIDE_HTML = `<!doctype html><html dir="rtl" lang="ar"><head><meta charset
 
 export function makeOnboardingRouter(deps: { sticker: StickerDeps; logs: LogDeps }) {
   return router({
-    firstRunState: protectedProcedure.query(({ ctx }) => {
+    // Public: the Shell queries this reactively on every mount, before any PIN exists.
+    firstRunState: publicProcedure.query(({ ctx }) => {
       const fr = ctx.db.select().from(appMeta).where(eq(appMeta.key, 'first_run_at')).get()
       const done = ctx.db.select().from(appMeta).where(eq(appMeta.key, 'onboarding_done')).get()
       return { firstRunAt: fr ? Number(fr.value) : null, done: done?.value === '1' }
     }),
-    completeFirstRun: protectedProcedure.mutation(({ ctx }) => {
+    completeFirstRun: publicProcedure.mutation(({ ctx }) => {
       ctx.db.insert(appMeta).values({ key: 'onboarding_done', value: '1' })
         .onConflictDoUpdate({ target: appMeta.key, set: { value: '1' } }).run()
       return { done: true as const }

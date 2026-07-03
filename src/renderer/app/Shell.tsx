@@ -6,6 +6,7 @@ import { Sidebar } from './Sidebar'
 import { TopBar } from './TopBar'
 import { LockScreen } from './LockScreen'
 import { useAppStore } from '../stores/root'
+import { useOnboardingStore } from '../stores/onboarding'
 import { settingsPanels } from './settings'
 import { SaleScreen } from '../screens/sale/SaleScreen'
 import { InventoryScreen } from '../screens/inventory/InventoryScreen'
@@ -15,8 +16,11 @@ import { ExpensesScreen } from '../screens/expenses/ExpensesScreen'
 import { DrawerScreen } from '../screens/drawer/DrawerScreen'
 import { CloseScreen } from '../screens/close/CloseScreen'
 import ReportsScreen from '../screens/reports/ReportsScreen'
+import { ActivationScreen } from '../screens/activation/ActivationScreen'
+import { FirstRunWizard } from '../screens/onboarding/FirstRunWizard'
+import { HelpOverlay } from '../screens/onboarding/HelpOverlay'
 import { KEYMAP } from '../../main/lib/keymap'
-import { makeTrpcClient } from '../lib/trpc'
+import { trpc } from '../lib/trpc'
 
 // Pure helper — unit-tested in readonly.test.tsx
 export function canSell(readOnly: boolean): boolean {
@@ -104,6 +108,9 @@ function useGlobalKeys() {
       if (e.key === KEYMAP.closeDay.key) {
         e.preventDefault()
         setRoute('close')
+      } else if (e.key === 'F1') {
+        e.preventDefault()
+        useOnboardingStore.getState().openHelp()
       }
     }
     window.addEventListener('keydown', onKey)
@@ -114,21 +121,38 @@ function useGlobalKeys() {
 export function Shell(): React.JSX.Element {
   const lockState = useAppStore((s) => s.lockState)
   const setReadOnly = useAppStore((s) => s.setReadOnly)
+  const route = useAppStore((s) => s.route)
+  const helpOpen = useOnboardingStore((s) => s.helpOpen)
+  const closeHelp = useOnboardingStore((s) => s.closeHelp)
 
-  // Fetch trial state on mount; guarded so the app works before/without the bridge
+  // Both public — safe to fetch via the provider hooks in sales-only/locked mode without
+  // tripping the re-lock link (see licenseRouter.status / onboardingRouter.firstRunState).
+  const status = trpc.license.status.useQuery()
+  const firstRun = trpc.onboarding.firstRunState.useQuery()
+
   React.useEffect(() => {
-    let cancelled = false
-    ;(async () => {
-      try {
-        const client = makeTrpcClient()
-        const state = await client.license.trialState.query()
-        if (!cancelled) setReadOnly(state.readOnly)
-      } catch { /* IPC bridge unavailable in test/jsdom */ }
-    })()
-    return () => { cancelled = true }
-  }, [setReadOnly])
+    if (status.data) setReadOnly(status.data.mode === 'readonly')
+  }, [status.data, setReadOnly])
 
   useGlobalKeys()
+
+  // Gate order — each defaults to NOT-gated while its query is loading/errored (data undefined),
+  // so a slow/failed license query never blanks or wrongly blocks the app.
+  if (status.data?.mode === 'readonly') {
+    return (
+      <div dir="rtl">
+        <ActivationScreen />
+      </div>
+    )
+  }
+
+  if (firstRun.data?.done === false) {
+    return (
+      <div dir="rtl">
+        <FirstRunWizard onDone={() => { void firstRun.refetch() }} />
+      </div>
+    )
+  }
 
   if (lockState === 'locked') {
     return (
@@ -147,6 +171,7 @@ export function Shell(): React.JSX.Element {
           <RouteContent />
         </main>
       </div>
+      {helpOpen && <HelpOverlay screenKey={route} hasVideo={false} onClose={closeHelp} />}
     </div>
   )
 }
