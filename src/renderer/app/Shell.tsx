@@ -91,8 +91,7 @@ function RouteContent(): React.JSX.Element {
   const route = useAppStore((s) => s.route)
   const readOnly = useAppStore((s) => s.readOnly)
 
-  // Unreachable while Shell hard-gates on mode==='readonly' with ActivationScreen before RouteContent mounts;
-  // retained as the hook for a softer read-only (view-open) option pending an owner decision.
+  // Live path: a trial-ended (unactivated) shop keeps every screen viewable except selling.
   if (route === 'sale' && !canSell(readOnly)) {
     return <SaleReadOnlyBanner message={t('license.readOnly')} />
   }
@@ -127,9 +126,10 @@ export function Shell(): React.JSX.Element {
   const helpOpen = useOnboardingStore((s) => s.helpOpen)
   const closeHelp = useOnboardingStore((s) => s.closeHelp)
 
-  // Both public — safe to fetch via the provider hooks in sales-only/locked mode without
-  // tripping the re-lock link (see licenseRouter.status / onboardingRouter.firstRunState).
+  // All public — safe to fetch via the provider hooks in sales-only/locked mode without
+  // tripping the re-lock link (see licenseRouter.status/trialState / onboardingRouter.firstRunState).
   const status = trpc.license.status.useQuery()
+  const trial = trpc.license.trialState.useQuery()
   const firstRun = trpc.onboarding.firstRunState.useQuery()
 
   React.useEffect(() => {
@@ -140,7 +140,11 @@ export function Shell(): React.JSX.Element {
 
   // Gate order — each defaults to NOT-gated while its query is loading/errored (data undefined),
   // so a slow/failed license query never blanks or wrongly blocks the app.
-  if (status.data?.mode === 'readonly') {
+  //
+  // Clock-rollback is a correctness block, not a paywall — the app can't trust its trial dates until the
+  // clock is fixed, so it takes over the screen (ActivationScreen renders its clock sub-state). Ordinary
+  // trial-expiry does NOT hard-block: it degrades to read-only (selling stops, viewing stays open) below.
+  if (trial.data?.clockRolledBack) {
     return (
       <div dir="rtl">
         <ActivationScreen />

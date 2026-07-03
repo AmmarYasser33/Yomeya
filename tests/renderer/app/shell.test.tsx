@@ -7,6 +7,7 @@ import { it, expect, vi, beforeEach } from 'vitest'
 // tRPC Provider. makeTrpcClient throws (no bridge) — Shell no longer calls it, but other code may.
 let licenseStatus: { mode: 'active' | 'trial' | 'readonly' } | undefined = { mode: 'trial' }
 let firstRunState: { done: boolean } | undefined = { done: true }
+let trialState: { clockRolledBack: boolean } | undefined = { clockRolledBack: false }
 
 vi.mock('../../../src/renderer/lib/trpc', async (orig) => {
   const actual = (await orig()) as Record<string, unknown>
@@ -21,7 +22,7 @@ vi.mock('../../../src/renderer/lib/trpc', async (orig) => {
       backup: { status: { useQuery: () => ({ data: undefined }) } },
       license: {
         status: { useQuery: () => ({ data: licenseStatus, refetch: () => {} }) },
-        trialState: { useQuery: () => ({ data: undefined }) },
+        trialState: { useQuery: () => ({ data: trialState }) },
         deviceCode: { useQuery: () => ({ data: undefined }) },
         activate: { useMutation: () => ({ mutateAsync: async () => ({}) }) },
       },
@@ -47,6 +48,7 @@ import { NAV_ITEMS } from '../../../src/renderer/app/nav'
 beforeEach(() => {
   licenseStatus = { mode: 'trial' }
   firstRunState = { done: true }
+  trialState = { clockRolledBack: false }
   useAppStore.getState().unlock()
   useAppStore.setState({ booksLocked: false, readOnly: false })
   useAppStore.getState().setRoute('sale')
@@ -64,10 +66,19 @@ it('wires every nav route to a screen — none falls through to the coming-soon 
   for (const item of NAV_ITEMS) expect(wired).toContain(item.key)
 })
 
-it('mounts the activation screen when the license status is readonly', () => {
-  licenseStatus = { mode: 'readonly' }
+it('mounts the activation screen when the clock has been rolled back', () => {
+  trialState = { clockRolledBack: true }
   render(<Shell />)
-  expect(screen.getByText('كود الجهاز')).toBeTruthy()
+  expect(screen.getByRole('alertdialog')).toBeTruthy()
+})
+
+it('keeps the normal shell open (soft read-only) when the trial has simply expired', () => {
+  licenseStatus = { mode: 'readonly' }
+  trialState = { clockRolledBack: false }
+  render(<Shell />)
+  expect(screen.getAllByText('البيع').length).toBeGreaterThan(0)
+  expect(screen.queryByRole('alertdialog')).toBeNull()
+  expect(screen.queryByText('كود الجهاز')).toBeNull()
 })
 
 it('mounts the first-run wizard when onboarding is not done (trial/active)', () => {
