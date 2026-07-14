@@ -15,8 +15,11 @@ export function openDb(path: string): BetterSQLite3Database<typeof schema> {
   return drizzle(sqlite, { schema })
 }
 
-export function runMigrations(db: BetterSQLite3Database<typeof schema>): void {
-  migrate(db, { migrationsFolder: 'drizzle' })
+export function runMigrations(
+  db: BetterSQLite3Database<typeof schema>,
+  migrationsFolder = 'drizzle',
+): void {
+  migrate(db, { migrationsFolder })
   ;(db as any).$client.exec('ANALYZE')
 }
 

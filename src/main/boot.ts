@@ -7,10 +7,13 @@ import { createLogger } from './lib/logger'
 
 const log = createLogger('db')
 
-export function bootDatabase(path: string): BetterSQLite3Database<typeof schema> {
+export function bootDatabase(
+  path: string,
+  migrationsFolder?: string,
+): BetterSQLite3Database<typeof schema> {
   log.info('opening database', path)
   const db = openDb(path)
-  runMigrations(db)
+  runMigrations(db, migrationsFolder)
   log.debug('migrations applied')
   seed(db)
   log.debug('seed complete')

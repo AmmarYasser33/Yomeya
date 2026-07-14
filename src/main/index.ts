@@ -1,4 +1,4 @@
-import { app, BrowserWindow } from 'electron'
+import { app, BrowserWindow, dialog } from 'electron'
 import { join } from 'path'
 import { readFileSync } from 'fs'
 import { networkInterfaces } from 'os'
@@ -37,7 +37,7 @@ export function createWindow(): BrowserWindow {
 app.whenReady().then(() => {
   log.info('boot start')
   const dbPath = join(app.getPath('userData'), 'yomeya.db')
-  const db = bootDatabase(dbPath)
+  const db = bootDatabase(dbPath, join(app.getAppPath(), 'drizzle'))
 
   const userData = app.getPath('userData')
 
@@ -84,5 +84,7 @@ app.whenReady().then(() => {
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow() })
 }).catch((err) => {
   log.error('boot failed', err)
+  dialog.showErrorBox('Yomeya failed to start', String(err?.stack ?? err))
+  app.quit()
 })
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit() })
