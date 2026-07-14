@@ -37,7 +37,7 @@ export function createWindow(): BrowserWindow {
 app.whenReady().then(() => {
   log.info('boot start')
   const dbPath = join(app.getPath('userData'), 'yomeya.db')
-  const db = bootDatabase(dbPath, join(app.getAppPath(), 'drizzle'))
+  const db = bootDatabase(dbPath, join(__dirname, '../../drizzle'))
 
   const userData = app.getPath('userData')
 
