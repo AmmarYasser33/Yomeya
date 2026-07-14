@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // tests/renderer/screens/onboarding/FirstRunWizard.test.tsx
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
 import { it, expect, vi } from 'vitest'
 
 const setShop = vi.fn().mockResolvedValue(undefined)
@@ -73,9 +73,14 @@ it('does not double-post the opening drawer deposit on a rapid double-click', as
   fireEvent.click(screen.getByText('التالي')) // -> printer
 
   const finishButton = screen.getByText('ابدأ الشغل')
-  // Same-tick double click: both events fire before either mutateAsync resolves.
-  fireEvent.click(finishButton)
-  fireEvent.click(finishButton)
+  // Both clicks share ONE outer act(): nested-act semantics defer React's per-click flush to the
+  // outermost act, so no re-render happens between the two synchronous clicks — `busy`/`disabled` stay
+  // stale, so a state-only guard (or disabled-button alone) would let the second click through (2 calls).
+  // Only the synchronous `submitting.current` ref, mutated before the first await, blocks it (1 call).
+  act(() => {
+    fireEvent.click(finishButton)
+    fireEvent.click(finishButton)
+  })
 
   await waitFor(() => expect(onDone).toHaveBeenCalledOnce())
   expect(deposit).toHaveBeenCalledTimes(1)
