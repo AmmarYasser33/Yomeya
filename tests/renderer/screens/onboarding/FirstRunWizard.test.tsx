@@ -58,6 +58,29 @@ it('calls createItem with the frozen ItemInput shape (no as-any) when an item is
   expect(createItem).toHaveBeenCalledWith({ name: 'عباية', price: 12000, unit: 'قطعة' })
 })
 
+it('does not double-post the opening drawer deposit on a rapid double-click', async () => {
+  setShop.mockClear()
+  deposit.mockClear()
+  createItem.mockClear()
+  complete.mockClear()
+  const onDone = vi.fn()
+  render(<FirstRunWizard onDone={onDone} />)
+  fireEvent.change(screen.getByLabelText('اسم المحل'), { target: { value: 'محل الحاج سامي' } })
+  fireEvent.click(screen.getByText('التالي')) // -> drawer
+
+  fireEvent.change(screen.getByLabelText('كام في الدرج دلوقتي؟'), { target: { value: '500.00' } })
+  fireEvent.click(screen.getByText('التالي')) // -> items
+  fireEvent.click(screen.getByText('التالي')) // -> printer
+
+  const finishButton = screen.getByText('ابدأ الشغل')
+  // Same-tick double click: both events fire before either mutateAsync resolves.
+  fireEvent.click(finishButton)
+  fireEvent.click(finishButton)
+
+  await waitFor(() => expect(onDone).toHaveBeenCalledOnce())
+  expect(deposit).toHaveBeenCalledTimes(1)
+})
+
 it('surfaces a finish error instead of soft-locking when a mutation rejects', async () => {
   setShop.mockRejectedValueOnce(new Error('boom'))
   const onDone = vi.fn()

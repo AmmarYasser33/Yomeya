@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { t, parseMoney } from '../../i18n' // renderer re-export — renderer code never imports from src/main
 import { Button, Input, Badge } from '../../components'
 import { trpc, type RouterInputs } from '../../lib/trpc' // RouterInputs = inferRouterInputs<AppRouter>
@@ -13,6 +13,8 @@ export function FirstRunWizard({ onDone }: Props) {
   const [itemName, setItemName] = useState('')
   const [itemPrice, setItemPrice] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const submitting = useRef(false)
 
   const setShop = trpc.settings.setShop.useMutation()
   const deposit = trpc.cash.deposit.useMutation()
@@ -31,6 +33,9 @@ export function FirstRunWizard({ onDone }: Props) {
   }
 
   async function finish() {
+    if (submitting.current) return // blocks a same-tick double-click from re-posting the deposit
+    submitting.current = true
+    setBusy(true)
     setError(null)
     try {
       await setShop.mutateAsync({ name: shopName })
@@ -52,6 +57,8 @@ export function FirstRunWizard({ onDone }: Props) {
       // v1: a retry after a mid-sequence failure may re-run an already-succeeded setShop/deposit/createItem —
       // acceptable for now (local writes, rare); this only needs to end the no-feedback soft-lock.
       setError(t('onboarding.finishError'))
+      submitting.current = false
+      setBusy(false)
     }
   }
 
@@ -79,7 +86,7 @@ export function FirstRunWizard({ onDone }: Props) {
         {step > 0 && <Button variant="secondary" onClick={() => setStep((s) => s - 1)}>{t('onboarding.back')}</Button>}
         {step < 3
           ? <Button variant="primary" onClick={next}>{t('onboarding.next')}</Button>
-          : <Button variant="success" onClick={finish}>{t('onboarding.finish')}</Button>}
+          : <Button variant="success" onClick={finish} disabled={busy}>{t('onboarding.finish')}</Button>}
       </div>
     </div>
   )
