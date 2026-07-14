@@ -5,9 +5,12 @@ import { trpc } from '../../../lib/trpc'
 import { registerSettingsPanel } from '../../../app/settings/registry'
 
 export function LicensePanel() {
+  const utils = trpc.useUtils()
   const status = trpc.license.status.useQuery()
   const deviceCode = trpc.license.deviceCode.useQuery()
-  const activate = trpc.license.activate.useMutation()
+  const activate = trpc.license.activate.useMutation({
+    onSuccess: () => { void utils.license.status.invalidate(); void utils.license.trialState.invalidate() },
+  })
   const [importing, setImporting] = useState(false)
   const [licenseFile, setLicenseFile] = useState('')
   const [error, setError] = useState<string | null>(null)

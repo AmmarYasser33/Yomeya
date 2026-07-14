@@ -98,3 +98,13 @@ it('reveals the reissued-license import field on transfer and activates the impo
   fireEvent.click(screen.getByText('فعّل'))
   await waitFor(() => expect(activate).toHaveBeenCalledOnce()) // wired to trpc.license.activate, not a no-op
 })
+
+it('settings license activation invalidates license status/trialState (lifts read-only)', async () => {
+  activate.mockClear()
+  render(<LicensePanel />)
+  fireEvent.click(screen.getByText('نقل الترخيص لجهاز جديد'))
+  fireEvent.change(screen.getByPlaceholderText('الصق كود الرخصة'), { target: { value: '{"payload":{},"signatureB64":"x"}' } })
+  fireEvent.click(screen.getByText('فعّل'))
+  await waitFor(() => expect(statusInvalidate).toHaveBeenCalled())
+  expect(trialInvalidate).toHaveBeenCalled()
+})
