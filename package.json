@@ -25,6 +25,7 @@
     "e2e:add": "node e2e/add-product.mjs",
     "e2e:typesearch": "node e2e/type-search.mjs",
     "e2e:sellafterclose": "node e2e/sell-after-close.mjs",
+    "e2e:packaged": "node e2e/packaged-smoke.mjs",
     "preview": "electron-vite preview",
     "test": "vitest run",
     "test:reports": "vitest run tests/main/reports tests/main/routers/reports.test.ts",
