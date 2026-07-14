@@ -23,7 +23,7 @@ export function ActivationScreen() {
     return (
       <div role="alertdialog">
         <p>{t('license.clockRolledBack')}</p>
-        <Button variant="secondary" onClick={() => status.refetch()}>{t('license.recheck')}</Button>
+        <Button variant="secondary" onClick={() => { void trial.refetch(); void status.refetch() }}>{t('license.recheck')}</Button>
       </div>
     )
   }
