@@ -15,6 +15,7 @@ vi.mock('../../../src/renderer/lib/trpc', async (orig) => {
     ...actual,
     makeTrpcClient: () => { throw new Error('no bridge in jsdom') },
     trpc: {
+      useUtils: () => ({ license: { status: { invalidate: () => {} }, trialState: { invalidate: () => {} } } }),
       cash: {
         drawerBalance: { useQuery: () => ({ data: undefined }) },
         deposit: { useMutation: () => ({ mutateAsync: async () => ({}) }) },
