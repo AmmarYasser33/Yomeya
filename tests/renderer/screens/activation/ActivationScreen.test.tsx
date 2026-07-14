@@ -12,25 +12,44 @@ const trialData = vi.hoisted(() => ({
   data: { firstRunAt: 0, daysLeft: 12, clockRolledBack: false },
   refetch: vi.fn(),
 }))
+const statusInvalidate = vi.hoisted(() => vi.fn())
+const trialInvalidate = vi.hoisted(() => vi.fn())
 
 vi.mock('../../../../src/renderer/lib/trpc', () => ({
   trpc: {
+    useUtils: () => ({
+      license: {
+        status: { invalidate: statusInvalidate },
+        trialState: { invalidate: trialInvalidate },
+      },
+    }),
     license: {
       status: { useQuery: () => statusData },
       trialState: { useQuery: () => trialData },
       deviceCode: { useQuery: () => ({ data: { code: 'ABCDEF-012345-6789AB' } }) },
-      activate: { useMutation: () => ({ mutateAsync: activate }) },
+      activate: {
+        useMutation: (opts?: { onSuccess?: () => void }) => ({
+          mutateAsync: async (v: unknown) => {
+            const r = await activate(v)
+            opts?.onSuccess?.()
+            return r
+          },
+        }),
+      },
     },
   },
 }))
 
 import { ActivationScreen } from '../../../../src/renderer/screens/activation/ActivationScreen'
+import { useLicenseStore } from '../../../../src/renderer/stores/license'
 
 beforeEach(() => {
   statusData.data = { activated: false, mode: 'trial', fingerprint: 'abcdef0123', expiresAt: null }
   trialData.data = { firstRunAt: 0, daysLeft: 12, clockRolledBack: false }
   statusData.refetch.mockClear()
   trialData.refetch.mockClear()
+  statusInvalidate.mockClear()
+  trialInvalidate.mockClear()
 })
 
 it('shows the trial countdown and the activate CTA', () => {
@@ -54,6 +73,16 @@ it('clock-rollback recheck refetches the trial state (not just status)', () => {
   expect(screen.getByRole('alertdialog')).toBeTruthy()
   fireEvent.click(screen.getByText('افحص تاني'))
   expect(trialData.refetch).toHaveBeenCalled()
+})
+
+it('a successful activation invalidates license status/trialState and leaves the activate view', async () => {
+  useLicenseStore.getState().showActivate()
+  render(<ActivationScreen />)
+  fireEvent.change(screen.getByPlaceholderText('الصق كود الرخصة'), { target: { value: '{"payload":{},"signatureB64":"x"}' } })
+  fireEvent.click(screen.getByText('فعّل'))
+  await waitFor(() => expect(statusInvalidate).toHaveBeenCalled())
+  expect(trialInvalidate).toHaveBeenCalled()
+  expect(useLicenseStore.getState().view).toBe('trial')
 })
 
 import { LicensePanel } from '../../../../src/renderer/screens/settings/panels/LicensePanel'
