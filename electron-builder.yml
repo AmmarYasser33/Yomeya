@@ -18,10 +18,16 @@ files:
 
 win:
   executableName: Yomeya
+  icon: src/renderer/assets/icons/icon.ico
   target:
     - target: nsis
       arch:
         - x64
+
+asarUnpack:
+  - '**/node_modules/better-sqlite3/**'
+
+npmRebuild: false
 
 nsis:
   artifactName: '${name}-${version}-setup.${ext}'

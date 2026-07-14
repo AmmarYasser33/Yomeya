@@ -10,6 +10,8 @@
     "dev": "electron-vite dev",
     "predev": "node scripts/rebuild-native.mjs electron",
     "build": "electron-vite build",
+    "pack:dir": "npm run rebuild:electron && electron-vite build && electron-builder --dir",
+    "dist": "npm run rebuild:electron && electron-vite build && electron-builder --win",
     "e2e": "node e2e/smoke.mjs",
     "e2e:plan2": "node e2e/plan2.mjs",
     "e2e:plan3": "node e2e/plan3.mjs",
