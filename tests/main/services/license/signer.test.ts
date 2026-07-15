@@ -1,6 +1,6 @@
 import { it, expect } from 'vitest'
 import { generateKeyPairSync } from 'node:crypto'
-import { signLicenseFile } from '../../../../scripts/license/sign.mjs'
+import { signLicenseFile, parseExpires } from '../../../../scripts/license/sign.mjs'
 import { generateLicenseKeypair } from '../../../../scripts/license/keygen.mjs'
 import { verifyLicense } from '../../../../src/main/services/license/verify'
 
@@ -46,4 +46,16 @@ it('produces a usable keypair from generateLicenseKeypair', () => {
   const signed = JSON.parse(file)
 
   expect(verifyLicense(signed, FP, publicKeyPem, Date.now())).toEqual({ valid: true, payload: signed.payload })
+})
+
+it('parseExpires treats "never" as permanent (no expiry)', () => {
+  expect(parseExpires('never')).toBe(null)
+})
+
+it('parseExpires parses a numeric unix-ms string', () => {
+  expect(parseExpires('1700000000000')).toBe(1700000000000)
+})
+
+it('parseExpires rejects a non-numeric, non-"never" value instead of silently minting a permanent license', () => {
+  expect(() => parseExpires('nope')).toThrow()
 })

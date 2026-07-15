@@ -14,14 +14,18 @@ const STATE_LABEL: Record<UState, TKey> = {
   error: 'updater.state_error',
 }
 
+export function updatePollInterval(state: string | undefined, downloadPending: boolean): 500 | false {
+  return state === 'downloading' || downloadPending ? 500 : false
+}
+
 export function UpdatePanel() {
   const utils = trpc.useUtils()
-  const status = trpc.updater.status.useQuery(undefined, {
-    refetchInterval: (q) => (q.state.data?.state === 'downloading' ? 500 : false),
-  })
   const check = trpc.updater.check.useMutation({ onSuccess: () => utils.updater.status.invalidate() })
   const download = trpc.updater.download.useMutation({ onSuccess: () => utils.updater.status.invalidate() })
   const install = trpc.updater.install.useMutation()
+  const status = trpc.updater.status.useQuery(undefined, {
+    refetchInterval: (q) => updatePollInterval(q.state.data?.state, download.isPending),
+  })
 
   const state: UState = status.data?.state ?? 'idle'
 

@@ -29,6 +29,7 @@ vi.mock('../../../../src/renderer/lib/trpc', () => ({
       },
       download: {
         useMutation: (opts?: { onSuccess?: () => void }) => ({
+          isPending: false,
           mutateAsync: async () => {
             const r = await download()
             opts?.onSuccess?.()
@@ -43,7 +44,7 @@ vi.mock('../../../../src/renderer/lib/trpc', () => ({
   },
 }))
 
-import { UpdatePanel } from '../../../../src/renderer/screens/settings/panels/UpdatePanel'
+import { UpdatePanel, updatePollInterval } from '../../../../src/renderer/screens/settings/panels/UpdatePanel'
 
 beforeEach(() => {
   statusData.data = { state: 'idle' }
@@ -84,4 +85,11 @@ it('downloading state shows progress', () => {
   statusData.data = { state: 'downloading', version: '2.0.0', progress: 42 }
   render(<UpdatePanel />)
   expect(screen.getByText('42%')).toBeTruthy()
+})
+
+it('updatePollInterval polls while downloading or while the download mutation is pending', () => {
+  expect(updatePollInterval('downloading', false)).toBe(500)
+  expect(updatePollInterval('available', true)).toBe(500)
+  expect(updatePollInterval('available', false)).toBe(false)
+  expect(updatePollInterval('idle', false)).toBe(false)
 })

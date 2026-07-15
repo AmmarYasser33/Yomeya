@@ -18,6 +18,13 @@ export function signLicenseFile(privateKeyPem, { fingerprint, expiresAt, license
   return JSON.stringify({ payload, signatureB64 })
 }
 
+export function parseExpires(raw) {
+  if (raw === 'never') return null
+  const n = Number(raw)
+  if (!Number.isFinite(n)) throw new Error(`invalid --expires "${raw}" (use a unix-ms number or "never")`)
+  return n
+}
+
 function printUsage() {
   console.error(
     'Usage: node scripts/license/sign.mjs --key <private-key-pem-path> --fingerprint <64-hex> ' +
@@ -59,7 +66,13 @@ function main() {
     process.exit(1)
   }
 
-  const expiresAt = args.expires === undefined || args.expires === 'never' ? null : Number(args.expires)
+  let expiresAt
+  try {
+    expiresAt = args.expires === undefined ? null : parseExpires(args.expires)
+  } catch (err) {
+    console.error(`error: ${err.message}`)
+    process.exit(1)
+  }
   const licenseId = args['license-id'] ?? `L-${Date.now()}`
   const issuedAt = Date.now()
 
