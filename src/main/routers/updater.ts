@@ -10,6 +10,8 @@ export function makeUpdaterRouter(updater: ReturnType<typeof createUpdater>) {
   return router({
     check: protectedProcedure.mutation(async (): Promise<UpdaterStatus> => updater.check()),
     status: protectedProcedure.query((): UpdaterStatus => updater.getStatus()),
+    download: protectedProcedure.mutation(async (): Promise<UpdaterStatus> => updater.downloadUpdate()),
+    install: protectedProcedure.mutation(async (): Promise<{ ok: boolean }> => updater.installNow()),
   })
 }
 
@@ -27,6 +29,7 @@ export function buildUpdaterDeps(
     },
     async download(onProgress) {
       const { autoUpdater } = await import('electron-updater')
+      autoUpdater.removeAllListeners('download-progress')
       autoUpdater.on('download-progress', (p) => onProgress(Math.round(p.percent)))
       await autoUpdater.downloadUpdate()
     },
