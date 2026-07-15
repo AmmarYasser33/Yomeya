@@ -44,3 +44,7 @@ export function upsertAppMeta(db: BetterSQLite3Database<typeof schema>, key: str
 export function deleteAppMeta(db: BetterSQLite3Database<typeof schema>, key: string): void {
   db.delete(appMeta).where(eq(appMeta.key, key)).run()
 }
+
+export function closeDb(db: BetterSQLite3Database<typeof schema>): void {
+  ;(db as any).$client.close()
+}

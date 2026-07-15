@@ -1,5 +1,5 @@
 import { it, expect, vi } from 'vitest'
-import { createUpdater, runPostUpdateMigration, type UpdaterDeps } from '../../../src/main/services/updater'
+import { createUpdater, runPostUpdateMigration, bootMigrate, type UpdaterDeps } from '../../../src/main/services/updater'
 import { openDb } from '../../../src/main/db/client'
 
 function deps(over: Partial<UpdaterDeps> = {}): UpdaterDeps {
@@ -95,4 +95,67 @@ it('checks immediately on launch then repeats after the interval (quiet 6h sched
   vi.advanceTimersByTime(6 * 60 * 60 * 1000)
   expect(electronCheck).toHaveBeenCalledTimes(3)      // stopped: no further checks
   vi.useRealTimers()
+})
+
+function bootMigrateDeps(over: Partial<Parameters<typeof bootMigrate>[1]> = {}): Parameters<typeof bootMigrate>[1] {
+  return {
+    getPending: vi.fn(() => null),
+    migrate: vi.fn(),
+    restoreSnapshot: vi.fn().mockResolvedValue(undefined),
+    clearPending: vi.fn(),
+    ...over,
+  }
+}
+
+it('bootMigrate: runs the normal migration and skips rollback machinery when nothing is pending', async () => {
+  const db = openDb(':memory:')
+  const d = bootMigrateDeps({ getPending: vi.fn(() => null) })
+  const res = await bootMigrate(db, d)
+  expect(d.migrate).toHaveBeenCalledTimes(1)
+  expect(d.clearPending).not.toHaveBeenCalled()
+  expect(d.restoreSnapshot).not.toHaveBeenCalled()
+  expect(res).toEqual({ rolledBack: false })
+})
+
+it('bootMigrate: treats a throwing getPending as no-pending (fresh-install resilience)', async () => {
+  const db = openDb(':memory:')
+  const d = bootMigrateDeps({ getPending: vi.fn(() => { throw new Error('no such table: app_meta') }) })
+  const res = await bootMigrate(db, d)
+  expect(d.migrate).toHaveBeenCalledTimes(1)
+  expect(d.restoreSnapshot).not.toHaveBeenCalled()
+  expect(d.clearPending).not.toHaveBeenCalled()
+  expect(res).toEqual({ rolledBack: false })
+})
+
+it('bootMigrate: pending + migrate ok clears the pending flag and does not roll back', async () => {
+  const db = openDb(':memory:')
+  const d = bootMigrateDeps({ getPending: vi.fn(() => '/snap/pre.db'), migrate: vi.fn() })
+  const res = await bootMigrate(db, d)
+  expect(d.migrate).toHaveBeenCalledTimes(1)
+  expect(d.clearPending).toHaveBeenCalledTimes(1)
+  expect(d.restoreSnapshot).not.toHaveBeenCalled()
+  expect(res).toEqual({ rolledBack: false })
+})
+
+it('bootMigrate: pending + migrate throws restores the snapshot and reports rolledBack', async () => {
+  const db = openDb(':memory:')
+  const d = bootMigrateDeps({
+    getPending: vi.fn(() => '/snap/pre.db'),
+    migrate: vi.fn(() => { throw new Error('bad migration') }),
+  })
+  const res = await bootMigrate(db, d)
+  expect(d.restoreSnapshot).toHaveBeenCalledWith('/snap/pre.db')
+  expect(d.clearPending).not.toHaveBeenCalled()
+  expect(res).toEqual({ rolledBack: true })
+})
+
+it('bootMigrate: propagates when the snapshot restore itself throws (no swallow)', async () => {
+  const db = openDb(':memory:')
+  const d = bootMigrateDeps({
+    getPending: vi.fn(() => '/snap/pre.db'),
+    migrate: vi.fn(() => { throw new Error('bad migration') }),
+    restoreSnapshot: vi.fn().mockRejectedValue(new Error('restore failed')),
+  })
+  await expect(bootMigrate(db, d)).rejects.toThrow('restore failed')
+  expect(d.clearPending).not.toHaveBeenCalled()
 })

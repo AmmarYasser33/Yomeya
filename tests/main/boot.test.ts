@@ -4,7 +4,8 @@ import { createContext } from '../../src/main/trpc/context'
 import { createCaller } from '../../src/main/trpc/router'
 
 it('wires a migrated+seeded db into createContext and serves a procedure end-to-end', async () => {
-  bootDatabase(':memory:')
+  const { rolledBack } = await bootDatabase(':memory:')
+  expect(rolledBack).toBe(false)
 
   const ctx = await createContext({ event: {} as never })
   expect(ctx.db).not.toBeNull()

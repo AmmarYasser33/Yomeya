@@ -71,6 +71,24 @@ export function createUpdater(deps: UpdaterDeps) {
   return { getStatus: () => status, check, downloadUpdate, installNow, startSchedule }
 }
 
+export async function bootMigrate(
+  db: BetterSQLite3Database<any>,
+  deps: {
+    getPending: () => string | null
+    migrate: (db: BetterSQLite3Database<any>) => void
+    restoreSnapshot: (snapshotPath: string) => Promise<void>
+    clearPending: () => void
+  },
+): Promise<{ rolledBack: boolean }> {
+  let pending: string | null = null
+  // fresh install: app_meta doesn't exist until migrations run, so a read here THROWS — treat as no-pending
+  try { pending = deps.getPending() } catch { pending = null }
+  if (!pending) { deps.migrate(db); return { rolledBack: false } }
+  const r = await runPostUpdateMigration(db, pending, { migrate: deps.migrate, restoreSnapshot: deps.restoreSnapshot })
+  if (r.ok) { deps.clearPending(); return { rolledBack: false } }   // migrate ok → clear the flag
+  return { rolledBack: true }                                       // migrate threw → snapshot was restored
+}
+
 export async function runPostUpdateMigration(
   db: BetterSQLite3Database<any>,
   snapshotPath: string,

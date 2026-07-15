@@ -34,10 +34,18 @@ export function createWindow(): BrowserWindow {
   return win
 }
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
   log.info('boot start')
   const dbPath = join(app.getPath('userData'), 'yomeya.db')
-  const db = bootDatabase(dbPath, join(__dirname, '../../drizzle'))
+  const { db, rolledBack } = await bootDatabase(dbPath, join(__dirname, '../../drizzle'))
+  if (rolledBack) {
+    dialog.showErrorBox(
+      'Yomeya — update rolled back',
+      'A failed update was rolled back and your data was restored to its state before the update. Please reinstall the previous version to continue.',
+    )
+    app.quit()
+    return
+  }
 
   const userData = app.getPath('userData')
 
