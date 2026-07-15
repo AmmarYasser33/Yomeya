@@ -590,6 +590,7 @@ export const dict = {
   updater: {
     title: "التحديثات",
     check: "افحص التحديثات",
+    download: "نزّل التحديث",
     state_idle: "البرنامج محدّث",
     state_checking: "بنفحص...",
     state_available: "في تحديث جديد",

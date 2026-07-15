@@ -1,25 +1,44 @@
-import { t } from '../../../i18n'
+import { t, type TKey } from '../../../i18n'
 import { Button } from '../../../components'
 import { trpc } from '../../../lib/trpc'
-import { useUpdaterStore } from '../../../stores/updater'
 import { registerSettingsPanel } from '../../../app/settings/registry'
 
+type UState = 'idle' | 'checking' | 'available' | 'downloading' | 'downloaded' | 'error'
+
+const STATE_LABEL: Record<UState, TKey> = {
+  idle: 'updater.state_idle',
+  checking: 'updater.state_checking',
+  available: 'updater.state_available',
+  downloading: 'updater.state_downloading',
+  downloaded: 'updater.state_downloaded',
+  error: 'updater.state_error',
+}
+
 export function UpdatePanel() {
-  const status = trpc.updater.status.useQuery()
-  const check = trpc.updater.check.useMutation()
-  const { markChecked } = useUpdaterStore()
+  const utils = trpc.useUtils()
+  const status = trpc.updater.status.useQuery(undefined, {
+    refetchInterval: (q) => (q.state.data?.state === 'downloading' ? 500 : false),
+  })
+  const check = trpc.updater.check.useMutation({ onSuccess: () => utils.updater.status.invalidate() })
+  const download = trpc.updater.download.useMutation({ onSuccess: () => utils.updater.status.invalidate() })
+  const install = trpc.updater.install.useMutation()
 
-  async function runCheck() {
-    await check.mutateAsync()
-    markChecked()
-  }
+  const state: UState = status.data?.state ?? 'idle'
 
-  const state = status.data?.state ?? 'idle'
   return (
     <section>
       <h2>{t('updater.title')}</h2>
-      <p>{t(`updater.state_${state}` as any)}</p>
-      <Button variant="secondary" onClick={runCheck}>{t('updater.check')}</Button>
+      <p>{t(STATE_LABEL[state])}</p>
+      {state === 'available' && status.data?.version && <p>{status.data.version}</p>}
+      {state === 'downloading' && <p>{status.data?.progress ?? 0}%</p>}
+      {state === 'downloaded' && <p>{t('updater.snapshotFirst')}</p>}
+      <Button variant="secondary" onClick={() => check.mutateAsync()}>{t('updater.check')}</Button>
+      <Button variant="secondary" disabled={state !== 'available'} onClick={() => download.mutateAsync()}>
+        {t('updater.download')}
+      </Button>
+      <Button variant="primary" disabled={state !== 'downloaded'} onClick={() => install.mutateAsync()}>
+        {t('updater.installAfterClose')}
+      </Button>
     </section>
   )
 }
