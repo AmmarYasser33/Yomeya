@@ -14,6 +14,14 @@ export function LicensePanel() {
   const [importing, setImporting] = useState(false)
   const [licenseFile, setLicenseFile] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const [copied, setCopied] = useState(false)
+
+  async function copyDeviceId() {
+    const fp = status.data?.fingerprint
+    if (!fp) return
+    await navigator.clipboard.writeText(fp)
+    setCopied(true)
+  }
 
   // Transfer = import the reissued, re-bound license file (the external Keygen step rebinds it to
   // this device's fingerprint). Concrete action wired to activate — not a no-op.
@@ -30,6 +38,8 @@ export function LicensePanel() {
         ? <Badge tone="success" solid>{t('license.activated')}</Badge>
         : <Badge tone="warn">{t('license.trialTitle')}</Badge>}
       <div className="yomeya-num" dir="ltr">{deviceCode.data?.code}</div>
+      <Button variant="secondary" onClick={copyDeviceId}>{t('license.copyDeviceId')}</Button>
+      {copied && <span>{t('license.deviceIdCopied')}</span>}
       <Button variant="secondary" onClick={() => setImporting(true)}>{t('license.transfer')}</Button>
       {importing && (
         <div>

@@ -4,6 +4,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { it, expect, vi, beforeEach } from 'vitest'
 
 const activate = vi.fn().mockResolvedValue({ result: 'ok' })
+const FULL_FP = 'a'.repeat(64)
 const statusData = vi.hoisted(() => ({
   data: { activated: false, mode: 'trial', fingerprint: 'abcdef0123', expiresAt: null },
   refetch: vi.fn(),
@@ -43,6 +44,8 @@ vi.mock('../../../../src/renderer/lib/trpc', () => ({
 import { ActivationScreen } from '../../../../src/renderer/screens/activation/ActivationScreen'
 import { useLicenseStore } from '../../../../src/renderer/stores/license'
 
+const writeText = vi.fn().mockResolvedValue(undefined)
+
 beforeEach(() => {
   statusData.data = { activated: false, mode: 'trial', fingerprint: 'abcdef0123', expiresAt: null }
   trialData.data = { firstRunAt: 0, daysLeft: 12, clockRolledBack: false }
@@ -50,6 +53,8 @@ beforeEach(() => {
   trialData.refetch.mockClear()
   statusInvalidate.mockClear()
   trialInvalidate.mockClear()
+  writeText.mockClear()
+  Object.assign(navigator, { clipboard: { writeText } })
 })
 
 it('shows the trial countdown and the activate CTA', () => {
@@ -65,6 +70,15 @@ it('shows the device code and submits a pasted license', async () => {
   fireEvent.change(screen.getByPlaceholderText('الصق كود الرخصة'), { target: { value: '{"payload":{},"signatureB64":"x"}' } })
   fireEvent.click(screen.getByText('فعّل'))
   await waitFor(() => expect(activate).toHaveBeenCalledOnce())
+})
+
+it('copies the full 64-char fingerprint (not the short device code) and confirms', async () => {
+  statusData.data = { ...statusData.data, fingerprint: FULL_FP }
+  useLicenseStore.getState().showActivate()
+  render(<ActivationScreen />)
+  fireEvent.click(screen.getByText('انسخ رقم الجهاز'))
+  await waitFor(() => expect(writeText).toHaveBeenCalledWith(FULL_FP))
+  expect(screen.getByText('اتنسخ')).toBeTruthy()
 })
 
 it('clock-rollback recheck refetches the trial state (not just status)', () => {
@@ -107,4 +121,12 @@ it('settings license activation invalidates license status/trialState (lifts rea
   fireEvent.click(screen.getByText('فعّل'))
   await waitFor(() => expect(statusInvalidate).toHaveBeenCalled())
   expect(trialInvalidate).toHaveBeenCalled()
+})
+
+it('settings panel copies the full 64-char fingerprint (not the short device code)', async () => {
+  statusData.data = { ...statusData.data, fingerprint: FULL_FP }
+  render(<LicensePanel />)
+  fireEvent.click(screen.getByText('انسخ رقم الجهاز'))
+  await waitFor(() => expect(writeText).toHaveBeenCalledWith(FULL_FP))
+  expect(screen.getByText('اتنسخ')).toBeTruthy()
 })

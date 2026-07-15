@@ -392,6 +392,8 @@ export const dict = {
     transferConfirm: "هنشيل الرخصة من الجهاز ده عشان تفعّلها على جهاز تاني — متأكد؟",
     transferDone: "اتشالت الرخصة من الجهاز ده — فعّلها على الجهاز الجديد",
     reissueHint: "وصلتك رخصة جديدة؟ استوردها هنا",
+    copyDeviceId: "انسخ رقم الجهاز",
+    deviceIdCopied: "اتنسخ",
   },
   parties: {
     customersTitle: "دفتر العملاء",

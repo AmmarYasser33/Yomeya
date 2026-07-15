@@ -25,6 +25,14 @@ export function ActivationScreen() {
   const { view, showActivate } = useLicenseStore()
   const [licenseFile, setLicenseFile] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const [copied, setCopied] = useState(false)
+
+  async function copyDeviceId() {
+    const fp = status.data?.fingerprint
+    if (!fp) return
+    await navigator.clipboard.writeText(fp)
+    setCopied(true)
+  }
 
   if (trial.data?.clockRolledBack) {
     return (
@@ -46,6 +54,8 @@ export function ActivationScreen() {
         <h2>{t('license.deviceCode')}</h2>
         <div className="yomeya-num" dir="ltr">{deviceCode.data?.code}</div>
         <Button variant="secondary">{t('license.sendWhatsapp')}</Button>
+        <Button variant="secondary" onClick={copyDeviceId}>{t('license.copyDeviceId')}</Button>
+        {copied && <span>{t('license.deviceIdCopied')}</span>}
         <Input placeholder={t('license.pasteLicense')} value={licenseFile} onChange={(e) => setLicenseFile(e.target.value)} />
         <Button variant="primary" onClick={submit}>{t('license.activate')}</Button>
         {error && <p role="alert">{error}</p>}
