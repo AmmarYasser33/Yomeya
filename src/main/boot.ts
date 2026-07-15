@@ -2,14 +2,12 @@ import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3'
 import type * as schema from './db/schema'
 import { openDb, runMigrations, getAppMeta, deleteAppMeta, closeDb } from './db/client'
 import { restoreSnapshot as restoreSnapshotFile } from './services/backup/snapshot'
-import { bootMigrate } from './services/updater'
+import { bootMigrate, PENDING_UPDATE_SNAPSHOT_KEY } from './services/updater'
 import { seed } from './db/seed'
 import { setDb } from './trpc/context'
 import { createLogger } from './lib/logger'
 
 const log = createLogger('db')
-
-const PENDING_KEY = 'pending_update_snapshot'
 
 export async function bootDatabase(
   path: string,
@@ -18,10 +16,10 @@ export async function bootDatabase(
   log.info('opening database', path)
   const db = openDb(path)
   const { rolledBack } = await bootMigrate(db, {
-    getPending: () => getAppMeta(db, PENDING_KEY),
+    getPending: () => getAppMeta(db, PENDING_UPDATE_SNAPSHOT_KEY),
     migrate: (d) => runMigrations(d, migrationsFolder),
     restoreSnapshot: async (snap) => { closeDb(db); await restoreSnapshotFile(path, snap) },
-    clearPending: () => deleteAppMeta(db, PENDING_KEY),
+    clearPending: () => deleteAppMeta(db, PENDING_UPDATE_SNAPSHOT_KEY),
   })
   if (rolledBack) {
     log.error('post-update migration failed; database restored to the pre-update snapshot')

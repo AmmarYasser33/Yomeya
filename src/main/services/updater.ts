@@ -2,6 +2,10 @@ import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3'
 // runMigrations is NOT imported here — it is injected as the default `migrate` at the wiring site
 // (src/main/trpc/router.ts), keeping this service pure and the rollback path test-injectable.
 
+// single source for the app_meta key holding the pre-update snapshot path; read side (boot.ts) and
+// write side (index.ts wiring) both import this so the two can never drift apart.
+export const PENDING_UPDATE_SNAPSHOT_KEY = 'pending_update_snapshot'
+
 export type UpdaterStatus = {
   state: 'idle' | 'checking' | 'available' | 'downloading' | 'downloaded' | 'error'
   version?: string

@@ -15,6 +15,7 @@ import { tickLastSeen } from './services/license/trial'
 import { makeSafeStorageStore, makeSafeStorageSignedStore } from './services/license/store'
 import { VERIFY_KEY_PEM } from './services/license/verify-key'
 import { __setUpdaterDeps, buildUpdaterDeps, appUpdater, genPreUpdatePath } from './routers/updater'
+import { PENDING_UPDATE_SNAPSHOT_KEY } from './services/updater'
 import { __setOnboardingDeps } from './routers/onboarding'
 import { takeSnapshot, restoreSnapshot } from './services/backup/snapshot'
 import { upsertAppMeta } from './db/client'
@@ -67,11 +68,11 @@ app.whenReady().then(async () => {
   __setSignedStore(makeSafeStorageSignedStore(join(userData, 'signed.bin')))
   tickLastSeen(db, Date.now())
 
-  // ---- Updater (real-update path is external-ops-gated; next-launch migration flow deferred) ----
+  // ---- Updater (real-update path is external-ops-gated; next-launch rollback-safe migration is wired in boot.ts) ----
   __setUpdaterDeps(buildUpdaterDeps(
     async () => ({ path: takeSnapshot(db, genPreUpdatePath(userData, Date.now())).path }),
     (p) => restoreSnapshot(dbPath, p),
-    (p) => upsertAppMeta(db, 'pending_update_snapshot', p),
+    (p) => upsertAppMeta(db, PENDING_UPDATE_SNAPSHOT_KEY, p),
   ))
   const stopUpdates = appUpdater.startSchedule(6 * 60 * 60 * 1000)
   app.on('before-quit', () => stopUpdates())
