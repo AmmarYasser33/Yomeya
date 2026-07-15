@@ -15,6 +15,7 @@ files:
   - '!{tsconfig.json,tsconfig.*}'
   - '!tests'
   - '!docs'
+  - '!scripts'
 
 win:
   executableName: Yomeya

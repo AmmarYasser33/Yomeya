@@ -33,7 +33,9 @@
     "coverage": "vitest run --coverage",
     "lint": "oxlint src",
     "rebuild:electron": "node scripts/rebuild-native.mjs electron",
-    "rebuild:node": "node scripts/rebuild-native.mjs node"
+    "rebuild:node": "node scripts/rebuild-native.mjs node",
+    "license:keygen": "node scripts/license/keygen.mjs",
+    "license:sign": "node scripts/license/sign.mjs"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.1.14",

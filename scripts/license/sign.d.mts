@@ -1,0 +1,4 @@
+export function signLicenseFile(
+  privateKeyPem: string,
+  payload: { fingerprint: string; expiresAt: number | null; licenseId: string; issuedAt: number },
+): string
