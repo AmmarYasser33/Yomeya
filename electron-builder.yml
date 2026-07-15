@@ -24,9 +24,15 @@ win:
       arch:
         - x64
 
-asarUnpack:
-  - '**/node_modules/better-sqlite3/**'
+# asar is disabled deliberately: electron-builder 26.15.x packaging an Electron 42 app produces an
+# asar-packed exe that aborts at Electron's native bootstrap on Windows (exit 1, before any JS runs —
+# no window, no log), while the identical app boots correctly unpacked and as plain files. Ship as
+# plain files until the toolchain packages asar for Electron 42. When re-enabling asar, also restore
+# the native-binary unpack:  asarUnpack: ['**/node_modules/better-sqlite3/**']
+asar: false
 
+# electron-builder must not re-run @electron/rebuild at pack time (no C++ toolchain here); the native
+# better-sqlite3 binary is already Electron-ABI via scripts/rebuild-native.mjs.
 npmRebuild: false
 
 nsis:
