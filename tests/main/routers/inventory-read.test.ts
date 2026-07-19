@@ -10,13 +10,20 @@ let caller: ReturnType<typeof createCaller>
 beforeEach(() => {
   db = openDb(':memory:'); runMigrations(db); seed(db) // no PIN -> protected open
   caller = createCaller({ db, token: null })
-  db.insert(items).values({ branchId: 1, name: 'شاي', searchName: 'شاي', type: 'simple', unit: 'قطعة', price: 4000, costAvg: 3300, qty: 2, reorderLevel: 5 }).run()
+  db.insert(items).values({ branchId: 1, name: 'شاي', searchName: 'شاي', type: 'simple', unit: 'قطعة', price: 4000, costAvg: 3300, qty: 2, reorderLevel: 5, barcode: '6221234567890' }).run()
 })
 
 it('lists items with a low-stock flag', async () => {
   const rows = await caller.inventory.listItems({})
   expect(rows).toHaveLength(1)
   expect(rows[0].lowStock).toBe(true) // qty 2 <= reorder 5
+})
+
+it('carries barcode through to the row (null when the item has none)', async () => {
+  db.insert(items).values({ branchId: 1, name: 'سكر', searchName: 'سكر', type: 'simple', unit: 'قطعة', price: 3000, costAvg: 2200, qty: 10, reorderLevel: 5 }).run()
+  const rows = await caller.inventory.listItems({})
+  expect(rows.find((r) => r.name === 'شاي')!.barcode).toBe('6221234567890')
+  expect(rows.find((r) => r.name === 'سكر')!.barcode).toBeNull()
 })
 
 it('gets a model item with its variants', async () => {

@@ -9,7 +9,7 @@ import { valueDelta } from '../lib/cost'
 import { now } from '../lib/time'
 
 export interface ItemRow {
-  id: number; name: string; type: 'simple' | 'model'; unit: string
+  id: number; name: string; type: 'simple' | 'model'; unit: string; barcode: string | null
   price: number; costAvg: number; qty: number; reorderLevel: number; isActive: boolean; lowStock: boolean
 }
 export interface Variant {
@@ -43,7 +43,7 @@ export const inventoryRouter = router({
         ? ctx.db.select().from(items).where(like(items.searchName, `%${normalizeArabic(input.filter)}%`)).all()
         : ctx.db.select().from(items).all()
       return rows.map((it: any) => ({
-        id: it.id, name: it.name, type: it.type, unit: it.unit, price: it.price, costAvg: it.costAvg,
+        id: it.id, name: it.name, type: it.type, unit: it.unit, barcode: it.barcode, price: it.price, costAvg: it.costAvg,
         qty: it.qty, reorderLevel: it.reorderLevel, isActive: !!it.isActive,
         lowStock: it.type === 'simple' && it.qty <= it.reorderLevel,
       }))
