@@ -15,6 +15,7 @@ export function ActivationScreen() {
   const status = trpc.license.status.useQuery()
   const trial = trpc.license.trialState.useQuery()
   const deviceCode = trpc.license.deviceCode.useQuery()
+  const openWhatsapp = trpc.system.openWhatsapp.useMutation()
   const activate = trpc.license.activate.useMutation({
     onSuccess: () => {
       void utils.license.status.invalidate()
@@ -53,7 +54,11 @@ export function ActivationScreen() {
       <div>
         <h2>{t('license.deviceCode')}</h2>
         <div className="yomeya-num" dir="ltr">{deviceCode.data?.code}</div>
-        <Button variant="secondary">{t('license.sendWhatsapp')}</Button>
+        <Button variant="secondary" onClick={() => openWhatsapp.mutate({
+          text: t('license.whatsappPrefill')
+            .replace('{code}', deviceCode.data?.code ?? '')
+            .replace('{fp}', status.data?.fingerprint ?? ''),
+        })}>{t('license.sendWhatsapp')}</Button>
         <Button variant="secondary" onClick={copyDeviceId}>{t('license.copyDeviceId')}</Button>
         {copied && <span>{t('license.deviceIdCopied')}</span>}
         <Input placeholder={t('license.pasteLicense')} value={licenseFile} onChange={(e) => setLicenseFile(e.target.value)} />

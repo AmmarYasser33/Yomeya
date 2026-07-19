@@ -15,6 +15,7 @@ const trialData = vi.hoisted(() => ({
 }))
 const statusInvalidate = vi.hoisted(() => vi.fn())
 const trialInvalidate = vi.hoisted(() => vi.fn())
+const openWhatsappSpy = vi.hoisted(() => vi.fn())
 
 vi.mock('../../../../src/renderer/lib/trpc', () => ({
   trpc: {
@@ -38,6 +39,9 @@ vi.mock('../../../../src/renderer/lib/trpc', () => ({
         }),
       },
     },
+    system: {
+      openWhatsapp: { useMutation: () => ({ mutate: openWhatsappSpy }) },
+    },
   },
 }))
 
@@ -53,6 +57,7 @@ beforeEach(() => {
   trialData.refetch.mockClear()
   statusInvalidate.mockClear()
   trialInvalidate.mockClear()
+  openWhatsappSpy.mockClear()
   writeText.mockClear()
   Object.assign(navigator, { clipboard: { writeText } })
 })
@@ -79,6 +84,15 @@ it('copies the full 64-char fingerprint (not the short device code) and confirms
   fireEvent.click(screen.getByText('انسخ رقم الجهاز'))
   await waitFor(() => expect(writeText).toHaveBeenCalledWith(FULL_FP))
   expect(screen.getByText('اتنسخ')).toBeTruthy()
+})
+
+it('sends the device code over WhatsApp from the activate view', () => {
+  useLicenseStore.getState().showActivate()
+  render(<ActivationScreen />)
+  fireEvent.click(screen.getByText('ابعت الكود على واتساب'))
+  expect(openWhatsappSpy).toHaveBeenCalledOnce()
+  const arg = openWhatsappSpy.mock.calls[0][0] as { text: string }
+  expect(arg.text).toContain('ABCDEF-012345-6789AB')
 })
 
 it('clock-rollback recheck refetches the trial state (not just status)', () => {

@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog } from 'electron'
+import { app, BrowserWindow, dialog, shell } from 'electron'
 import { join } from 'path'
 import { readFileSync } from 'fs'
 import { networkInterfaces } from 'os'
@@ -17,6 +17,7 @@ import { VERIFY_KEY_PEM } from './services/license/verify-key'
 import { __setUpdaterDeps, buildUpdaterDeps, appUpdater, genPreUpdatePath } from './routers/updater'
 import { PENDING_UPDATE_SNAPSHOT_KEY } from './services/updater'
 import { __setOnboardingDeps } from './routers/onboarding'
+import { __setSystemDeps } from './routers/system'
 import { takeSnapshot, restoreSnapshot } from './services/backup/snapshot'
 import { upsertAppMeta } from './db/client'
 
@@ -86,6 +87,9 @@ app.whenReady().then(async () => {
       appVersion: () => app.getVersion(),
     },
   })
+
+  // ---- System (external links) ----
+  __setSystemDeps({ openExternal: (u) => shell.openExternal(u) })
 
   attachTrpcIpc()
   createWindow()

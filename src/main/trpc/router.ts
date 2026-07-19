@@ -11,6 +11,7 @@ import { reportsRouter } from '../routers/reports'
 import { printingRouter } from '../routers/printing'
 import { updaterRouter } from '../routers/updater'
 import { onboardingRouter } from '../routers/onboarding'
+import { systemRouter } from '../routers/system'
 import type { Ctx } from './context'
 
 export { router, publicProcedure, protectedProcedure } from './trpc'
@@ -28,6 +29,7 @@ export const appRouter = router({
   printing: printingRouter,
   updater: updaterRouter,
   onboarding: onboardingRouter,
+  system: systemRouter,
 })
 export type AppRouter = typeof appRouter
 export function createCaller(ctx: Ctx): ReturnType<typeof appRouter.createCaller> {

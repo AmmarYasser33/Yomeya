@@ -37,6 +37,9 @@ vi.mock('../../../src/renderer/lib/trpc', async (orig) => {
       inventory: {
         createItem: { useMutation: () => ({ mutateAsync: async () => ({}) }) },
       },
+      system: {
+        openWhatsapp: { useMutation: () => ({ mutate: () => {} }) },
+      },
     },
   }
 })

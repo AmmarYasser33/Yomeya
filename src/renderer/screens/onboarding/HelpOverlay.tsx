@@ -1,10 +1,16 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { t } from '../../i18n'
 import { Button, EmptyState } from '../../components'
+import { makeTrpcClient } from '../../lib/trpc'
 
 type Props = { screenKey: string; hasVideo: boolean; onClose: () => void }
 
 export function HelpOverlay({ screenKey, hasVideo, onClose }: Props) {
+  const clientRef = useRef<ReturnType<typeof makeTrpcClient> | null>(null)
+  if (clientRef.current === null) {
+    try { clientRef.current = makeTrpcClient() } catch { /* no bridge in test */ }
+  }
+
   useEffect(() => {
     function onKey(e: KeyboardEvent) { if (e.key === 'Escape') onClose() }
     window.addEventListener('keydown', onKey)
@@ -75,7 +81,9 @@ export function HelpOverlay({ screenKey, hasVideo, onClose }: Props) {
         ) : (
           <EmptyState
             title={t('onboarding.helpMissing')}
-            action={<Button variant="primary">{t('onboarding.sendWhatsapp')}</Button>}
+            action={<Button variant="primary" onClick={() => clientRef.current?.system.openWhatsapp.mutate({
+              text: t('onboarding.whatsappPrefill').replace('{screen}', screenKey),
+            })}>{t('onboarding.sendWhatsapp')}</Button>}
           />
         )}
 
