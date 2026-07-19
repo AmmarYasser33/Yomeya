@@ -13,6 +13,7 @@ import {
 import type { ItemRow, Variant } from '../../../main/routers/inventory'
 import { makeTrpcClient } from '../../lib/trpc'
 import { NewItemModal } from './NewItemModal'
+import { NewModelModal } from './NewModelModal'
 import { AdjustStockModal } from './AdjustStockModal'
 
 // ---------------------------------------------------------------------------
@@ -53,6 +54,7 @@ export function InventoryScreen(): React.JSX.Element {
   const [expandedId, setExpandedId] = React.useState<number | null>(null)
   const [expandedVariants, setExpandedVariants] = React.useState<Variant[]>([])
   const [addingItem, setAddingItem] = React.useState(false)
+  const [addingModel, setAddingModel] = React.useState(false)
   const [adjustTarget, setAdjustTarget] = React.useState<{ itemId?: number; variantId?: number } | null>(null)
   const [toast, setToast] = React.useState<ToastState | null>(null)
 
@@ -152,6 +154,9 @@ export function InventoryScreen(): React.JSX.Element {
         </Badge>
         <Button variant="primary" size="md" onClick={() => setAddingItem(true)}>
           {t('inventory.newItem')}
+        </Button>
+        <Button variant="secondary" size="md" onClick={() => setAddingModel(true)}>
+          {t('inventory.newModel')}
         </Button>
       </div>
 
@@ -373,6 +378,24 @@ export function InventoryScreen(): React.JSX.Element {
         onDone={() => {
           setAddingItem(false)
           flash({ tone: 'success', title: t('inventory.form.saved') })
+          // Re-fetch items
+          const client = clientRef.current
+          if (!client) return
+          ;(async () => {
+            try {
+              const rows = await client.inventory.listItems.query({ filter })
+              setItems(rows)
+            } catch { /* bridge unavailable */ }
+          })()
+        }}
+      />
+
+      <NewModelModal
+        open={addingModel}
+        onClose={() => setAddingModel(false)}
+        onDone={() => {
+          setAddingModel(false)
+          flash({ tone: 'success', title: t('inventory.savedModel') })
           // Re-fetch items
           const client = clientRef.current
           if (!client) return

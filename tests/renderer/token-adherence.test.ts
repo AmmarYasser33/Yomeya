@@ -29,6 +29,8 @@ const ALLOWLIST: { file: string; value: string; why: string }[] = [
   { file: 'screens/sale/ReturnModal.tsx', value: 'rgba(28,22,12,0.42)', why: 'modal overlay scrim' },
   // NewItemModal — modal scrim (same warm near-black, alpha overlay)
   { file: 'screens/inventory/NewItemModal.tsx', value: 'rgba(28,22,12,0.42)', why: 'modal overlay scrim' },
+  // NewModelModal — modal scrim (same warm near-black, alpha overlay)
+  { file: 'screens/inventory/NewModelModal.tsx', value: 'rgba(28,22,12,0.42)', why: 'modal overlay scrim' },
   // AdjustStockModal — modal scrim (same warm near-black, alpha overlay)
   { file: 'screens/inventory/AdjustStockModal.tsx', value: 'rgba(28,22,12,0.42)', why: 'modal overlay scrim' },
   // DepositModal — modal scrim (same warm near-black, alpha overlay)
