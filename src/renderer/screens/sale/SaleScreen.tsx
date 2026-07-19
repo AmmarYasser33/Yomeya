@@ -18,6 +18,7 @@ import {
 import type { QuickItem } from '../../components'
 import { useBarcodeWedge } from './useBarcodeWedge'
 import { ReturnModal } from './ReturnModal'
+import { DiscountModal } from './DiscountModal'
 import { CustomerPicker } from '../customers/CustomerPicker'
 import { makeTrpcClient } from '../../lib/trpc'
 import { invalidateMoney } from '../../lib/queryClient'
@@ -82,6 +83,7 @@ export function SaleScreen(): React.JSX.Element {
   const [highlight, setHighlight] = React.useState(0)
   const [paying, setPaying] = React.useState(false)
   const [returning, setReturning] = React.useState(false)
+  const [discountOpen, setDiscountOpen] = React.useState(false)
   const [toast, setToast] = React.useState<ToastState | null>(null)
   const [quickItems, setQuickItems] = React.useState<QuickItem[]>([])
   // Customer carrying any credit remainder of the current sale (mixed/credit sale).
@@ -319,9 +321,9 @@ export function SaleScreen(): React.JSX.Element {
   // Keyboard bindings
   React.useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      if (paying || returning) return
+      if (paying || returning || discountOpen) return
       if (e.key === KEYMAP.payCash.key) { e.preventDefault(); if (lines.length) setPaying(true) }
-      else if (e.key === KEYMAP.discount.key) { e.preventDefault(); setDiscount(discountKind ? undefined : 'percent', 5) }
+      else if (e.key === KEYMAP.discount.key) { e.preventDefault(); setDiscountOpen(true) }
       else if (e.key === KEYMAP.quickSale.key) { e.preventDefault(); handleQuickSale() }
       else if (e.key === KEYMAP.return.key) { e.preventDefault(); setReturning(true) }
       else if (e.key === KEYMAP.cancel.key) { cancelSale() }
@@ -340,7 +342,7 @@ export function SaleScreen(): React.JSX.Element {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [paying, returning, lines, discountKind])
+  }, [paying, returning, discountOpen, lines, discountKind])
 
   const invoiceRows = lines.map((l) => ({
     name: l.description ?? t('pos.quickSaleLabel'),
@@ -527,7 +529,7 @@ export function SaleScreen(): React.JSX.Element {
           variant="secondary"
           size="lg"
           fKey={KEYMAP.discount.key}
-          onClick={() => setDiscount(discountKind ? undefined : 'percent', 5)}
+          onClick={() => setDiscountOpen(true)}
           style={{ flex: 1 }}
         >
           {t('pos.discount')}
@@ -565,6 +567,16 @@ export function SaleScreen(): React.JSX.Element {
             onClose={() => setPickingCustomer(false)}
           />
         )}
+      />
+
+      <DiscountModal
+        open={discountOpen}
+        subtotal={subtotal}
+        kind={discountKind}
+        value={discountValue}
+        onApply={(k, v) => { setDiscount(k, v); setDiscountOpen(false) }}
+        onClear={() => { setDiscount(undefined, 0); setDiscountOpen(false) }}
+        onClose={() => setDiscountOpen(false)}
       />
 
       <ReturnModal

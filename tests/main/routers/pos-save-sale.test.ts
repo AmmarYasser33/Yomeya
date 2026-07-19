@@ -86,6 +86,20 @@ it('applies an invoice discount and balances paid_cash = total', async () => {
   expect(invoice.paidCash).toBe(21000)
 })
 
+it('applies a percent-kind discount: subtotal 21500, 10% -> discount 2150, total 19350', async () => {
+  const { invoice } = await caller.pos.saveSale({
+    branchId: 1, onCredit: 0, paidCash: 19350, discountKind: 'percent', discountValue: 10,
+    lines: [{ itemId: 1, qty: 2, unitPrice: 4000 }, { itemId: 2, qty: 1, unitPrice: 13500 }],
+  })
+  expect(invoice.subtotal).toBe(21500)
+  expect(invoice.total).toBe(19350)
+  expect(invoice.discountKind).toBe('percent')
+  // The persisted column holds the resolved discount in piastres (2150), not the raw percent input
+  // (10) — the same column an 'amount' discount stores its raw piastres value into directly.
+  expect(invoice.discountValue).toBe(2150)
+  expect(invoice.paidCash).toBe(19350)
+})
+
 it('rejects a credit attempt in phase 1 (cash-only)', async () => {
   await expect(caller.pos.saveSale({
     branchId: 1, onCredit: 1000, paidCash: 3000,
