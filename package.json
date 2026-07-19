@@ -17,6 +17,7 @@
     "e2e:plan3": "node e2e/plan3.mjs",
     "e2e:auth": "node e2e/auth.mjs",
     "e2e:sale": "node e2e/sale.mjs",
+    "e2e:dp": "node e2e/discount-price.mjs",
     "e2e:credit": "node e2e/sale-credit.mjs",
     "e2e:customers": "node e2e/customers.mjs",
     "e2e:suppliers": "node e2e/suppliers.mjs",

@@ -13,10 +13,10 @@ let db: ReturnType<typeof openDb>
 let caller: ReturnType<typeof createCaller>
 let invNo = 0
 
-function addItem(name: string, price: number, isActive = 1): number {
+function addItem(name: string, price: number, isActive = 1, costAvg = 0): number {
   const r = db.insert(items).values({
     branchId: 1, name, searchName: normalizeArabic(name),
-    type: 'simple', unit: 'قطعة', price, costAvg: 0, qty: 10, isActive,
+    type: 'simple', unit: 'قطعة', price, costAvg, qty: 10, isActive,
   }).run()
   return Number(r.lastInsertRowid)
 }
@@ -45,6 +45,12 @@ it('returns active items even with no sales yet — a fresh shop still shows pro
   expect(hits.length).toBe(2)
   expect(hits.map((h) => h.name).sort()).toEqual(['سكر', 'شاي'].sort())
   expect(hits.every((h) => typeof h.price === 'number')).toBe(true)
+})
+
+it('carries each tile\'s costAvg — so a grid-added line can trigger the below-cost warning', async () => {
+  addItem('شاي', 4000, 1, 3000)
+  const hits = await caller.pos.quickItems()
+  expect(hits[0].costAvg).toBe(3000)
 })
 
 it('excludes inactive items', async () => {

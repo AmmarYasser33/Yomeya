@@ -58,3 +58,31 @@ it('quick-sale (description-only) lines stay distinct — each is an ad-hoc entr
   s.addLine({ description: 'بيع سريع', qty: 1, unitPrice: 0 })
   expect(useSaleStore.getState().lines).toHaveLength(2)
 })
+
+it('setPrice updates the unit price of a specific line', () => {
+  const s = useSaleStore.getState()
+  s.addLine({ description: 'شاي', qty: 1, unitPrice: 4000 })
+  s.setPrice(0, 2500)
+  expect(useSaleStore.getState().lines[0].unitPrice).toBe(2500)
+})
+
+it('setPrice ignores an out-of-range index', () => {
+  const s = useSaleStore.getState()
+  s.addLine({ description: 'شاي', qty: 1, unitPrice: 4000 })
+  s.setPrice(9, 1)
+  expect(useSaleStore.getState().lines[0].unitPrice).toBe(4000)
+})
+
+it('setPrice rejects a negative price', () => {
+  const s = useSaleStore.getState()
+  s.addLine({ description: 'شاي', qty: 1, unitPrice: 4000 })
+  s.setPrice(0, -5)
+  expect(useSaleStore.getState().lines[0].unitPrice).toBe(4000)
+})
+
+it('setPrice rejects a non-integer price', () => {
+  const s = useSaleStore.getState()
+  s.addLine({ description: 'شاي', qty: 1, unitPrice: 4000 })
+  s.setPrice(0, 1.5)
+  expect(useSaleStore.getState().lines[0].unitPrice).toBe(4000)
+})

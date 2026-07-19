@@ -7,6 +7,8 @@ export interface QuickItem {
   name: string
   /** Price in integer piastres. */
   price: number
+  /** Unit cost in integer piastres — carried onto the sale line for the below-cost warning; not rendered here. */
+  costAvg?: number
 }
 
 export interface QuickGridProps {

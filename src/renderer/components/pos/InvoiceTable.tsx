@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { formatMoney, t } from '../../i18n'
+import { formatMoney, parseMoney, t } from '../../i18n'
 
 export interface InvoiceRow {
   name: string
@@ -8,6 +8,8 @@ export interface InvoiceRow {
   price: number
   /** Optional inline note, e.g. a variant or a quick-sale marker. */
   note?: string
+  /** Line unit cost in integer piastres, when known — drives the below-cost warning. */
+  costAvg?: number
 }
 
 export interface InvoiceTableProps {
@@ -17,6 +19,8 @@ export interface InvoiceTableProps {
   onRowClick?: (index: number) => void
   /** When given, each row shows a −/+ qty stepper; called with (rowIndex, ±1). */
   onQtyChange?: (index: number, delta: number) => void
+  /** When given, a row's price becomes tap-to-edit; called with (rowIndex, newUnitPrice). */
+  onPriceChange?: (index: number, price: number) => void
   style?: React.CSSProperties
 }
 
@@ -78,8 +82,18 @@ export function InvoiceTable({
   activeIndex = 0,
   onRowClick,
   onQtyChange,
+  onPriceChange,
   style = {},
 }: InvoiceTableProps): React.JSX.Element {
+  const [editIndex, setEditIndex] = React.useState<number | null>(null)
+  const [editRaw, setEditRaw] = React.useState('')
+
+  function commit(i: number) {
+    const v = parseMoney(editRaw)
+    onPriceChange?.(i, v)
+    setEditIndex(null)
+  }
+
   const th: React.CSSProperties = {
     ...cell,
     fontSize: 'var(--text-sm)',
@@ -116,6 +130,7 @@ export function InvoiceTable({
       {rows.map((r, i) => {
         const active = i === activeIndex
         const lineTotal = (r.qty || 0) * (r.price || 0)
+        const belowCost = r.costAvg != null && r.costAvg > 0 && r.price < r.costAvg
         return (
           <div
             key={i}
@@ -132,23 +147,35 @@ export function InvoiceTable({
             }}
           >
             <span style={{ ...cell, ...num, color: 'var(--text-subtle)' }}>{i + 1}</span>
-            <span
+            <div
               style={{
                 ...cell,
-                fontWeight: active ? 'var(--weight-semibold)' : 'var(--weight-regular)',
-                color: 'var(--text-strong)',
-                whiteSpace: 'nowrap',
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'center',
                 overflow: 'hidden',
-                textOverflow: 'ellipsis',
               }}
             >
-              {r.name}
-              {r.note && (
-                <span style={{ fontSize: 'var(--text-xs)', color: 'var(--text-subtle)', marginInlineStart: 8 }}>
-                  {r.note}
-                </span>
+              <span
+                style={{
+                  fontWeight: active ? 'var(--weight-semibold)' : 'var(--weight-regular)',
+                  color: 'var(--text-strong)',
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                }}
+              >
+                {r.name}
+                {r.note && (
+                  <span style={{ fontSize: 'var(--text-xs)', color: 'var(--text-subtle)', marginInlineStart: 8 }}>
+                    {r.note}
+                  </span>
+                )}
+              </span>
+              {belowCost && (
+                <span style={{ fontSize: 'var(--text-xs)', color: 'var(--warn)' }}>{t('pos.belowCost')}</span>
               )}
-            </span>
+            </div>
             {onQtyChange ? (
               <div style={{ ...cell, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: '0 8px' }}>
                 <StepButton
@@ -168,7 +195,60 @@ export function InvoiceTable({
             ) : (
               <span style={{ ...cell, ...num, fontWeight: 600 }}>{r.qty}</span>
             )}
-            <span style={{ ...cell, ...num }}>{formatMoney(r.price || 0, { currency: false })}</span>
+            {onPriceChange && editIndex === i ? (
+              <input
+                type="text"
+                inputMode="decimal"
+                autoFocus
+                value={editRaw}
+                onClick={(e) => e.stopPropagation()}
+                onChange={(e) => setEditRaw(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault()
+                    commit(i)
+                  } else if (e.key === 'Escape') {
+                    // Cancel WITHOUT committing. stopImmediatePropagation is required: a global window
+                    // Escape listener cancels the whole sale, and React's preventDefault alone cannot
+                    // stop a listener registered outside React.
+                    e.preventDefault()
+                    e.stopPropagation()
+                    e.nativeEvent.stopImmediatePropagation()
+                    setEditIndex(null)
+                  }
+                }}
+                onBlur={() => commit(i)}
+                style={{
+                  ...cell,
+                  ...num,
+                  width: '100%',
+                  border: '1px solid var(--border-default)',
+                  borderRadius: 'var(--radius-sm)',
+                  background: 'var(--surface-card)',
+                }}
+              />
+            ) : onPriceChange ? (
+              <button
+                type="button"
+                aria-label={t('components.invoiceTable.price')}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  setEditIndex(i)
+                  setEditRaw(formatMoney(r.price || 0, { currency: false }).replace(/,/g, ''))
+                }}
+                style={{
+                  ...cell,
+                  ...num,
+                  border: 'none',
+                  background: 'transparent',
+                  cursor: 'pointer',
+                }}
+              >
+                {formatMoney(r.price || 0, { currency: false })}
+              </button>
+            ) : (
+              <span style={{ ...cell, ...num }}>{formatMoney(r.price || 0, { currency: false })}</span>
+            )}
             <span style={{ ...cell, ...num, fontWeight: 700, color: 'var(--text-strong)' }}>
               {formatMoney(lineTotal, { currency: false })}
             </span>

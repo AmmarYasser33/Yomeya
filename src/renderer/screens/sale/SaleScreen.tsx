@@ -75,7 +75,7 @@ interface ToastState {
 // ---------------------------------------------------------------------------
 
 export function SaleScreen(): React.JSX.Element {
-  const { lines, activeIndex, discountKind, discountValue, addLine, bumpQty, adjustQty, setActive, setDiscount, clear } =
+  const { lines, activeIndex, discountKind, discountValue, addLine, bumpQty, adjustQty, setPrice, setActive, setDiscount, clear } =
     useSaleStore()
 
   const [query, setQuery] = React.useState('')
@@ -140,7 +140,7 @@ export function SaleScreen(): React.JSX.Element {
     ;(async () => {
       try {
         const tiles = await client.pos.quickItems.query()
-        setQuickItems(tiles.map((it) => ({ itemId: it.itemId, name: it.name, price: it.price })))
+        setQuickItems(tiles.map((it) => ({ itemId: it.itemId, name: it.name, price: it.price, costAvg: it.costAvg })))
       } catch { /* IPC unavailable in test/jsdom */ }
     })()
   }, [addLine])
@@ -273,7 +273,7 @@ export function SaleScreen(): React.JSX.Element {
   function handleGridPick(item: QuickItem) {
     // Carry itemId so a tile adds a real item line (deducts stock at save, and merges by itemId with
     // the same product added via search/barcode). A tile without an id falls back to a quick-sale line.
-    addLine({ itemId: item.itemId, description: item.name, qty: 1, unitPrice: item.price })
+    addLine({ itemId: item.itemId, description: item.name, qty: 1, unitPrice: item.price, costAvg: item.costAvg })
   }
 
   async function handlePayConfirm(split: { paidCash: number; onCredit: number }) {
@@ -348,6 +348,7 @@ export function SaleScreen(): React.JSX.Element {
     name: l.description ?? t('pos.quickSaleLabel'),
     qty: l.qty,
     price: l.unitPrice,
+    costAvg: l.costAvg,
   }))
 
   return (
@@ -493,6 +494,7 @@ export function SaleScreen(): React.JSX.Element {
                 activeIndex={activeIndex}
                 onRowClick={setActive}
                 onQtyChange={adjustQty}
+                onPriceChange={setPrice}
               />
             ) : (
               <div

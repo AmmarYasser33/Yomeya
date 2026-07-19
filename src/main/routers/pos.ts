@@ -33,7 +33,7 @@ export interface ItemHit {
   name: string; size: string | null; color: string | null
   price: number; costAvg: number; qty: number; barcode: string | null
 }
-export interface QuickItemTile { itemId: number; name: string; price: number }
+export interface QuickItemTile { itemId: number; name: string; price: number; costAvg: number }
 
 const saleLineSchema = z.object({
   itemId: z.number().int().positive().optional(),
@@ -152,7 +152,7 @@ export const posRouter = router({
   quickItems: publicProcedure.query(({ ctx }): QuickItemTile[] => {
     const sold = sql<number>`COALESCE(SUM(CASE WHEN ${invoices.kind} = 'sale' THEN ${invoiceLines.qty} ELSE 0 END), 0)`
     return ctx.db
-      .select({ itemId: items.id, name: items.name, price: items.price })
+      .select({ itemId: items.id, name: items.name, price: items.price, costAvg: items.costAvg })
       .from(items)
       .leftJoin(invoiceLines, eq(invoiceLines.itemId, items.id))
       .leftJoin(invoices, eq(invoices.id, invoiceLines.invoiceId))

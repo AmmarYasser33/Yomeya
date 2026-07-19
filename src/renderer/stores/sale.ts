@@ -16,6 +16,7 @@ interface SaleState {
   addLine: (l: SaleLine) => void
   adjustQty: (index: number, delta: number) => void
   bumpQty: (delta: number) => void
+  setPrice: (index: number, unitPrice: number) => void
   setActive: (i: number) => void
   setDiscount: (kind: 'amount' | 'percent' | undefined, value: number) => void
   clear: () => void
@@ -43,6 +44,13 @@ export const useSaleStore = create<SaleState>((set, get) => ({
     return { lines }
   }),
   bumpQty: (delta) => get().adjustQty(get().activeIndex, delta),
+  setPrice: (index, unitPrice) => set((s) => {
+    if (index < 0 || index >= s.lines.length) return s
+    if (!Number.isInteger(unitPrice) || unitPrice < 0) return s // integer قرش only, never negative
+    const lines = s.lines.slice()
+    lines[index] = { ...lines[index], unitPrice }
+    return { lines }
+  }),
   setActive: (i) => set({ activeIndex: i }),
   setDiscount: (kind, value) => set({ discountKind: kind, discountValue: value }),
   clear: () => set({ lines: [], activeIndex: -1, discountKind: undefined, discountValue: 0 }),
