@@ -1,9 +1,10 @@
 // tests/main/routers/close.test.ts
-import { it, expect, beforeEach } from 'vitest'
+import { it, expect, beforeEach, vi } from 'vitest'
 import { openDb, runMigrations } from '../../../src/main/db/client'
 import { seed } from '../../../src/main/db/seed'
 import { createCaller } from '../../../src/main/trpc/router'
-import { cashMovements, appMeta } from '../../../src/main/db/schema'
+import { cashMovements, appMeta, invoices, invoiceLines, items } from '../../../src/main/db/schema'
+import { sessionSummary } from '../../../src/main/routers/close'
 import { isNotNull, eq } from 'drizzle-orm'
 
 let db: ReturnType<typeof openDb>
@@ -60,4 +61,64 @@ it('writes the light drawer invariant result to app_meta on close', async () => 
   await caller.close.closeDay({ counted: 49500, note: 'عجز' }) // diff -500 posts a close_adjustment
   const row = db.select().from(appMeta).where(eq(appMeta.key, 'last_close_invariant_ok')).get()!
   expect(row.value).toBe('1') // drawer still equals Σ signed movements (the adjustment balances it)
+})
+
+it('sessionSummary: window is (fromMs, toMs] — excludes the low boundary, includes the high', () => {
+  db.insert(invoices).values({ branchId: 1, no: 1, kind: 'sale', subtotal: 1000, total: 1000, paidCash: 1000, onCredit: 0, createdAt: 100 }).run()
+  db.insert(invoices).values({ branchId: 1, no: 2, kind: 'sale', subtotal: 2000, total: 2000, paidCash: 2000, onCredit: 0, createdAt: 200 }).run()
+  db.insert(invoices).values({ branchId: 1, no: 3, kind: 'sale', subtotal: 3000, total: 3000, paidCash: 3000, onCredit: 0, createdAt: 300 }).run()
+  const s = sessionSummary(db, 100, 300)
+  expect(s.sales).toBe(5000)      // the 100 invoice is excluded (not > fromMs); 200 + 300 remain
+  expect(s.invoiceCount).toBe(2)
+})
+
+it('sessionSummary: gross profit derives from qty × unitCost of lines in the window', () => {
+  const inv = db.insert(invoices).values({ branchId: 1, no: 10, kind: 'sale', subtotal: 5000, total: 5000, paidCash: 5000, onCredit: 0, createdAt: 150 }).returning({ id: invoices.id }).get()
+  db.insert(invoiceLines).values({ invoiceId: inv.id, description: 'x', qty: 2, unitPrice: 2500, unitCost: 1500, total: 5000 }).run()
+  const s = sessionSummary(db, 0, 200)
+  expect(s.grossProfit).toBe(2000) // 5000 sales − 3000 cogs
+})
+
+it('sessionSummary: newCredit sums onCredit for invoices in the window', () => {
+  db.insert(invoices).values({ branchId: 1, no: 11, kind: 'sale', subtotal: 1200, total: 1200, paidCash: 0, onCredit: 1200, createdAt: 150 }).run()
+  const s = sessionSummary(db, 0, 200)
+  expect(s.newCredit).toBe(1200)
+})
+
+it('sessionSummary: expenses come only from type=expense movements, not sale_cash', () => {
+  db.insert(cashMovements).values({ branchId: 1, type: 'expense', amount: 800, createdAt: 150 }).run()
+  db.insert(cashMovements).values({ branchId: 1, type: 'sale_cash', amount: 5000, createdAt: 150 }).run()
+  const s = sessionSummary(db, 0, 200)
+  expect(s.expenses).toBe(800)
+})
+
+it('sessionSummary: sales are net of returns (negative return totals)', () => {
+  db.insert(invoices).values({ branchId: 1, no: 20, kind: 'sale', subtotal: 5000, total: 5000, paidCash: 5000, onCredit: 0, createdAt: 150 }).run()
+  db.insert(invoices).values({ branchId: 1, no: 20, kind: 'return', subtotal: -1500, total: -1500, paidCash: -1500, onCredit: 0, createdAt: 160 }).run()
+  const s = sessionSummary(db, 0, 200)
+  expect(s.sales).toBe(3500)
+})
+
+it('two closes the same day: the 2nd session excludes the between-closes sale that predates it and includes only the sale after the 1st close', async () => {
+  vi.useFakeTimers()
+  try {
+    db.insert(items).values({ branchId: 1, name: 'شاي', searchName: 'شاي', type: 'simple', unit: 'قطعة', price: 4000, costAvg: 3300, qty: 10 }).run()
+    const { invoice: inv1 } = await caller.pos.saveSale({
+      branchId: 1, onCredit: 0, paidCash: 4000, lines: [{ itemId: 1, qty: 1, unitPrice: 4000 }],
+    })
+    const r1 = await caller.close.closeDay({ counted: 54000 })
+    expect(r1.summary.sales).toBe(inv1.total)
+
+    vi.advanceTimersByTime(2000)
+    db.insert(invoices).values({
+      branchId: 1, no: 2, kind: 'sale', subtotal: 4000, total: 4000, paidCash: 4000, onCredit: 0,
+      createdAt: r1.dayClose.createdAt + 1000,
+    }).run()
+
+    const r2 = await caller.close.closeDay({ counted: 54000 })
+    expect(r2.summary.sales).toBe(4000)      // only the between-closes sale — the 1st session's sale is excluded
+    expect(r2.summary.invoiceCount).toBe(1)
+  } finally {
+    vi.useRealTimers()
+  }
 })

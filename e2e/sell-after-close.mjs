@@ -62,11 +62,14 @@ try {
   soldAfterClose = true
 } catch (e) { errors.push(`[sale-after-close] ${String(e)}`) }
 
-// 4. A second close the same day must succeed and open at the prior counted (4000).
+// 4. A second close the same day must succeed and open at the prior counted (4000), and its session
+//    summary must count only the between-closes sale (the sold-after-close one), not the first sale.
 let secondCloseOpening = null
+let secondCloseSales = null
 try {
-  const { dayClose } = await ipc('close.closeDay', 'mutation', { counted: 8000 })
+  const { dayClose, summary } = await ipc('close.closeDay', 'mutation', { counted: 8000 })
   secondCloseOpening = dayClose.opening
+  secondCloseSales = summary.sales
 } catch (e) { errors.push(`[second-close] ${String(e)}`) }
 
 // 5. Reload → no banner, pay enabled.
@@ -86,6 +89,7 @@ const check = (name, ok, detail = '') => {
 console.log('Sell-after-close, end-to-end:')
 check('a sale after the day is closed succeeds', soldAfterClose)
 check('a second close opens at the prior counted (4000)', secondCloseOpening === 4000, `opening=${secondCloseOpening}`)
+check('the second session summary counts only the between-closes sale (4000)', secondCloseSales === 4000, `sales=${secondCloseSales}`)
 check('no day-closed banner after reload', bannerGone)
 check('pay button is enabled', payEnabled)
 

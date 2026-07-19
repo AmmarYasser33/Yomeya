@@ -3,7 +3,7 @@ import { StatCard, MoneyAmount, Button, Input, Badge, BackupPill } from '../../c
 import { parseMoney, t, formatDateTime } from '../../i18n'
 import { KEYMAP } from '../../../main/lib/keymap'
 import { makeTrpcClient } from '../../lib/trpc'
-import type { DayClose } from '../../../main/routers/close'
+import type { DayClose, SessionSummary } from '../../../main/routers/close'
 
 // ---------------------------------------------------------------------------
 // Pure helper — unit-tested in close.test.tsx
@@ -39,6 +39,7 @@ export function CloseScreen(): React.JSX.Element {
   const [countedRaw, setCountedRaw] = React.useState('')
   const [reason, setReason] = React.useState('')
   const [lastClose, setLastClose] = React.useState<DayClose | null>(null)
+  const [summary, setSummary] = React.useState<SessionSummary | null>(null)
   const [busy, setBusy] = React.useState(false)
 
   const clientRef = React.useRef<ReturnType<typeof makeTrpcClient> | null>(null)
@@ -99,6 +100,7 @@ export function CloseScreen(): React.JSX.Element {
         note: reason.trim() || undefined,
       })
       setLastClose(result.dayClose)
+      setSummary(result.summary)
       setStep(2)
     } catch { /* surface to user if needed */ } finally {
       setBusy(false)
@@ -110,6 +112,7 @@ export function CloseScreen(): React.JSX.Element {
     setCountedRaw('')
     setReason('')
     setLastClose(null)
+    setSummary(null)
     // Reload expected for the new day
     const client = clientRef.current
     if (!client) return
@@ -374,6 +377,19 @@ export function CloseScreen(): React.JSX.Element {
               sub={lastClose.note ?? undefined}
             />
           </div>
+          {summary && (
+            <>
+              <div style={{ fontFamily: 'var(--font-ui)', fontSize: 'var(--text-md)', fontWeight: 700, color: 'var(--text-strong)' }}>
+                {t('close.sumHeading')}
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: 12 }}>
+                <StatCard label={t('close.sumSales')} value={summary.sales} money tone="neutral" />
+                <StatCard label={t('close.sumProfit')} value={summary.grossProfit} money tone={summary.grossProfit >= 0 ? 'in' : 'out'} />
+                <StatCard label={t('close.sumNewCredit')} value={summary.newCredit} money tone="neutral" />
+                <StatCard label={t('close.sumExpenses')} value={summary.expenses} money tone="out" />
+              </div>
+            </>
+          )}
           <Button
             variant="primary"
             size="lg"

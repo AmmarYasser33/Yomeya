@@ -2,7 +2,7 @@
 import { z } from 'zod'
 import { isNull, eq, desc, and } from 'drizzle-orm'
 import { router, protectedProcedure } from '../trpc/trpc'
-import { cashMovements, dayCloses, appMeta } from '../db/schema'
+import { cashMovements, dayCloses, appMeta, invoices, invoiceLines } from '../db/schema'
 import { signedAmount, expected as expectedFn, closeDiff, drawerBalance } from '../lib/cash-core'
 import { now, businessDate } from '../lib/time'
 
@@ -11,7 +11,34 @@ export interface DayClose {
   counted: number; diff: number; note: string | null; createdAt: number
 }
 
+export interface SessionSummary {
+  sales: number; invoiceCount: number; grossProfit: number; newCredit: number; expenses: number
+}
+
 const BRANCH = 1 // single-branch in Phase 1; close math is scoped to this branch
+
+// The window is (fromMs, toMs] — a movement/invoice at exactly fromMs belonged to the PRIOR session.
+export function sessionSummary(db: any, fromMs: number, toMs: number): SessionSummary {
+  const inWin = (ms: number): boolean => ms > fromMs && ms <= toMs
+  let sales = 0, invoiceCount = 0, newCredit = 0
+  for (const inv of db.select({ total: invoices.total, onCredit: invoices.onCredit, createdAt: invoices.createdAt }).from(invoices).all()) {
+    if (!inWin(inv.createdAt)) continue
+    sales += inv.total            // return invoices carry negative totals → NET
+    invoiceCount += 1
+    newCredit += inv.onCredit
+  }
+  let cogs = 0
+  for (const row of db
+    .select({ qty: invoiceLines.qty, unitCost: invoiceLines.unitCost, createdAt: invoices.createdAt })
+    .from(invoiceLines).innerJoin(invoices, eq(invoiceLines.invoiceId, invoices.id)).all()) {
+    if (inWin(row.createdAt)) cogs += row.qty * row.unitCost
+  }
+  let expenses = 0
+  for (const mv of db.select({ type: cashMovements.type, amount: cashMovements.amount, createdAt: cashMovements.createdAt }).from(cashMovements).all()) {
+    if (inWin(mv.createdAt) && mv.type === 'expense') expenses += mv.amount
+  }
+  return { sales, invoiceCount, grossProfit: sales - cogs, newCredit, expenses }
+}
 
 function lastCloseRow(db: any): any {
   return db.select().from(dayCloses).where(eq(dayCloses.branchId, BRANCH))
@@ -45,11 +72,12 @@ export const closeRouter = router({
   }),
 
   closeDay: protectedProcedure.input(z.object({ counted: z.number().int().nonnegative(), note: z.string().optional() }))
-    .mutation(({ ctx, input }): { dayClose: DayClose } => {
+    .mutation(({ ctx, input }): { dayClose: DayClose; summary: SessionSummary } => {
       const ts = now()
-      const id = ctx.db.transaction((tx: any) => {
+      const { id, summary } = ctx.db.transaction((tx: any) => {
         const bd = businessDate(ts)
         const last = lastCloseRow(tx)
+        const summary = sessionSummary(tx, last?.createdAt ?? 0, ts)
         const opening = last ? last.counted : 0
         const b = openBreakdown(tx)
         const exp = expectedFn(opening, b.in, b.out)
@@ -76,9 +104,12 @@ export const closeRouter = router({
         const invariantOk = drawer === jsSigned
         tx.insert(appMeta).values({ key: 'last_close_invariant_ok', value: invariantOk ? '1' : '0' })
           .onConflictDoUpdate({ target: appMeta.key, set: { value: invariantOk ? '1' : '0' } }).run()
-        return close.id
+        return { id: close.id, summary }
       })
       const r = ctx.db.select().from(dayCloses).where(eq(dayCloses.id, id)).get()!
-      return { dayClose: { id: r.id, businessDate: r.businessDate, opening: r.opening, expected: r.expected, counted: r.counted, diff: r.diff, note: r.note, createdAt: r.createdAt } }
+      return {
+        dayClose: { id: r.id, businessDate: r.businessDate, opening: r.opening, expected: r.expected, counted: r.counted, diff: r.diff, note: r.note, createdAt: r.createdAt },
+        summary,
+      }
     }),
 })

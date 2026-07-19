@@ -391,6 +391,11 @@ export const dict = {
     summaryCounted: "المعدود الفعلي",
     summaryDiff: "الفرق المسجّل",
     lastCheckpoint: "آخر تقفيلة:",
+    sumHeading: "اليوم ده طلع إيه؟",
+    sumSales: "المبيعات",
+    sumProfit: "المكسب التقريبي",
+    sumNewCredit: "آجل جديد",
+    sumExpenses: "المصروفات",
   },
   license: {
     readOnly: "انتهت الفترة التجريبية — البيع متوقف، الدفاتر والتقارير شغّالة",
