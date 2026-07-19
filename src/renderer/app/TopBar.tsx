@@ -1,8 +1,9 @@
 import * as React from 'react'
-import { Wallet } from 'lucide-react'
+import { Wallet, CircleHelp } from 'lucide-react'
 import { t, type TKey } from '../i18n'
-import { MoneyAmount, BackupPill } from '../components'
+import { MoneyAmount, BackupPill, Button } from '../components'
 import { useAppStore } from '../stores/root'
+import { useOnboardingStore } from '../stores/onboarding'
 import { trpc } from '../lib/trpc'
 
 export function TopBar(): React.JSX.Element {
@@ -48,28 +49,38 @@ export function TopBar(): React.JSX.Element {
         {t(questionKey)}
       </h1>
 
-      {!booksLocked && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-4)' }}>
-          <span
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 'var(--space-2)',
-              padding: '7px var(--space-4)',
-              borderRadius: 'var(--radius-full)',
-              background: 'var(--money-in-wash)',
-              border: '1px solid var(--money-in-border)',
-            }}
-          >
-            <Wallet size={18} color="var(--money-in)" aria-hidden="true" />
-            <span style={{ fontFamily: 'var(--font-ui)', fontSize: 'var(--text-sm)', fontWeight: 'var(--weight-medium)', color: 'var(--money-in)' }}>
-              {t('topBar.drawer')}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-4)' }}>
+        {!booksLocked && (
+          <>
+            <span
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 'var(--space-2)',
+                padding: '7px var(--space-4)',
+                borderRadius: 'var(--radius-full)',
+                background: 'var(--money-in-wash)',
+                border: '1px solid var(--money-in-border)',
+              }}
+            >
+              <Wallet size={18} color="var(--money-in)" aria-hidden="true" />
+              <span style={{ fontFamily: 'var(--font-ui)', fontSize: 'var(--text-sm)', fontWeight: 'var(--weight-medium)', color: 'var(--money-in)' }}>
+                {t('topBar.drawer')}
+              </span>
+              <MoneyAmount value={drawerQuery.data?.piastres ?? 0} size="sm" tone="in" />
             </span>
-            <MoneyAmount value={drawerQuery.data?.piastres ?? 0} size="sm" tone="in" />
-          </span>
-          <BackupPill status={backupQuery.data?.pillStatus ?? 'ok'} time={backupQuery.data?.lastTime ?? undefined} />
-        </div>
-      )}
+            <BackupPill status={backupQuery.data?.pillStatus ?? 'ok'} time={backupQuery.data?.lastTime ?? undefined} />
+          </>
+        )}
+        <Button
+          variant="ghost"
+          size="sm"
+          icon={<CircleHelp size={18} aria-hidden="true" />}
+          onClick={() => useOnboardingStore.getState().openHelp()}
+        >
+          {t('onboarding.helpButton')}
+        </Button>
+      </div>
     </header>
   )
 }

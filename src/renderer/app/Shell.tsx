@@ -19,6 +19,7 @@ import ReportsScreen from '../screens/reports/ReportsScreen'
 import { ActivationScreen } from '../screens/activation/ActivationScreen'
 import { FirstRunWizard } from '../screens/onboarding/FirstRunWizard'
 import { HelpOverlay } from '../screens/onboarding/HelpOverlay'
+import { hasHelpVideo } from '../screens/onboarding/help-videos'
 import { KEYMAP } from '../../main/lib/keymap'
 import { trpc } from '../lib/trpc'
 
@@ -177,7 +178,7 @@ export function Shell(): React.JSX.Element {
           <RouteContent />
         </main>
       </div>
-      {helpOpen && <HelpOverlay screenKey={route} hasVideo={false} onClose={closeHelp} />}
+      {helpOpen && <HelpOverlay screenKey={route} hasVideo={hasHelpVideo(route)} onClose={closeHelp} />}
     </div>
   )
 }

@@ -44,6 +44,11 @@ vi.mock('../../../src/renderer/lib/trpc', async (orig) => {
   }
 })
 
+vi.mock('../../../src/renderer/screens/onboarding/help-videos', () => ({
+  hasHelpVideo: () => true,
+  HELP_VIDEO_SCREENS: new Set(),
+}))
+
 import { Shell, ROUTES } from '../../../src/renderer/app/Shell'
 import { useAppStore } from '../../../src/renderer/stores/root'
 import { useOnboardingStore } from '../../../src/renderer/stores/onboarding'
@@ -103,4 +108,22 @@ it('opens the help overlay on F1 in the unlocked shell', () => {
   render(<Shell />)
   fireEvent.keyDown(window, { key: 'F1' })
   expect(screen.getByRole('dialog', { name: 'شرح سريع' })).toBeTruthy()
+})
+
+it('opens the help overlay via the TopBar help button', () => {
+  render(<Shell />)
+  fireEvent.click(screen.getByText('مساعدة'))
+  expect(screen.getByRole('dialog', { name: 'شرح سريع' })).toBeTruthy()
+})
+
+it('keeps the help button reachable when the books are locked (sales-only mode)', () => {
+  useAppStore.setState({ booksLocked: true })
+  render(<Shell />)
+  expect(screen.getByText('مساعدة')).toBeTruthy()
+})
+
+it('wires the real hasHelpVideo into HelpOverlay instead of a hardcoded false', () => {
+  const { container } = render(<Shell />)
+  fireEvent.keyDown(window, { key: 'F1' })
+  expect(container.querySelector('video')).not.toBeNull()
 })
