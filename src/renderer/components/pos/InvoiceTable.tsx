@@ -87,8 +87,15 @@ export function InvoiceTable({
 }: InvoiceTableProps): React.JSX.Element {
   const [editIndex, setEditIndex] = React.useState<number | null>(null)
   const [editRaw, setEditRaw] = React.useState('')
+  // Guards against a real-browser quirk (unreproducible in jsdom): onBlur can fire when the
+  // input unmounts after Escape, which would otherwise silently commit the cancelled edit.
+  const cancelRef = React.useRef(false)
 
   function commit(i: number) {
+    if (cancelRef.current) {
+      cancelRef.current = false
+      return
+    }
     const v = parseMoney(editRaw)
     onPriceChange?.(i, v)
     setEditIndex(null)
@@ -214,6 +221,7 @@ export function InvoiceTable({
                     e.preventDefault()
                     e.stopPropagation()
                     e.nativeEvent.stopImmediatePropagation()
+                    cancelRef.current = true
                     setEditIndex(null)
                   }
                 }}
@@ -233,6 +241,7 @@ export function InvoiceTable({
                 aria-label={t('components.invoiceTable.price')}
                 onClick={(e) => {
                   e.stopPropagation()
+                  cancelRef.current = false
                   setEditIndex(i)
                   setEditRaw(formatMoney(r.price || 0, { currency: false }).replace(/,/g, ''))
                 }}

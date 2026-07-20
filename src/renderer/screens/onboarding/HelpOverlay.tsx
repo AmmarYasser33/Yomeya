@@ -83,7 +83,7 @@ export function HelpOverlay({ screenKey, hasVideo, onClose }: Props) {
             title={t('onboarding.helpMissing')}
             action={<Button variant="primary" onClick={() => clientRef.current?.system.openWhatsapp.mutate({
               text: t('onboarding.whatsappPrefill').replace('{screen}', screenKey),
-            })}>{t('onboarding.sendWhatsapp')}</Button>}
+            }).catch(() => {})}>{t('onboarding.sendWhatsapp')}</Button>}
           />
         )}
 

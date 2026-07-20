@@ -32,7 +32,7 @@ beforeEach(() => {
   generateStickersMutate.mockReset()
   printGuideQuery.mockReset()
   collectLogsQuery.mockReset()
-  openWhatsappMutate.mockReset()
+  openWhatsappMutate.mockReset().mockResolvedValue(undefined)
   printHtmlSpy.mockClear()
   writeText.mockClear()
   Object.assign(navigator, { clipboard: { writeText } })

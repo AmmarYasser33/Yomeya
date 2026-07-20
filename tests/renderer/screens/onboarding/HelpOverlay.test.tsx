@@ -3,7 +3,7 @@
 import { render, screen, fireEvent } from '@testing-library/react'
 import { it, expect, vi } from 'vitest'
 
-const openWhatsappSpy = vi.hoisted(() => vi.fn())
+const openWhatsappSpy = vi.hoisted(() => vi.fn().mockResolvedValue(undefined))
 
 vi.mock('../../../../src/renderer/lib/trpc', () => ({
   makeTrpcClient: () => ({ system: { openWhatsapp: { mutate: openWhatsappSpy } } }),

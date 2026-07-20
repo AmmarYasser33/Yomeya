@@ -17,7 +17,7 @@ export interface Variant {
   price: number; costAvg: number; qty: number; reorderLevel: number | null; lowStock: boolean
 }
 export interface ItemDetail extends ItemRow {
-  searchName: string; bulkUnit: string | null; bulkFactor: number | null; barcode: string | null; variants: Variant[]
+  searchName: string; bulkUnit: string | null; bulkFactor: number | null; variants: Variant[]
 }
 export interface ItemInput {
   name: string; unit: string; price: number; costAvg?: number; qty?: number

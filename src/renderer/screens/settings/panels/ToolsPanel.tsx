@@ -45,7 +45,7 @@ export function ToolsPanel(): React.JSX.Element {
       if (!client) return
       const { combined, version } = await client.onboarding.collectLogs.query()
       await navigator.clipboard.writeText(combined)
-      client.system.openWhatsapp.mutate({ text: t('settings.tools.logsPrefill').replace('{version}', version) })
+      client.system.openWhatsapp.mutate({ text: t('settings.tools.logsPrefill').replace('{version}', version) }).catch(() => {})
       setToast({ tone: 'success', msg: t('settings.tools.logsCopied') })
     } catch { /* swallow: no-op in the no-bridge test env */ }
   }
