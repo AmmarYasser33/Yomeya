@@ -4,24 +4,28 @@ import { router, publicProcedure, protectedProcedure } from '../trpc/trpc'
 import { appError } from '../trpc/errors'
 import { settings, invoices, invoiceLines, items, variants } from '../db/schema'
 import { printReceipt, getPrinters as listVia, type PrintDeps, type PrinterConfig } from '../services/printing/print'
+import { parsePrinterConfig } from '../services/printing/config'
 import type { ReceiptData } from '../services/printing/render'
+import type { Ctx } from '../trpc/context'
+import { applyWindowGuards } from '../window'
 
-function readShop(db: any): { name: string; phone?: string; address?: string } {
+type InvoiceLine = typeof invoiceLines.$inferSelect
+
+function readShop(db: Ctx['db']): { name: string; phone?: string; address?: string } {
   const row = db.select().from(settings).where(eq(settings.key, 'shop')).get()
-  const v = row ? JSON.parse(row.value) : {}
+  const v = row?.value ? JSON.parse(row.value) : {}
   return { name: v.name ?? '', phone: v.phone, address: v.address }
 }
 
-function readPrinterCfg(db: any): PrinterConfig {
+function readPrinterCfg(db: Ctx['db']): PrinterConfig {
   const row = db.select().from(settings).where(eq(settings.key, 'printer')).get()
-  const v = row ? JSON.parse(row.value) : {}
-  return { printerName: v.printerName, widthMm: v.widthMm === 58 ? 58 : 80, drawerKick: !!v.drawerKick, netAddress: v.netAddress }
+  return parsePrinterConfig(row?.value ?? null)
 }
 
 // `saveSale` stores itemId/variantId and STRIPS the display `description` for catalog lines, so a
 // naive `description ?? '#'+itemId` prints "#3" — fall back through the catalog (variant → its parent
 // item + size/color → item name) before the free note.
-function resolveLineName(db: any, l: any): string {
+function resolveLineName(db: Ctx['db'], l: InvoiceLine): string {
   if (l.variantId) {
     const v = db.select().from(variants).where(eq(variants.id, l.variantId)).get()
     const it = v ? db.select().from(items).where(eq(items.id, v.itemId)).get() : null
@@ -35,7 +39,7 @@ function resolveLineName(db: any, l: any): string {
   return l.description ?? `#${l.itemId ?? l.variantId ?? ''}`
 }
 
-function invoiceToReceipt(db: any, invoiceId: number): ReceiptData {
+function invoiceToReceipt(db: Ctx['db'], invoiceId: number): ReceiptData {
   const inv = db.select().from(invoices).where(eq(invoices.id, invoiceId)).get()
   if (!inv) throw appError('NOT_FOUND', 'printing.invoiceNotFound')
   const lines = db.select().from(invoiceLines).where(eq(invoiceLines.invoiceId, invoiceId)).all()
@@ -46,7 +50,7 @@ function invoiceToReceipt(db: any, invoiceId: number): ReceiptData {
     shopName: shop.name, shopPhone: shop.phone, shopAddress: shop.address,
     invoiceNo: `${prefix}-${String(inv.no).padStart(6, '0')}`,
     createdAt: inv.createdAt,
-    lines: lines.map((l: any) => ({ name: resolveLineName(db, l), qty: l.qty, unitPrice: l.unitPrice, total: l.total })),
+    lines: lines.map((l) => ({ name: resolveLineName(db, l), qty: l.qty, unitPrice: l.unitPrice, total: l.total })),
     subtotal: inv.subtotal, discount: inv.discountValue ?? 0, total: inv.total,
     paidCash: inv.paidCash, change: change > 0 ? change : 0,
   }
@@ -91,6 +95,7 @@ export function buildPrintDeps(): PrintDeps {
     async rasterPrint(html, opts) {
       const { BrowserWindow } = await import('electron')
       const win = new BrowserWindow({ show: false, webPreferences: { offscreen: true, sandbox: true, contextIsolation: true } })
+      applyWindowGuards(win)
       try {
         await win.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html))
         const png = await win.webContents.capturePage()
@@ -109,10 +114,15 @@ export function buildPrintDeps(): PrintDeps {
     },
     async listPrinters() {
       const { BrowserWindow } = await import('electron')
-      const wins = BrowserWindow.getAllWindows()
-      const target = wins[0] ?? new BrowserWindow({ show: false })
-      const list = await target.webContents.getPrintersAsync()
-      return list.map((p) => p.name)
+      const existing = BrowserWindow.getAllWindows()[0]
+      const temp = existing ?? new BrowserWindow({ show: false, webPreferences: { sandbox: true, contextIsolation: true } })
+      if (!existing) applyWindowGuards(temp)
+      try {
+        const list = await temp.webContents.getPrintersAsync()
+        return list.map((p) => p.name)
+      } finally {
+        if (!existing) temp.destroy()
+      }
     },
   }
 }

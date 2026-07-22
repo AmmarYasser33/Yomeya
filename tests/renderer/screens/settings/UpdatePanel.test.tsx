@@ -6,10 +6,20 @@ const check = vi.fn().mockResolvedValue({ state: 'available', version: '2.0.0' }
 const download = vi.fn().mockResolvedValue({ state: 'downloaded', version: '2.0.0' })
 const install = vi.fn().mockResolvedValue({ ok: true })
 
+// Distinct spies for the two call shapes so a test can prove the panel uses fire-and-forget
+// `mutate` (TanStack captures the rejection in hook state) rather than the floating `mutateAsync`.
+const checkMutate = vi.hoisted(() => vi.fn())
+const checkMutateAsync = vi.hoisted(() => vi.fn())
+const downloadMutate = vi.hoisted(() => vi.fn())
+const installMutate = vi.hoisted(() => vi.fn())
+
 const statusData = vi.hoisted(() => ({
   data: { state: 'idle' } as { state: string; version?: string; progress?: number; error?: string },
 }))
 const statusInvalidate = vi.hoisted(() => vi.fn())
+const mutErr = vi.hoisted(
+  () => ({ check: null, download: null, install: null }) as { check: unknown; download: unknown; install: unknown },
+)
 
 vi.mock('../../../../src/renderer/lib/trpc', () => ({
   trpc: {
@@ -19,26 +29,23 @@ vi.mock('../../../../src/renderer/lib/trpc', () => ({
     updater: {
       status: { useQuery: () => statusData },
       check: {
-        useMutation: (opts?: { onSuccess?: () => void }) => ({
-          mutateAsync: async () => {
-            const r = await check()
-            opts?.onSuccess?.()
-            return r
-          },
-        }),
+        useMutation: (opts?: { onSuccess?: () => void }) => {
+          checkMutate.mockImplementation(() => { void check().then(() => opts?.onSuccess?.()) })
+          checkMutateAsync.mockImplementation(async () => { const r = await check(); opts?.onSuccess?.(); return r })
+          return { error: mutErr.check, mutate: checkMutate, mutateAsync: checkMutateAsync }
+        },
       },
       download: {
-        useMutation: (opts?: { onSuccess?: () => void }) => ({
-          isPending: false,
-          mutateAsync: async () => {
-            const r = await download()
-            opts?.onSuccess?.()
-            return r
-          },
-        }),
+        useMutation: (opts?: { onSuccess?: () => void }) => {
+          downloadMutate.mockImplementation(() => { void download().then(() => opts?.onSuccess?.()) })
+          return { isPending: false, error: mutErr.download, mutate: downloadMutate, mutateAsync: download }
+        },
       },
       install: {
-        useMutation: () => ({ mutateAsync: install }),
+        useMutation: () => {
+          installMutate.mockImplementation(() => { void install() })
+          return { error: mutErr.install, mutate: installMutate, mutateAsync: install }
+        },
       },
     },
   },
@@ -48,10 +55,17 @@ import { UpdatePanel, updatePollInterval } from '../../../../src/renderer/screen
 
 beforeEach(() => {
   statusData.data = { state: 'idle' }
+  mutErr.check = null
+  mutErr.download = null
+  mutErr.install = null
   statusInvalidate.mockClear()
   check.mockClear()
   download.mockClear()
   install.mockClear()
+  checkMutate.mockClear()
+  checkMutateAsync.mockClear()
+  downloadMutate.mockClear()
+  installMutate.mockClear()
 })
 
 it('renders the panel and checking for updates invalidates status (fixes the stale-status bug)', async () => {
@@ -85,6 +99,20 @@ it('downloading state shows progress', () => {
   statusData.data = { state: 'downloading', version: '2.0.0', progress: 42 }
   render(<UpdatePanel />)
   expect(screen.getByText('42%')).toBeTruthy()
+})
+
+it('clicking check fires the fire-and-forget mutate, never the floating mutateAsync', () => {
+  render(<UpdatePanel />)
+  fireEvent.click(screen.getByText('افحص التحديثات'))
+  expect(checkMutate).toHaveBeenCalledOnce()
+  expect(checkMutateAsync).not.toHaveBeenCalled()
+})
+
+it('surfaces a client-side mutation failure inline as a localized status line', () => {
+  mutErr.check = { data: { app: { code: 'INTERNAL', messageKey: 'updater.state_error' } } }
+  render(<UpdatePanel />)
+  const line = screen.getByRole('status')
+  expect(line.textContent).toContain('مش قادرين نفحص دلوقتي')
 })
 
 it('updatePollInterval polls while downloading or while the download mutation is pending', () => {

@@ -7,6 +7,7 @@ import { hashPin, verifyPin, isLockedOut, registerAttempt } from '../lib/pin'
 import { issueToken, setActiveToken, clearActiveSession } from '../auth/tokens'
 import type { Ctx } from '../trpc/context'
 import type { PrinterConfig } from '../services/printing/print'
+import { parsePrinterConfig } from '../services/printing/config'
 
 export interface Shop {
   name: string
@@ -71,19 +72,9 @@ export const settingsRouter = router({
   }),
 
   // Public: mirrors printReceipt being public — a sales-only cashier can still read printer config
-  // (no books data). The default matches printing.ts's readPrinterCfg exactly, so an unset config
-  // behaves identically whether read from here or from the print path.
-  getPrinter: publicProcedure.query(({ ctx }): PrinterConfig => {
-    const raw = readSetting(ctx.db, 'printer')
-    if (raw === null || raw === '') return { widthMm: 80, drawerKick: false }
-    const v = JSON.parse(raw) as Partial<PrinterConfig>
-    return {
-      printerName: v.printerName,
-      widthMm: v.widthMm === 58 ? 58 : 80,
-      drawerKick: !!v.drawerKick,
-      netAddress: v.netAddress,
-    }
-  }),
+  // (no books data). Shares the parser with the print path, so an unset config behaves identically
+  // whether read from here or from the print path.
+  getPrinter: publicProcedure.query(({ ctx }): PrinterConfig => parsePrinterConfig(readSetting(ctx.db, 'printer'))),
 
   setPrinter: protectedProcedure.input(printerInput).mutation(({ ctx, input }) => {
     writeSetting(ctx.db, 'printer', JSON.stringify(input))

@@ -1,6 +1,7 @@
 import { t, type TKey } from '../../../i18n'
 import { Button } from '../../../components'
 import { trpc } from '../../../lib/trpc'
+import { appErrorMessage } from '../../../lib/appError'
 import { registerSettingsPanel } from '../../../app/settings/registry'
 import { SettingsCard } from '../../../app/settings/SettingsCard'
 
@@ -29,6 +30,7 @@ export function UpdatePanel() {
   })
 
   const state: UState = status.data?.state ?? 'idle'
+  const actionError = check.error ?? download.error ?? install.error
 
   return (
     <SettingsCard title={t('updater.title')}>
@@ -36,13 +38,18 @@ export function UpdatePanel() {
       {state === 'available' && status.data?.version && <p>{status.data.version}</p>}
       {state === 'downloading' && <p>{status.data?.progress ?? 0}%</p>}
       {state === 'downloaded' && <p>{t('updater.snapshotFirst')}</p>}
-      <Button variant="secondary" onClick={() => check.mutateAsync()}>{t('updater.check')}</Button>
-      <Button variant="secondary" disabled={state !== 'available'} onClick={() => download.mutateAsync()}>
+      <Button variant="secondary" onClick={() => check.mutate()}>{t('updater.check')}</Button>
+      <Button variant="secondary" disabled={state !== 'available'} onClick={() => download.mutate()}>
         {t('updater.download')}
       </Button>
-      <Button variant="primary" disabled={state !== 'downloaded'} onClick={() => install.mutateAsync()}>
+      <Button variant="primary" disabled={state !== 'downloaded'} onClick={() => install.mutate()}>
         {t('updater.installAfterClose')}
       </Button>
+      {actionError && (
+        <p role="status" style={{ color: 'var(--warn)', fontFamily: 'var(--font-ui)', fontSize: 'var(--text-sm)' }}>
+          {appErrorMessage(actionError)}
+        </p>
+      )}
     </SettingsCard>
   )
 }

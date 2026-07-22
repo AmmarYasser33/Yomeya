@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { t } from '../../../i18n'
 import { Badge, Button, Input } from '../../../components'
 import { trpc } from '../../../lib/trpc'
+import { appErrorMessage } from '../../../lib/appError'
 import { registerSettingsPanel } from '../../../app/settings/registry'
 import { SettingsCard } from '../../../app/settings/SettingsCard'
 
@@ -29,7 +30,7 @@ export function LicensePanel() {
   async function submit() {
     setError(null)
     try { await activate.mutateAsync({ licenseFile }); setImporting(false) }
-    catch (e: any) { setError(t((e?.data?.app?.messageKey ?? 'license.invalid') as any)) }
+    catch (e) { setError(appErrorMessage(e)) }
   }
 
   return (
