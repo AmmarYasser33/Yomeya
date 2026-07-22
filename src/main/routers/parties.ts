@@ -6,6 +6,7 @@ import { appError } from '../trpc/errors'
 import { customers, invoices, cashMovements, suppliers, purchases, purchaseLines, items, variants } from '../db/schema'
 import { now } from '../lib/time'
 import { recordMovement, addToCustomerBalance, bumpCounter } from '../lib/cash-core'
+import { assertWritable } from '../services/license'
 import { reconstructAging, customerAgeDaysFrom, weightedAvg, toBaseUnit } from '../lib/books-math'
 
 export type LedgerRow = {
@@ -192,6 +193,7 @@ export const partiesRouter = router({
       note: z.string().optional(),
     }))
     .mutation(({ ctx, input }): { movementId: number } => {
+      assertWritable(ctx.db)
       const ts = now()
       return ctx.db.transaction((tx) => {
         const c = tx.select().from(customers).where(eq(customers.id, input.customerId)).get()
@@ -267,6 +269,7 @@ export const partiesRouter = router({
       note: z.string().optional(),
     }))
     .mutation(({ ctx, input }): { movementId: number } => {
+      assertWritable(ctx.db)
       const ts = now()
       return ctx.db.transaction((tx) => {
         const s = tx.select().from(suppliers).where(eq(suppliers.id, input.supplierId)).get()
@@ -283,6 +286,7 @@ export const partiesRouter = router({
   savePurchase: protectedProcedure
     .input(purchaseDraftSchema)
     .mutation(({ ctx, input }): { purchase: { id: number; no: number } } => {
+      assertWritable(ctx.db)
       const ts = now()
       return ctx.db.transaction((tx) => {
         const no = bumpCounter(tx as any, input.branchId, 'purchase')

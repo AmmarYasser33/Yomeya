@@ -27,6 +27,22 @@ it('generates a sticker svg from specs', async () => {
   expect(out.svg).toContain('2001')
 })
 
+it('rejects an oversize sticker batch (> 500 specs)', async () => {
+  const specs = Array.from({ length: 501 }, (_, i) => ({ label: `L${i}`, code: String(i) }))
+  await expect(caller().onboarding.generateStickers({ specs })).rejects.toThrow()
+})
+
+it('rejects a spec whose label or code is over its max length', async () => {
+  await expect(caller().onboarding.generateStickers({ specs: [{ label: 'x'.repeat(81), code: '1' }] })).rejects.toThrow()
+  await expect(caller().onboarding.generateStickers({ specs: [{ label: 'L', code: 'y'.repeat(65) }] })).rejects.toThrow()
+})
+
+it('accepts a within-bounds batch at the limits (500 specs, max-length label/code)', async () => {
+  const specs = Array.from({ length: 500 }, () => ({ label: 'x'.repeat(80), code: 'y'.repeat(64) }))
+  const out = await caller().onboarding.generateStickers({ specs })
+  expect(out.svg).toBeTruthy()
+})
+
 it('collects the last log files with a version header', async () => {
   const out = await caller().onboarding.collectLogs()
   expect(out.version).toBe('1.0.0')

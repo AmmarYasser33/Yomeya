@@ -4,6 +4,7 @@ import { isNull, eq, desc, and } from 'drizzle-orm'
 import { router, protectedProcedure } from '../trpc/trpc'
 import { cashMovements, dayCloses, appMeta, invoices, invoiceLines } from '../db/schema'
 import { signedAmount, expected as expectedFn, closeDiff, drawerBalance } from '../lib/cash-core'
+import { assertWritable } from '../services/license'
 import { now, businessDate } from '../lib/time'
 
 export interface DayClose {
@@ -73,6 +74,7 @@ export const closeRouter = router({
 
   closeDay: protectedProcedure.input(z.object({ counted: z.number().int().nonnegative(), note: z.string().optional() }))
     .mutation(({ ctx, input }): { dayClose: DayClose; summary: SessionSummary } => {
+      assertWritable(ctx.db)
       const ts = now()
       const { id, summary } = ctx.db.transaction((tx: any) => {
         const bd = businessDate(ts)

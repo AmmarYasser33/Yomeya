@@ -7,6 +7,7 @@ import { normalizeArabic } from '../lib/arabic-normalize'
 import { appError } from '../trpc/errors'
 import { now } from '../lib/time'
 import { recordMovement, bumpCounter, addToCustomerBalance } from '../lib/cash-core'
+import { assertWritable } from '../services/license'
 import { invoiceSubtotal, discountAmount, distributeDiscount, provisionalCost } from '../lib/sale-math'
 import { weightedAverage } from '../lib/cost'
 
@@ -217,6 +218,7 @@ export const posRouter = router({
   // This body writes the real customerId/onCredit and wires the credit leg so Phase 2 needs
   // no money-path change.
   saveSale: publicProcedure.input(saleDraftSchema).mutation(({ ctx, input }): { invoice: InvoiceDetail } => {
+    assertWritable(ctx.db)
     const lineTotals = input.lines.map((l) => l.qty * l.unitPrice)
     const subtotal = invoiceSubtotal(input.lines)
     const discount = input.discountKind && input.discountValue
@@ -284,6 +286,7 @@ export const posRouter = router({
   }),
 
   saveReturn: publicProcedure.input(returnDraftSchema).mutation(({ ctx, input }): { invoice: InvoiceDetail } => {
+    assertWritable(ctx.db)
     const hasRef = input.refInvoiceId != null
     if (!hasRef && !(input.freeLines && input.freeLines.length > 0)) throw appError('VALIDATION', 'pos.emptyReturn')
 

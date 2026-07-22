@@ -87,6 +87,11 @@ export function buildPrintDeps(): PrintDeps {
   return {
     async posPrint(html, opts) {
       const { PosPrinter } = await import('electron-pos-printer')
+      // Security exception: electron-pos-printer spawns its own bundled BrowserWindow with
+      // nodeIntegration:true / contextIsolation:false (we cannot override its webPreferences). It renders
+      // ONLY Main-generated local receipt HTML — never remote or user-authored content — and prints
+      // silently. Accepted under the v1 threat model (a cooperative single owner on one offline machine);
+      // the app's own windows keep the strict sandbox/contextIsolation/CSP guarantees.
       await PosPrinter.print(
         [{ type: 'text', value: html }],
         { printerName: opts.printerName, width: `${opts.widthMm}mm`, silent: true, preview: false } as any,

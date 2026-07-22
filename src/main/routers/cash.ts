@@ -4,6 +4,7 @@ import { router, protectedProcedure } from '../trpc/trpc'
 import { appError } from '../trpc/errors'
 import { cashMovements } from '../db/schema'
 import { recordMovement, drawerBalance, signedAmount, type RecordMovementInput } from '../lib/cash-core'
+import { assertWritable } from '../services/license'
 import { now } from '../lib/time'
 
 const BRANCH = 1
@@ -28,27 +29,33 @@ export const cashRouter = router({
     }),
 
   deposit: protectedProcedure.input(z.object({ amount: z.number().int().positive(), note: z.string().optional() }))
-    .mutation(({ ctx, input }): { id: number } =>
-      ctx.db.transaction((tx: any) => recordMovement(tx, {
+    .mutation(({ ctx, input }): { id: number } => {
+      assertWritable(ctx.db)
+      return ctx.db.transaction((tx: any) => recordMovement(tx, {
         branchId: BRANCH, type: 'opening_deposit', amount: input.amount, note: input.note, createdAt: now(),
-      }))),
+      }))
+    }),
 
   ownerDraw: protectedProcedure.input(z.object({ amount: z.number().int().positive(), note: z.string().optional() }))
-    .mutation(({ ctx, input }): { id: number } =>
-      ctx.db.transaction((tx: any) => recordMovement(tx, {
+    .mutation(({ ctx, input }): { id: number } => {
+      assertWritable(ctx.db)
+      return ctx.db.transaction((tx: any) => recordMovement(tx, {
         branchId: BRANCH, type: 'owner_draw', amount: input.amount, note: input.note, createdAt: now(),
-      }))),
+      }))
+    }),
 
   reverse: protectedProcedure.input(z.object({ movementId: z.number().int().positive(), note: z.string().min(1) }))
-    .mutation(({ ctx, input }): { id: number } =>
-      ctx.db.transaction((tx: any) => {
+    .mutation(({ ctx, input }): { id: number } => {
+      assertWritable(ctx.db)
+      return ctx.db.transaction((tx: any) => {
         const orig = tx.select().from(cashMovements).where(eq(cashMovements.id, input.movementId)).get()
         if (!orig) throw appError('NOT_FOUND', 'cash.movementMissing')
         return recordMovement(tx, {
           branchId: orig.branchId, type: orig.type, amount: -orig.amount,
           reversesMovementId: orig.id, note: input.note, createdAt: now(),
         })
-      })),
+      })
+    }),
 
   recordExpense: protectedProcedure
     .input(z.object({
@@ -57,6 +64,7 @@ export const cashRouter = router({
       note: z.string().optional(),
     }))
     .mutation(({ ctx, input }): { id: number } => {
+      assertWritable(ctx.db)
       const ts = now()
       return ctx.db.transaction((tx) => {
         const { id } = recordMovement(tx as any, {

@@ -28,7 +28,7 @@ export function makeOnboardingRouter(deps: { sticker: StickerDeps; logs: LogDeps
       return { done: true as const }
     }),
     generateStickers: protectedProcedure
-      .input(z.object({ specs: z.array(z.object({ label: z.string(), code: z.string() })) }))
+      .input(z.object({ specs: z.array(z.object({ label: z.string().max(80), code: z.string().max(64) })).max(500) }))
       .mutation(({ input }) => ({ svg: generateStickerSheet(input.specs, deps.sticker) })),
     collectLogs: protectedProcedure.query(() => collectLogs(deps.logs)),
     printGuide: protectedProcedure.query(() => ({ html: GUIDE_HTML })),

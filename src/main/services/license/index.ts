@@ -6,6 +6,7 @@ import { trialState, recordFirstRun, type SignedStore } from './trial'
 import { now } from '../../lib/time'
 import { verifyLicense, type SignedLicense } from './verify'
 import type { LicenseStore } from './store'
+import type { Ctx } from '../../trpc/context'
 
 // ── existing trial-state seam (unchanged) ──────────────────────────────
 // In production this seam is backed by Electron safeStorage; tests inject their own.
@@ -17,10 +18,23 @@ export function __setSignedStore(s: SignedStore): void { SIGNED = s }
 export type LicenseVerifyDeps = { store: LicenseStore; fingerprint: () => string; verifyKeyPem: string }
 export type LicenseStatus = { activated: boolean; mode: 'active' | 'trial' | 'readonly'; fingerprint: string; expiresAt: number | null }
 let LICENSE: LicenseVerifyDeps | null = null
-export function __setLicenseDeps(d: LicenseVerifyDeps): void { LICENSE = d } // wired once at app startup
+export function __setLicenseDeps(d: LicenseVerifyDeps | null): void { LICENSE = d } // wired once at app startup
 function lic(): LicenseVerifyDeps {
   if (!LICENSE) throw new Error('license deps not wired')
   return LICENSE
+}
+
+// A money write is allowed when a valid license is installed, OR the trial is still active (not expired
+// and the clock hasn't been rolled back). This is the Main-side backstop for the renderer's read-only
+// UX — a renderer bug (or any IPC caller) must not be able to book money into an expired trial.
+export function assertWritable(db: Ctx['db']): void {
+  if (LICENSE) {
+    try {
+      const stored = LICENSE.store.read()
+      if (stored && verifyLicense(stored, LICENSE.fingerprint(), LICENSE.verifyKeyPem, now()).valid) return
+    } catch { /* deps mid-wiring — fall through to the trial check */ }
+  }
+  if (trialState(db, now(), SIGNED).readOnly) throw appError('FORBIDDEN', 'license.readOnly')
 }
 
 // ── IO deps seam (QR generator + OS file picker) ───────────────────────

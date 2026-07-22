@@ -40,6 +40,13 @@ describe('appError', () => {
     expect((e.cause as any).messageKey).toBe('server.error')
   })
 
+  it('maps FORBIDDEN to FORBIDDEN (read-only, NOT UNAUTHORIZED — must not read as a PIN lock)', () => {
+    const e = appError('FORBIDDEN', 'license.readOnly')
+    expect(e.code).toBe('FORBIDDEN')
+    expect((e.cause as any).code).toBe('FORBIDDEN')
+    expect((e.cause as any).messageKey).toBe('license.readOnly')
+  })
+
   it('includes details in cause when provided', () => {
     const details = { field: 'email', reason: 'duplicate' }
     const e = appError('CONFLICT', 'state.conflict', details)
