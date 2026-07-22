@@ -20,7 +20,7 @@ export function HelpOverlay({ screenKey, hasVideo, onClose }: Props) {
       style={{
         position: 'fixed',
         inset: 0,
-        background: 'rgba(28,22,12,0.42)',
+        background: 'var(--overlay-scrim)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',

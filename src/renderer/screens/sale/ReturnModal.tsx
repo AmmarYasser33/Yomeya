@@ -95,7 +95,7 @@ export function ReturnModal({ open, onClose, onDone }: ReturnModalProps): React.
     <Dialog.Root open={open} onOpenChange={(next) => { if (!next) onClose() }}>
       <Dialog.Portal>
         <Dialog.Overlay
-          style={{ position: 'fixed', inset: 0, background: 'rgba(28,22,12,0.42)', zIndex: 50 }}
+          style={{ position: 'fixed', inset: 0, background: 'var(--overlay-scrim)', zIndex: 50 }}
         />
         <Dialog.Content
           style={{

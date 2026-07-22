@@ -26,38 +26,6 @@ const ALLOWLIST: { file: string; value: string; why: string }[] = [
   // Sidebar — translucent white overlays on the brand surface
   { file: 'app/Sidebar.tsx', value: 'rgba(255,255,255,0.12)', why: 'active nav-item wash on brand surface' },
   { file: 'app/Sidebar.tsx', value: 'rgba(255,255,255,0.1)', why: 'lock-section divider border on brand surface' },
-  // PaymentModal — modal scrim (warm near-black, alpha overlay)
-  { file: 'components/pos/PaymentModal.tsx', value: 'rgba(28,22,12,0.42)', why: 'modal overlay scrim' },
-  // ReturnModal — modal scrim (same warm near-black, alpha overlay as PaymentModal)
-  { file: 'screens/sale/ReturnModal.tsx', value: 'rgba(28,22,12,0.42)', why: 'modal overlay scrim' },
-  // NewItemModal — modal scrim (same warm near-black, alpha overlay)
-  { file: 'screens/inventory/NewItemModal.tsx', value: 'rgba(28,22,12,0.42)', why: 'modal overlay scrim' },
-  // NewModelModal — modal scrim (same warm near-black, alpha overlay)
-  { file: 'screens/inventory/NewModelModal.tsx', value: 'rgba(28,22,12,0.42)', why: 'modal overlay scrim' },
-  // AdjustStockModal — modal scrim (same warm near-black, alpha overlay)
-  { file: 'screens/inventory/AdjustStockModal.tsx', value: 'rgba(28,22,12,0.42)', why: 'modal overlay scrim' },
-  // DepositModal — modal scrim (same warm near-black, alpha overlay)
-  { file: 'screens/drawer/DepositModal.tsx', value: 'rgba(28,22,12,0.42)', why: 'modal overlay scrim' },
-  // OwnerDrawModal — modal scrim (same warm near-black, alpha overlay)
-  { file: 'screens/drawer/OwnerDrawModal.tsx', value: 'rgba(28,22,12,0.42)', why: 'modal overlay scrim' },
-  // ReverseModal — modal scrim (same warm near-black, alpha overlay)
-  { file: 'screens/drawer/ReverseModal.tsx', value: 'rgba(28,22,12,0.42)', why: 'modal overlay scrim' },
-  // NewCustomerModal — modal scrim (same warm near-black, alpha overlay)
-  { file: 'screens/customers/NewCustomerModal.tsx', value: 'rgba(28,22,12,0.42)', why: 'modal overlay scrim' },
-  // CollectModal — modal scrim (same warm near-black, alpha overlay)
-  { file: 'screens/customers/CollectModal.tsx', value: 'rgba(28,22,12,0.42)', why: 'modal overlay scrim' },
-  // CustomerPicker — modal scrim (same warm near-black, alpha overlay)
-  { file: 'screens/customers/CustomerPicker.tsx', value: 'rgba(28,22,12,0.42)', why: 'modal overlay scrim' },
-  // NewSupplierModal — modal scrim (same warm near-black, alpha overlay)
-  { file: 'screens/suppliers/NewSupplierModal.tsx', value: 'rgba(28,22,12,0.42)', why: 'modal overlay scrim' },
-  // PayModal — modal scrim (same warm near-black, alpha overlay)
-  { file: 'screens/suppliers/PayModal.tsx', value: 'rgba(28,22,12,0.42)', why: 'modal overlay scrim' },
-  // NewPurchaseModal — modal scrim (same warm near-black, alpha overlay)
-  { file: 'screens/suppliers/NewPurchaseModal.tsx', value: 'rgba(28,22,12,0.42)', why: 'modal overlay scrim' },
-  // HelpOverlay — modal scrim (same warm near-black, alpha overlay)
-  { file: 'screens/onboarding/HelpOverlay.tsx', value: 'rgba(28,22,12,0.42)', why: 'modal overlay scrim' },
-  // DiscountModal — modal scrim (same warm near-black, alpha overlay)
-  { file: 'screens/sale/DiscountModal.tsx', value: 'rgba(28,22,12,0.42)', why: 'modal overlay scrim' },
   // Button — on-color text + translucent ring for solid variants
   { file: 'components/buttons/Button.tsx', value: '#fff', why: 'foreground text on solid success/danger fills' },
   { file: 'components/buttons/Button.tsx', value: 'rgba(255,255,255,0.18)', why: 'focus/press ring on solid fills' },

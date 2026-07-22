@@ -44,7 +44,7 @@ export function NewPurchaseModal({ open, onClose }: { open: boolean; onClose: ()
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        background: 'rgba(28,22,12,0.42)',
+        background: 'var(--overlay-scrim)',
       }}
     >
       <div

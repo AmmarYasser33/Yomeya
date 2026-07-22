@@ -78,6 +78,9 @@
   --surface-sunken:var(--paper-200);
   --surface-brand: var(--indigo-700);  /* sidebar, headers     */
 
+  /* Overlay */
+  --overlay-scrim: rgba(28,22,12,0.42);  /* warm near-black modal backdrop */
+
   /* Text */
   --text-strong:   var(--ink-900);
   --text-body:     var(--ink-700);

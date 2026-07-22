@@ -49,7 +49,7 @@ export function ReverseModal({ open, movementId, onClose, onDone }: ReverseModal
     <Dialog.Root open={open} onOpenChange={(next) => { if (!next) { reset(); onClose() } }}>
       <Dialog.Portal>
         <Dialog.Overlay
-          style={{ position: 'fixed', inset: 0, background: 'rgba(28,22,12,0.42)', zIndex: 50 }}
+          style={{ position: 'fixed', inset: 0, background: 'var(--overlay-scrim)', zIndex: 50 }}
         />
         <Dialog.Content
           style={{
