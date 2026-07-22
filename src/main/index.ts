@@ -1,6 +1,6 @@
 import { app, BrowserWindow, dialog, shell } from 'electron'
 import { join } from 'path'
-import { readFileSync } from 'fs'
+import { readFileSync, statSync } from 'fs'
 import { networkInterfaces } from 'os'
 import { machineIdSync } from 'node-machine-id'
 import * as bwipjs from 'bwip-js/node'
@@ -9,7 +9,7 @@ import { WEB_PREFERENCES, WINDOW_OPTS, applyWindowGuards } from './window'
 import { attachTrpcIpc } from './trpc/ipc'
 import { bootDatabase } from './boot'
 import { createLogger } from './lib/logger'
-import { __setLicenseDeps, __setSignedStore } from './services/license'
+import { __setLicenseDeps, __setLicenseIoDeps, __setSignedStore } from './services/license'
 import { deriveFingerprint } from './services/license/fingerprint'
 import { tickLastSeen } from './services/license/trial'
 import { makeSafeStorageStore, makeSafeStorageSignedStore } from './services/license/store'
@@ -67,6 +67,24 @@ app.whenReady().then(async () => {
     verifyKeyPem: VERIFY_KEY_PEM,
   })
   __setSignedStore(makeSafeStorageSignedStore(join(userData, 'signed.bin')))
+  __setLicenseIoDeps({
+    toSvg: (o) => bwipjs.toSVG(o),
+    pickLicenseFile: async () => {
+      const r = await dialog.showOpenDialog({
+        properties: ['openFile'],
+        filters: [{ name: 'License', extensions: ['json', 'lic', 'txt'] }],
+      })
+      if (r.canceled || r.filePaths.length === 0) return null
+      const p = r.filePaths[0]
+      try {
+        // Defense-in-depth: never read a pathologically large file into memory. Anything in the
+        // (64 KB, 1 MB] band still gets read so the router surfaces license.malformed; > 1 MB is
+        // treated as no selection.
+        if (statSync(p).size > 1024 * 1024) return null
+        return readFileSync(p, 'utf8')
+      } catch { return null }
+    },
+  })
   tickLastSeen(db, Date.now())
 
   // ---- Updater (real-update path is external-ops-gated; next-launch rollback-safe migration is wired in boot.ts) ----

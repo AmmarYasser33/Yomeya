@@ -1,5 +1,5 @@
 // tests/main/services/license/router.test.ts
-import { it, expect, beforeEach } from 'vitest'
+import { it, expect, beforeEach, vi } from 'vitest'
 import { generateKeyPairSync, sign } from 'crypto'
 import { openDb, runMigrations } from '../../../../src/main/db/client'
 import { seed } from '../../../../src/main/db/seed'
@@ -9,7 +9,7 @@ import { router } from '../../../../src/main/trpc/router'
 // status/deviceCode/activate procedures on the SAME router. There is NO factory — license-verify
 // deps are injected via the module setter __setLicenseDeps, exactly like __setSignedStore for the
 // trial store.
-import { licenseRouter, __setLicenseDeps, __setSignedStore } from '../../../../src/main/services/license'
+import { licenseRouter, __setLicenseDeps, __setLicenseIoDeps, __setSignedStore, formatDeviceCode } from '../../../../src/main/services/license'
 import { makeMemoryStore } from '../../../../src/main/services/license/store'
 import type { LicensePayload } from '../../../../src/main/services/license/verify'
 
@@ -91,4 +91,39 @@ it('clearing a stored license drops status() back to trial (transfer-by-clear)',
   expect((await c.license.status()).mode).toBe('active')
   store.clear()
   expect((await c.license.status()).mode).toBe('trial')
+})
+
+it('deviceQr encodes the same formatted device code deviceCode returns, via the injected toSvg', async () => {
+  const toSvg = vi.fn(() => '<svg>QR</svg>')
+  __setLicenseDeps({ store: makeMemoryStore(), fingerprint: () => FP, verifyKeyPem })
+  __setLicenseIoDeps({ toSvg, pickLicenseFile: vi.fn() })
+  const c = caller()
+  const out = await c.license.deviceQr()
+  expect(out.svg).toBe('<svg>QR</svg>')
+  // parity: the QR encodes the exact string deviceCode returns for this fingerprint
+  const expectedText = (await c.license.deviceCode()).code
+  expect(expectedText).toBe(formatDeviceCode(FP))
+  expect(toSvg).toHaveBeenCalledWith({ bcid: 'qrcode', text: expectedText, scale: 3 })
+})
+
+it('importLicenseFile returns { licenseFile: null } when the user cancels the dialog', async () => {
+  __setLicenseDeps({ store: makeMemoryStore(), fingerprint: () => FP, verifyKeyPem })
+  __setLicenseIoDeps({ toSvg: vi.fn(), pickLicenseFile: vi.fn().mockResolvedValue(null) })
+  const out = await caller().license.importLicenseFile()
+  expect(out).toEqual({ licenseFile: null })
+})
+
+it('importLicenseFile rejects an oversize file with the license.malformed envelope', async () => {
+  __setLicenseDeps({ store: makeMemoryStore(), fingerprint: () => FP, verifyKeyPem })
+  __setLicenseIoDeps({ toSvg: vi.fn(), pickLicenseFile: vi.fn().mockResolvedValue('x'.repeat(64 * 1024 + 1)) })
+  const err = await caller().license.importLicenseFile().catch((e: unknown) => e)
+  expect((err as { cause?: { messageKey?: string } }).cause?.messageKey).toBe('license.malformed')
+})
+
+it('importLicenseFile returns the chosen file content when a small valid file is picked', async () => {
+  const content = '{"payload":{},"signatureB64":"x"}'
+  __setLicenseDeps({ store: makeMemoryStore(), fingerprint: () => FP, verifyKeyPem })
+  __setLicenseIoDeps({ toSvg: vi.fn(), pickLicenseFile: vi.fn().mockResolvedValue(content) })
+  const out = await caller().license.importLicenseFile()
+  expect(out).toEqual({ licenseFile: content })
 })
