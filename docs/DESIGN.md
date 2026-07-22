@@ -28,6 +28,7 @@ colors:
   warn: "#9C6209"
   warn-solid: "#C17E12"
   warn-wash: "#FDF7E8"
+  overlay-scrim: "rgba(28,22,12,0.42)"
 typography:
   display:
     fontFamily: "IBM Plex Sans Arabic, Cairo, system-ui, sans-serif"
@@ -295,6 +296,14 @@ A fixed **264px right-side** sidebar (RTL) on the ink-indigo brand surface, with
 - **Toast:** 380px, a 4px inline-start semantic color bar, `role="status"` (never `alert`) — deliberately non-blocking. The amber `warn` tone is the brand's signature reassuring nudge ("بتبيع بأقل من تمنها").
 - **Empty state:** exactly **one** reassuring Egyptian sentence + exactly **one** CTA, with a fixed 72×72 brand-wash icon disc. Reassuring, never apologetic.
 
+### Gate screens & shared shells
+
+- **GateShell:** the full-viewport "gate" frame on the ink-indigo brand surface — a translucent-white wordmark chip («يومية») above a centered white card (`surface-card`, `--radius-lg`, `--shadow-lg`, 24px padding). The one alpha-on-brand exception (no token exists for translucent white on the brand surface). Shared by the **FirstRunWizard** (4-step onboarding, with a muted/brand step indicator and an amber `role="status"` "اكتب اسم المحل الأول" nudge — never red) and the **ActivationScreen**.
+- **ActivationScreen** (three states on GateShell): *trial* — a day-count `Badge` (brand > 5 days, amber ≤ 5, red ≤ 1) + a full-width primary «فعّل البرنامج»; *activation* — the device code in a sunken LTR read-only field beside a locally-generated **QR** (bwip-js `data:` SVG, CSP-safe), a WhatsApp send CTA, and a paste-or-**import-file** license entry; verify failure is an **amber `role="status"`** callout, never red (a mistyped code is recoverable). *clock-rollback* — one sentence + «افحص تاني», `role="alertdialog"`, deliberately sparse.
+- **HelpOverlay:** the F1 quick-help modal (built from tokens like the Payment Modal) — a bundled ≤60s video for the current screen, or an EmptyState with a WhatsApp CTA when no clip ships yet. Dismisses on Esc (shared hook) + close button + backdrop; labelled via `aria-labelledby`.
+- **SettingsCard:** every settings panel (shop, PIN, backup, printer, license, updater, tools) renders in one shared card treatment — `surface-card`, `border-default`, `--radius-lg`, 24px padding, 20px column gap, a bold title `<h2>` + optional header aside (e.g. the backup status pill).
+- **Overlay scrim:** all modal backdrops use the one `overlay-scrim` token (`rgba(28,22,12,0.42)`, warm near-black) — never a raw color.
+
 ## 6. Do's and Don'ts
 
 ### Do:
@@ -305,7 +314,7 @@ A fixed **264px right-side** sidebar (RTL) on the ink-indigo brand surface, with
 - **Do** keep neutrals warm: page `#F7F1E6`, white cards, warm ink text (`#221E18` / `#463F35`).
 - **Do** place the fixed 264px nav on the right with each item an icon **plus** an Arabic label, and keep the live drawer balance + backup pill in the 64px top bar at all times.
 - **Do** size controls large for 40+ hands: 48px inputs/buttons, 56px payment actions, 64px quick-grid/F-key tiles; minimum window 1366×768.
-- **Do** show a 3px indigo focus ring on every focusable element and support the keyboard map (F2 cash, F4 discount, F5 quick-sale, F8 return, F9 close, Esc, direct-type search, Enter, +/− qty; credit/mixed is reached via the payment modal, not a key).
+- **Do** show a 3px indigo focus ring on every focusable element and support the keyboard map (F1 help, F2 cash, F4 discount, F5 quick-sale, F8 return, F9 close, Esc, direct-type search, Enter, +/− qty; credit/mixed is reached via the payment modal, not a key). F1 also has a visible ghost «مساعدة» button in the top bar so help is discoverable without the key.
 - **Do** write every empty state as one reassuring Egyptian sentence + one clear CTA, and make every screen answer exactly one question.
 - **Do** correct mistakes with a reversing entry — financials are append-only; balances are cached inside the same atomic transaction.
 
