@@ -47,7 +47,7 @@ export function FirstRunWizard({ onDone }: Props) {
         const input: RouterInputs['inventory']['createItem'] = {
           name: it.name,
           price: parseMoney(it.price),
-          unit: 'قطعة',
+          unit: t('inventory.defaultUnit'),
         }
         await createItem.mutateAsync(input)
       }

@@ -1,5 +1,6 @@
-import { useEffect, useRef } from 'react'
+import { useId, useRef } from 'react'
 import { t } from '../../i18n'
+import { useEscapeToClose } from '../../lib/useModalDismiss'
 import { Button, EmptyState } from '../../components'
 import { makeTrpcClient } from '../../lib/trpc'
 
@@ -11,11 +12,8 @@ export function HelpOverlay({ screenKey, hasVideo, onClose }: Props) {
     try { clientRef.current = makeTrpcClient() } catch { /* no bridge in test */ }
   }
 
-  useEffect(() => {
-    function onKey(e: KeyboardEvent) { if (e.key === 'Escape') onClose() }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
+  const titleId = useId()
+  useEscapeToClose(true, onClose)
 
   return (
     <div
@@ -32,7 +30,7 @@ export function HelpOverlay({ screenKey, hasVideo, onClose }: Props) {
     >
       <div
         role="dialog"
-        aria-label={t('onboarding.helpTitle')}
+        aria-labelledby={titleId}
         onClick={(e) => e.stopPropagation()}
         style={{
           background: 'var(--surface-card)',
@@ -56,6 +54,7 @@ export function HelpOverlay({ screenKey, hasVideo, onClose }: Props) {
             </svg>
           </span>
           <h2
+            id={titleId}
             style={{
               fontFamily: 'var(--font-ui)',
               fontSize: 'var(--text-lg)',

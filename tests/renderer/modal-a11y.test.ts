@@ -16,6 +16,7 @@ const MODALS = [
   'suppliers/NewSupplierModal.tsx',
   'suppliers/PayModal.tsx',
   'suppliers/NewPurchaseModal.tsx',
+  'onboarding/HelpOverlay.tsx',
 ]
 
 it('every hand-built modal wires aria-labelledby and Escape-to-close', () => {
