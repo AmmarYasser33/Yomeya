@@ -3,6 +3,7 @@ import { t } from '../../i18n'
 import { Button, Input } from '../../components'
 import { trpc } from '../../lib/trpc'
 import { registerSettingsPanel } from './registry'
+import { SettingsCard } from './SettingsCard'
 
 type ShopForm = {
   name: string
@@ -54,21 +55,7 @@ export function ShopDataPanel(): React.JSX.Element {
   }
 
   return (
-    <section
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 'var(--space-5)',
-        maxWidth: 520,
-        padding: 'var(--space-6)',
-        background: 'var(--surface-card)',
-        border: '1px solid var(--border-default)',
-        borderRadius: 'var(--radius-lg)',
-      }}
-    >
-      <h2 style={{ fontFamily: 'var(--font-ui)', fontSize: 'var(--text-lg)', fontWeight: 'var(--weight-bold)', color: 'var(--text-strong)' }}>
-        {t('settings.shop.title')}
-      </h2>
+    <SettingsCard title={t('settings.shop.title')}>
       <Input label={t('settings.shop.name')} value={form.name} onChange={update('name')} />
       <Input label={t('settings.shop.phone')} value={form.phone} onChange={update('phone')} numeric />
       <Input label={t('settings.shop.address')} value={form.address} onChange={update('address')} />
@@ -84,7 +71,7 @@ export function ShopDataPanel(): React.JSX.Element {
           </span>
         )}
       </div>
-    </section>
+    </SettingsCard>
   )
 }
 

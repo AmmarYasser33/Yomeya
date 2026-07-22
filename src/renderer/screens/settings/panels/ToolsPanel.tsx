@@ -4,6 +4,7 @@ import { Button, Toast } from '../../../components'
 import { makeTrpcClient } from '../../../lib/trpc'
 import { printHtml } from '../../../lib/printHtml'
 import { registerSettingsPanel } from '../../../app/settings/registry'
+import { SettingsCard } from '../../../app/settings/SettingsCard'
 
 export function ToolsPanel(): React.JSX.Element {
   const [toast, setToast] = React.useState<{ tone: 'success' | 'info'; msg: string } | null>(null)
@@ -51,13 +52,14 @@ export function ToolsPanel(): React.JSX.Element {
   }
 
   return (
-    <section>
-      <h2>{t('settings.tools.title')}</h2>
-      <Button variant="secondary" onClick={printStickers}>{t('onboarding.stickers')}</Button>
-      <Button variant="secondary" onClick={printGuide}>{t('onboarding.printGuide')}</Button>
-      <Button variant="secondary" onClick={sendLogs}>{t('onboarding.sendLogs')}</Button>
+    <SettingsCard title={t('settings.tools.title')}>
+      <div style={{ display: 'flex', gap: 'var(--space-3)', flexWrap: 'wrap' }}>
+        <Button variant="secondary" onClick={printStickers}>{t('onboarding.stickers')}</Button>
+        <Button variant="secondary" onClick={printGuide}>{t('onboarding.printGuide')}</Button>
+        <Button variant="secondary" onClick={sendLogs}>{t('onboarding.sendLogs')}</Button>
+      </div>
       {toast && <Toast tone={toast.tone} title={toast.msg} onClose={() => setToast(null)} />}
-    </section>
+    </SettingsCard>
   )
 }
 

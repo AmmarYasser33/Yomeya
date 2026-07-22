@@ -3,6 +3,7 @@ import { t, formatDateTime } from '../../../i18n'
 import { Button } from '../../../components'
 import { trpc } from '../../../lib/trpc'
 import { registerSettingsPanel } from '../../../app/settings/registry'
+import { SettingsCard } from '../../../app/settings/SettingsCard'
 
 type PillStatus = 'ok' | 'syncing' | 'stale'
 
@@ -111,21 +112,7 @@ export function BackupPanel(): React.JSX.Element {
   }
 
   return (
-    <section style={{
-      display: 'flex', flexDirection: 'column', gap: 'var(--space-5)',
-      maxWidth: 560, padding: 'var(--space-6)',
-      background: 'var(--surface-card)',
-      border: '1px solid var(--border-default)',
-      borderRadius: 'var(--radius-lg)',
-    }}>
-      {/* header */}
-      <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
-        <h2 style={{ fontFamily: 'var(--font-ui)', fontSize: 'var(--text-lg)', fontWeight: 'var(--weight-bold)', color: 'var(--text-strong)', margin: 0 }}>
-          {t('backup.title')}
-        </h2>
-        {st && <StatusPill status={st.pillStatus} />}
-      </div>
-
+    <SettingsCard title={t('backup.title')} aside={st && <StatusPill status={st.pillStatus} />}>
       {/* 3 info rows */}
       <div>
         <div style={rowStyle}>
@@ -254,7 +241,7 @@ export function BackupPanel(): React.JSX.Element {
           {toast}
         </p>
       )}
-    </section>
+    </SettingsCard>
   )
 }
 

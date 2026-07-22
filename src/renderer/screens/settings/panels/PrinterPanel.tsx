@@ -4,6 +4,7 @@ import { Button, Toast } from '../../../components'
 import { trpc } from '../../../lib/trpc'
 import { usePrintingStore } from '../../../stores/printing'
 import { registerSettingsPanel } from '../../../app/settings/registry'
+import { SettingsCard } from '../../../app/settings/SettingsCard'
 
 export function PrinterPanel() {
   const { settings, setWidth, setDrawerKick, setPrinter, setAll } = usePrintingStore()
@@ -60,8 +61,7 @@ export function PrinterPanel() {
   }
 
   return (
-    <section>
-      <h2>{t('printing.title')}</h2>
+    <SettingsCard title={t('printing.title')}>
       <fieldset>
         <label>
           <input type="radio" name="width" checked={settings.widthMm === 80} onChange={() => onWidthChange(80)} />
@@ -85,7 +85,7 @@ export function PrinterPanel() {
       <Button variant="secondary" onClick={runTest}>{t('printing.testPage')}</Button>
       {saved && <Toast tone="success" title={t('printing.saved')} onClose={() => setSaved(false)} />}
       {toast && <Toast tone={toast.tone} title={toast.msg} onClose={() => setToast(null)} />}
-    </section>
+    </SettingsCard>
   )
 }
 

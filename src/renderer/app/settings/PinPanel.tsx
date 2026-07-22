@@ -5,6 +5,7 @@ import { trpc } from '../../lib/trpc'
 import { revokeMainSession } from '../../lib/session'
 import { useAppStore } from '../../stores/root'
 import { registerSettingsPanel } from './registry'
+import { SettingsCard } from './SettingsCard'
 
 export function PinPanel(): React.JSX.Element {
   const setBooksLocked = useAppStore((s) => s.setBooksLocked)
@@ -23,21 +24,7 @@ export function PinPanel(): React.JSX.Element {
   }
 
   return (
-    <section
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 'var(--space-5)',
-        maxWidth: 520,
-        padding: 'var(--space-6)',
-        background: 'var(--surface-card)',
-        border: '1px solid var(--border-default)',
-        borderRadius: 'var(--radius-lg)',
-      }}
-    >
-      <h2 style={{ fontFamily: 'var(--font-ui)', fontSize: 'var(--text-lg)', fontWeight: 'var(--weight-bold)', color: 'var(--text-strong)' }}>
-        {t('settings.pin.title')}
-      </h2>
+    <SettingsCard title={t('settings.pin.title')}>
       <Input
         label={t('settings.pin.newPin')}
         hint={t('settings.pin.hint')}
@@ -58,7 +45,7 @@ export function PinPanel(): React.JSX.Element {
           </span>
         )}
       </div>
-    </section>
+    </SettingsCard>
   )
 }
 

@@ -2,6 +2,7 @@ import { t, type TKey } from '../../../i18n'
 import { Button } from '../../../components'
 import { trpc } from '../../../lib/trpc'
 import { registerSettingsPanel } from '../../../app/settings/registry'
+import { SettingsCard } from '../../../app/settings/SettingsCard'
 
 type UState = 'idle' | 'checking' | 'available' | 'downloading' | 'downloaded' | 'error'
 
@@ -30,8 +31,7 @@ export function UpdatePanel() {
   const state: UState = status.data?.state ?? 'idle'
 
   return (
-    <section>
-      <h2>{t('updater.title')}</h2>
+    <SettingsCard title={t('updater.title')}>
       <p>{t(STATE_LABEL[state])}</p>
       {state === 'available' && status.data?.version && <p>{status.data.version}</p>}
       {state === 'downloading' && <p>{status.data?.progress ?? 0}%</p>}
@@ -43,7 +43,7 @@ export function UpdatePanel() {
       <Button variant="primary" disabled={state !== 'downloaded'} onClick={() => install.mutateAsync()}>
         {t('updater.installAfterClose')}
       </Button>
-    </section>
+    </SettingsCard>
   )
 }
 

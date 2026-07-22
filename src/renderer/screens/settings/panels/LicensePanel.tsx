@@ -3,6 +3,7 @@ import { t } from '../../../i18n'
 import { Badge, Button, Input } from '../../../components'
 import { trpc } from '../../../lib/trpc'
 import { registerSettingsPanel } from '../../../app/settings/registry'
+import { SettingsCard } from '../../../app/settings/SettingsCard'
 
 export function LicensePanel() {
   const utils = trpc.useUtils()
@@ -32,8 +33,7 @@ export function LicensePanel() {
   }
 
   return (
-    <section>
-      <h2>{t('license.title')}</h2>
+    <SettingsCard title={t('license.title')}>
       {status.data?.activated
         ? <Badge tone="success" solid>{t('license.activated')}</Badge>
         : <Badge tone="warn">{t('license.trialTitle')}</Badge>}
@@ -49,7 +49,7 @@ export function LicensePanel() {
           {error && <p role="alert">{error}</p>}
         </div>
       )}
-    </section>
+    </SettingsCard>
   )
 }
 
