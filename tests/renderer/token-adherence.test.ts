@@ -16,6 +16,9 @@ const COLOR_RE = /#[0-9a-fA-F]{3,8}\b|rgba?\(/g
 // slashes). Each entry pairs a file with one raw value and a short reason. The test fails if a raw
 // color appears that is not listed here, OR (sanity) if a listed file no longer contains its value.
 const ALLOWLIST: { file: string; value: string; why: string }[] = [
+  // GateShell — translucent white wordmark chip painted on the brand surface (no token for alpha-on-brand)
+  { file: 'app/GateShell.tsx', value: 'rgba(255,255,255,0.08)', why: 'wordmark chip fill on brand surface' },
+  { file: 'app/GateShell.tsx', value: 'rgba(255,255,255,0.2)', why: 'wordmark chip border on brand surface' },
   // LockScreen — translucent white overlays painted on the brand surface (no token for alpha-on-brand)
   { file: 'app/LockScreen.tsx', value: 'rgba(255,255,255,0.6)', why: 'pin-dot ring on brand surface' },
   { file: 'app/LockScreen.tsx', value: 'rgba(255,255,255,0.2)', why: 'keypad key border on brand surface' },

@@ -42,6 +42,39 @@ it('blocks advancing past step one without a shop name', () => {
   expect(screen.getByLabelText('اسم المحل')).toBeTruthy()
 })
 
+it('renders the four-step indicator with the current step (المحل) emphasized on first render', () => {
+  render(<FirstRunWizard onDone={() => {}} />)
+  // all four step labels are present, in the flow order
+  for (const label of ['المحل', 'الخزنة', 'الأصناف', 'الطابعة']) {
+    expect(screen.getByText(label)).toBeTruthy()
+  }
+  // step 0 is المحل — it is the emphasized one (brand color + bold weight)
+  const current = screen.getByText('المحل')
+  expect(current.style.color).toBe('var(--brand)')
+  expect(current.style.fontWeight).toBe('var(--weight-bold)')
+  // a later step is muted, not emphasized
+  const other = screen.getByText('الطابعة')
+  expect(other.style.color).toBe('var(--text-muted)')
+})
+
+it('shows a recoverable amber nudge (role=status, not alert) on an empty-name next, and clears it on typing', () => {
+  render(<FirstRunWizard onDone={() => {}} />)
+  // no nudge yet
+  expect(screen.queryByRole('status')).toBeNull()
+  // next with an empty shop name → the nudge appears and we stay on step 0
+  fireEvent.click(screen.getByText('التالي'))
+  const nudge = screen.getByRole('status')
+  expect(nudge.textContent).toBe('اكتب اسم المحل الأول')
+  // it is a status, never an alert (recoverable, non-blocking)
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(screen.getByLabelText('اسم المحل')).toBeTruthy()
+  // typing a name clears the nudge, then next advances off step 0
+  fireEvent.change(screen.getByLabelText('اسم المحل'), { target: { value: 'محل' } })
+  expect(screen.queryByRole('status')).toBeNull()
+  fireEvent.click(screen.getByText('التالي'))
+  expect(screen.getByLabelText('كام في الدرج دلوقتي؟')).toBeTruthy()
+})
+
 it('calls createItem with the frozen ItemInput shape (no as-any) when an item is added', async () => {
   render(<FirstRunWizard onDone={() => {}} />)
   fireEvent.change(screen.getByLabelText('اسم المحل'), { target: { value: 'محل' } })

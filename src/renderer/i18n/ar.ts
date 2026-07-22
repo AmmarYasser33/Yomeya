@@ -636,6 +636,7 @@ export const dict = {
     stepItems: "الأصناف",
     stepPrinter: "الطابعة",
     shopName: "اسم المحل",
+    shopNameRequired: "اكتب اسم المحل الأول",
     openingDrawer: "كام في الدرج دلوقتي؟",
     addItem: "ضيف صنف",
     itemName: "اسم الصنف",
