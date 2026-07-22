@@ -16,6 +16,7 @@ const trialData = vi.hoisted(() => ({
 const statusInvalidate = vi.hoisted(() => vi.fn())
 const trialInvalidate = vi.hoisted(() => vi.fn())
 const openWhatsappSpy = vi.hoisted(() => vi.fn())
+const importSpy = vi.hoisted(() => vi.fn())
 
 vi.mock('../../../../src/renderer/lib/trpc', () => ({
   trpc: {
@@ -29,6 +30,8 @@ vi.mock('../../../../src/renderer/lib/trpc', () => ({
       status: { useQuery: () => statusData },
       trialState: { useQuery: () => trialData },
       deviceCode: { useQuery: () => ({ data: { code: 'ABCDEF-012345-6789AB' } }) },
+      deviceQr: { useQuery: () => ({ data: { svg: '<svg>QR</svg>' } }) },
+      importLicenseFile: { useMutation: () => ({ mutateAsync: importSpy }) },
       activate: {
         useMutation: (opts?: { onSuccess?: () => void }) => ({
           mutateAsync: async (v: unknown) => {
@@ -59,6 +62,8 @@ beforeEach(() => {
   trialInvalidate.mockClear()
   openWhatsappSpy.mockClear()
   writeText.mockClear()
+  importSpy.mockReset()
+  importSpy.mockResolvedValue({ licenseFile: null })
   Object.assign(navigator, { clipboard: { writeText } })
 })
 
@@ -111,6 +116,45 @@ it('a successful activation invalidates license status/trialState and leaves the
   await waitFor(() => expect(statusInvalidate).toHaveBeenCalled())
   expect(trialInvalidate).toHaveBeenCalled()
   expect(useLicenseStore.getState().view).toBe('trial')
+})
+
+it('renders the device QR as an inline data-uri image in the activate view', () => {
+  useLicenseStore.getState().showActivate()
+  render(<ActivationScreen />)
+  const qr = screen.getByAltText('كود الجهاز')
+  expect(qr.getAttribute('src')?.startsWith('data:image/svg+xml')).toBe(true)
+})
+
+it('imports a picked license file and activates it', async () => {
+  activate.mockClear()
+  importSpy.mockResolvedValue({ licenseFile: '{"payload":{},"signatureB64":"x"}' })
+  useLicenseStore.getState().showActivate()
+  render(<ActivationScreen />)
+  fireEvent.click(screen.getByText('استورد ملف'))
+  await waitFor(() => expect(activate).toHaveBeenCalledOnce())
+  expect(activate).toHaveBeenCalledWith({ licenseFile: '{"payload":{},"signatureB64":"x"}' })
+})
+
+it('does nothing when the file import is cancelled', async () => {
+  activate.mockClear()
+  importSpy.mockResolvedValue({ licenseFile: null })
+  useLicenseStore.getState().showActivate()
+  render(<ActivationScreen />)
+  fireEvent.click(screen.getByText('استورد ملف'))
+  await waitFor(() => expect(importSpy).toHaveBeenCalled())
+  expect(activate).not.toHaveBeenCalled()
+})
+
+it('shows a verify failure as an amber status callout, never a red alert', async () => {
+  activate.mockClear()
+  activate.mockRejectedValueOnce({ data: { app: { code: 'VALIDATION', messageKey: 'license.wrongDevice' } } })
+  useLicenseStore.getState().showActivate()
+  render(<ActivationScreen />)
+  fireEvent.change(screen.getByPlaceholderText('الصق كود الرخصة'), { target: { value: '{"payload":{},"signatureB64":"x"}' } })
+  fireEvent.click(screen.getByText('فعّل'))
+  await waitFor(() => expect(screen.getByRole('status')).toBeTruthy())
+  expect(screen.getByRole('status').textContent).toContain('الرخصة مربوطة بجهاز تاني — كلّمنا على واتساب')
+  expect(screen.queryByRole('alert')).toBeNull()
 })
 
 import { LicensePanel } from '../../../../src/renderer/screens/settings/panels/LicensePanel'
