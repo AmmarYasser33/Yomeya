@@ -55,7 +55,7 @@ it('the "all suppliers" tab lists zero-balance suppliers without searching', () 
 it('search reaches a zero-balance supplier the payable ledger omits, and selecting opens its statement', () => {
   render(<SuppliersScreen />)
   expect(screen.queryByText('مورد جديد خالص')).toBeNull()
-  fireEvent.change(screen.getByLabelText('دوّر على أي مورد بالاسم أو التليفون'), { target: { value: 'جديد' } })
+  fireEvent.change(screen.getByLabelText('ابحث عن أي مورد بالاسم أو التليفون'), { target: { value: 'جديد' } })
   const hit = screen.getByText('مورد جديد خالص')
   expect(hit).toBeTruthy()
   fireEvent.click(hit)

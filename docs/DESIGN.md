@@ -245,13 +245,39 @@ Every interactive control is **labelled** — icon-only controls are forbidden a
 
 ### Inputs / Fields
 
-- **Style:** 48px tall, 10px radius. Default rests on a sunken fill (`surface-sunken`); `prominent` mode flips to white with a hairline border.
-- **Focus:** 1.5px solid `brand` border (plus the global ring). **Error:** 1.5px solid `money-out-solid` border and the hint text turns red.
-- **Numeric mode:** flips the field to IBM Plex Sans Arabic, `direction: ltr`, left-aligned, tabular lining figures, with an optional trailing suffix slot (`ج.م`). Labels are owner questions in Egyptian Arabic (e.g. *"كام في الدرج دلوقتي؟"*).
+Every text, numeric, search, and hero field in the app wraps its control in the one **field shell** (`.yomeya-field`) — so focus, depth, and placeholder colour are identical everywhere, and there is exactly one place to change them.
+
+- **Style:** 48px tall (`--control-md`), 10px radius. Default rests on a sunken fill (`surface-sunken`) carrying `--shadow-inset`, so it reads pressed into the paper; `prominent` mode flips to white with a hairline border and no inset.
+- **Focus:** 1.5px solid `brand` border on any focus (mouse included), **plus the 3px indigo ring on the shell** — never on the bare inner `<input>`, which is borderless and would draw a second halo inside the control. The ring is `:has(input:focus-visible)`, so pointer users get the border and keyboard users get both. **The shell's `box-shadow` belongs to the stylesheet** (`components.css`): an inline value beats every rule and silently kills the ring.
+- **Error:** 1.5px solid `money-out-solid` border, the red **`--ring-danger`** ring on focus, `aria-invalid`, and the message wired through `aria-describedby` with `role="status"` — polite, never `alert`. An error **replaces** the hint in one description node, so a screen reader is never read both.
+- **Message text:** hint and error sit at the **16px floor** (`--text-sm`). 14px is for dense table meta, never for the line the owner must read to recover.
+- **Placeholders:** always `--text-placeholder` at `opacity: 1` — the browser's cold default gray is forbidden on a warm fill. Set once in `components.css`; a placeholder can never be styled inline.
+- **Numeric mode:** IBM Plex Sans Arabic, `direction: ltr`, left-aligned, tabular lining figures, `inputMode="decimal"`, with an optional trailing suffix slot (`ج.م`). Labels are owner questions in Egyptian Arabic (e.g. *"كام في الدرج دلوقتي؟"*).
+- **Never `type="number"`** — its spinners let a mouse wheel silently edit a quantity while the owner is only scrolling. Constrain in the change handler instead.
+- **Disabled:** sunken fill, `border-subtle`, disabled ink on both label and value, no inset, `not-allowed`.
+- **Accessible name is mandatory.** A placeholder is not a label: it vanishes the moment he types. Every field carries a visible `label` or an `aria-label`.
 
 ### Search + Barcode (signature)
 
-A **single combined field** that anchors the sale screen — it both searches item names and accepts barcode-scanner input; it must **never** be split into two inputs. Always full-width and `prominent`; a trailing barcode glyph signals scanner input; Enter submits. Fixed `aria-label` "بحث أو باركود".
+A **single combined field** that anchors the sale screen — it both searches item names and accepts barcode-scanner input; it must **never** be split into two inputs. Always full-width and `prominent`; Enter submits. Fixed `aria-label` "بحث أو باركود". The leading search mark sits in the shell's icon slot and the barcode mark in its trailing slot — both **in the flex row, never absolutely positioned**, so a long RTL item name can never run underneath the glyph.
+
+### Search (SearchInput)
+
+The one search treatment for every other search in the app (inventory, customers, suppliers, the customer picker, the return-invoice lookup) — a plain text field is not a search field:
+
+- Leading `SearchGlyph`, so a search is recognisable as one without reading it.
+- A labelled **clear button** in the trailing slot, shown only when there is a query, which resets it and **hands focus back** so typing continues. Without it, undoing a typo costs a select-all-delete.
+- **Escape steps back inside the field** — it clears the query and stops immediate propagation, so it never reaches a surrounding modal's dismiss or the global cancel-sale shortcut. Once the field is empty, Escape passes through as normal. A caller with its own Escape ladder (the POS and purchase typeaheads) handles the key first and keeps it.
+- Takes the whole query (`onQueryChange`), not a DOM event, so the field, the clear button, and Escape all reset it the same way. `role`/`aria-expanded`/`aria-controls` pass through for combobox callers.
+
+### Hero amount field (signature)
+
+The two largest money inputs — the cash tendered in the payment modal and the counted cash at day-close — are **one component**, sharing the field shell so they inherit the same ring:
+
+- `md` = 64px shell (`--control-xl`) with a 32px figure (`--text-2xl`): «استلمت كام؟».
+- `lg` = 104px shell (`--control-2xl`) with a **72px** figure (`--text-5xl`): the day-close count — deliberately larger than the 56px invoice total, because it is the figure the whole ritual turns on.
+- The owner's question is a **real `<label>`**, not a floating caption. Figures are tabular lining, forced LTR, `inputMode="decimal"`, on `surface-raised` with `--shadow-inset`.
+- The figure **flexes** rather than taking a fixed width, so a seven-digit count shrinks instead of pushing the label out of the shell.
 
 ### Cards / Containers
 

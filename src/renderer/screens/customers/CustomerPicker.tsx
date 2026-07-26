@@ -1,6 +1,6 @@
 import { useState, useId } from 'react'
 import { useEscapeToClose } from '../../lib/useModalDismiss'
-import { Input, Button } from '../../components'
+import { SearchInput, Button } from '../../components'
 import { t } from '../../i18n'
 import { trpc } from '../../lib/trpc'
 
@@ -61,10 +61,11 @@ export function CustomerPicker({ open, onPick, onClose }: {
         >
           {t('parties.pickerTitle')}
         </h3>
-        <Input
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
+        <SearchInput
+          label={t('parties.pickerSearch')}
           placeholder={t('parties.pickerSearch')}
+          value={q}
+          onQueryChange={setQ}
           autoFocus
         />
         <ul

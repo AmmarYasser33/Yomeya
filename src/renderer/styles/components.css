@@ -1,0 +1,87 @@
+/* ============================================================
+   Yomeya — Component CSS
+   The handful of rules inline styles cannot express: pseudo-elements
+   (::placeholder) and pseudo-classes on a wrapper (:focus-visible,
+   :hover). Loaded after base.css, whose bare :focus-visible rule
+   these deliberately narrow.
+   ============================================================ */
+
+/* ---------- Placeholders ----------
+   Warm paper ink, never the browser's cold default gray on a warm
+   fill. `opacity: 1` because some UA sheets dim placeholders, which
+   would render the chosen token lighter than intended and drop it
+   below AA. */
+input::placeholder,
+textarea::placeholder {
+  color: var(--text-placeholder);
+  opacity: 1;
+}
+
+/* ---------- Field shell ----------
+   Every text / numeric / search / hero field wraps its control in
+   `.yomeya-field`, so the whole app shares one focus treatment. The
+   stylesheet owns box-shadow outright — an inline value on the shell
+   would beat every rule below, which is exactly how the ring ended up
+   on the bare inner <input> instead of the control. */
+.yomeya-field {
+  /* A sunken fill reads pressed into the paper. */
+  box-shadow: var(--shadow-inset);
+  transition:
+    border-color var(--duration-fast) var(--ease-standard),
+    background var(--duration-fast) var(--ease-standard);
+}
+
+/* Prominent fields sit ON the page rather than in it. */
+.yomeya-field[data-prominent='true'],
+.yomeya-field[data-disabled='true'] {
+  box-shadow: none;
+}
+
+/* The keyboard-first ring, on the control itself. `:has(:focus-visible)`
+   keeps it to keyboard focus; a mouse click still gets the 1.5px brand
+   border, so pointer users are not shouted at. */
+.yomeya-field:has(input:focus-visible) {
+  box-shadow: var(--ring-focus);
+}
+
+.yomeya-field[data-invalid='true']:has(input:focus-visible) {
+  box-shadow: var(--ring-danger);
+}
+
+/* Suppress base.css's element-level ring for a control inside a shell:
+   the inner input is borderless and transparent, so its own ring draws
+   a second halo hugging the text line, inset within the 48px control. */
+.yomeya-field input:focus-visible {
+  box-shadow: none;
+}
+
+/* A `type=search` control must not paint a second, unlabelled clear
+   button beside the labelled one. */
+input[type='search']::-webkit-search-cancel-button,
+input[type='search']::-webkit-search-decoration {
+  appearance: none;
+}
+
+/* ---------- Search clear ----------
+   The affordance that lets a mistyped query be undone with one click
+   instead of select-all-delete. */
+.yomeya-field-clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--text-subtle);
+  cursor: pointer;
+  transition: background var(--duration-fast) var(--ease-standard);
+}
+
+.yomeya-field-clear:hover {
+  background: var(--surface-sunken);
+  color: var(--text-body);
+}

@@ -17,8 +17,12 @@ export type { ToastProps } from './feedback/Toast'
 
 export { Input } from './forms/Input'
 export type { InputProps } from './forms/Input'
+export { SearchInput } from './forms/SearchInput'
+export type { SearchInputProps } from './forms/SearchInput'
 export { SearchBarcodeInput } from './forms/SearchBarcodeInput'
 export type { SearchBarcodeInputProps } from './forms/SearchBarcodeInput'
+export { HeroAmountField } from './forms/HeroAmountField'
+export type { HeroAmountFieldProps } from './forms/HeroAmountField'
 
 export { InvoiceTable } from './pos/InvoiceTable'
 export type { InvoiceTableProps, InvoiceRow } from './pos/InvoiceTable'

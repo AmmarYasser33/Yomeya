@@ -5,6 +5,7 @@ dist/
 .superpowers/
 Yomeya Design System/
 .playwright-mcp
+e2e/__shots__/
 
 .agents/
 .claude/

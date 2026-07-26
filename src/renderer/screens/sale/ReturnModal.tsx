@@ -1,6 +1,6 @@
 import * as React from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
-import { Button, MoneyAmount } from '../../components'
+import { Button, MoneyAmount, Input, SearchInput } from '../../components'
 import { parseMoney, t } from '../../i18n'
 import { makeTrpcClient } from '../../lib/trpc'
 import type { InvoiceDetail } from '../../../main/routers/pos'
@@ -158,54 +158,32 @@ export function ReturnModal({ open, onClose, onDone }: ReturnModalProps): React.
               <>
                 {/* Free return */}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                  <input
+                  <Input
+                    label={t('pos.returnFreeDesc')}
                     value={freeDesc}
                     onChange={(e) => setFreeDesc(e.target.value)}
-                    placeholder={t('pos.searchPlaceholder')}
-                    style={{
-                      width: '100%',
-                      height: 44,
-                      padding: '0 14px',
-                      border: '1px solid var(--border-default)',
-                      borderRadius: 'var(--radius-md)',
-                      fontFamily: 'var(--font-ui)',
-                      background: 'var(--surface-raised)',
-                      boxSizing: 'border-box',
-                    }}
+                    prominent
                   />
                   <div style={{ display: 'flex', gap: 12 }}>
-                    <input
+                    <Input
+                      label={t('pos.returnQty')}
                       value={freeQty}
-                      type="number"
-                      min={1}
-                      onChange={(e) => setFreeQty(Number(e.target.value))}
-                      style={{
-                        width: 80,
-                        height: 44,
-                        padding: '0 14px',
-                        border: '1px solid var(--border-default)',
-                        borderRadius: 'var(--radius-md)',
-                        fontFamily: 'var(--font-number)',
-                        background: 'var(--surface-raised)',
-                        boxSizing: 'border-box',
-                      }}
+                      // Deliberately not type=number: its spinners let the mouse wheel change a
+                      // returned quantity while the owner is only scrolling the modal.
+                      numeric
+                      inputMode="numeric"
+                      onChange={(e) => setFreeQty(Math.max(1, Number(e.target.value.replace(/\D/g, '')) || 1))}
+                      prominent
+                      style={{ width: 110 }}
                     />
-                    <input
+                    <Input
+                      label={t('pos.returnFreePrice')}
                       value={freePrice}
-                      inputMode="decimal"
+                      numeric
                       onChange={(e) => setFreePrice(e.target.value)}
                       placeholder="0.00"
-                      style={{
-                        flex: 1,
-                        height: 44,
-                        padding: '0 14px',
-                        border: '1px solid var(--border-default)',
-                        borderRadius: 'var(--radius-md)',
-                        fontFamily: 'var(--font-number)',
-                        background: 'var(--surface-raised)',
-                        boxSizing: 'border-box',
-                        direction: 'ltr',
-                      }}
+                      prominent
+                      style={{ flex: 1 }}
                     />
                   </div>
                 </div>
@@ -213,20 +191,12 @@ export function ReturnModal({ open, onClose, onDone }: ReturnModalProps): React.
             ) : (
               <>
                 {/* Invoice search (shared by full + partial) */}
-                <input
+                <SearchInput
+                  label={t('pos.returnSearchInvoice')}
+                  placeholder={t('pos.returnSearchInvoice')}
                   value={invoiceQuery}
-                  onChange={(e) => setInvoiceQuery(e.target.value)}
-                  placeholder={t('pos.searchPlaceholder')}
-                  style={{
-                    width: '100%',
-                    height: 44,
-                    padding: '0 14px',
-                    border: '1px solid var(--border-default)',
-                    borderRadius: 'var(--radius-md)',
-                    fontFamily: 'var(--font-ui)',
-                    background: 'var(--surface-raised)',
-                    boxSizing: 'border-box',
-                  }}
+                  onQueryChange={setInvoiceQuery}
+                  prominent
                 />
 
                 {mode === 'full' ? (

@@ -27,6 +27,7 @@
     "e2e:typesearch": "node e2e/type-search.mjs",
     "e2e:sellafterclose": "node e2e/sell-after-close.mjs",
     "e2e:model": "node e2e/model-wizard.mjs",
+    "e2e:fields": "node e2e/fields.mjs",
     "e2e:packaged": "node e2e/packaged-smoke.mjs",
     "preview": "electron-vite preview",
     "test": "vitest run",

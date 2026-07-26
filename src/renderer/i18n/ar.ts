@@ -99,6 +99,9 @@ export const dict = {
       placeholder: "ابحث باسم الصنف أو امسح الباركود…",
       label: "بحث أو باركود",
     },
+    search: {
+      clear: "امسح البحث",
+    },
     invoiceTable: {
       index: "#",
       item: "الصنف",
@@ -180,6 +183,9 @@ export const dict = {
     returnTitle: "مرتجع — رجّع صنف",
     returnFrom: "من آخر الفواتير",
     returnQty: "الكمية المرتجعة",
+    returnSearchInvoice: "ابحث برقم الفاتورة…",
+    returnFreeDesc: "الحاجة اللي بترجع",
+    returnFreePrice: "سعر الوحدة",
     returnRefund: "يرجع للزبون من الدرج",
     returnNote:
       "البضاعة بترجع المخزون لوحدها — والمرتجع بيبان في كشف الخزنة وتقفيلة اليوم.",
@@ -198,7 +204,7 @@ export const dict = {
   inventory: {
     title: "الأصناف والمخزون",
     question: "عندي إيه، بكام، وفاضل كام؟",
-    searchPlaceholder: "دوّر باسم الصنف…",
+    searchPlaceholder: "ابحث باسم الصنف…",
     empty: "مفيش أصناف لسه",
     emptyCta: "ابدأ بإضافة صنف جديد.",
     newItem: "صنف جديد",
@@ -443,7 +449,7 @@ export const dict = {
     newCustomerHint: "الرصيد بيبدأ صفر — وبيتحرك مع أول بيع آجل أو سداد.",
     saveCustomer: "سجّل العميل",
     customerCreated: "اتسجل العميل",
-    searchCustomers: "دوّر على أي عميل بالاسم أو التليفون",
+    searchCustomers: "ابحث عن أي عميل بالاسم أو التليفون",
     noMatches: "مفيش عميل بالاسم ده",
     tabDebtors: "اللي عليهم فلوس",
     tabAll: "كل العملاء",
@@ -471,7 +477,7 @@ export const dict = {
     totalPayableSub: "اللي تدفعه بيتخصم من الخزنة",
     newSupplier: "مورد جديد",
     supplierCreated: "اتسجل المورد",
-    searchSuppliers: "دوّر على أي مورد بالاسم أو التليفون",
+    searchSuppliers: "ابحث عن أي مورد بالاسم أو التليفون",
     noSupplierMatches: "مفيش مورد بالاسم ده",
     tabPayables: "اللي ليهم فلوس",
     tabAllSuppliers: "كل الموردين",
@@ -490,7 +496,7 @@ export const dict = {
     colTotal: "الإجمالي",
     colPay: "الدفع",
     purchaseHint:
-      "كل فاتورة بتحدّث الكمية ومتوسط تكلفة الصنف تلقائيًا — دوّر على الصنف، اكتب الكمية والسعر، ودوس «ضيف الصنف».",
+      "كل فاتورة بتحدّث الكمية ومتوسط تكلفة الصنف تلقائيًا — ابحث عن الصنف، اكتب الكمية والسعر، ودوس «ضيف الصنف».",
     chooseSupplier: "المورد",
     invoiceTotal: "إجمالي الفاتورة",
     paidNow: "دفعت منها دلوقتي",

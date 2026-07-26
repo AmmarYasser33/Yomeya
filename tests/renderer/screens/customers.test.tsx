@@ -57,7 +57,7 @@ it('search reaches a zero-balance customer the debtor ledger omits', () => {
   render(<CustomersScreen />)
   // the settled customer is not in the default debtor view
   expect(screen.queryByText('منى الجديدة')).toBeNull()
-  fireEvent.change(screen.getByLabelText('دوّر على أي عميل بالاسم أو التليفون'), { target: { value: 'منى' } })
+  fireEvent.change(screen.getByLabelText('ابحث عن أي عميل بالاسم أو التليفون'), { target: { value: 'منى' } })
   // ...but search surfaces her, and clicking selects (opens her statement)
   const hit = screen.getByText('منى الجديدة')
   expect(hit).toBeTruthy()

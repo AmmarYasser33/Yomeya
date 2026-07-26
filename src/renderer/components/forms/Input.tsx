@@ -5,7 +5,7 @@ export interface InputProps extends Omit<React.InputHTMLAttributes<HTMLInputElem
   label?: string
   /** Helper text below the field. */
   hint?: string
-  /** Error message — turns the border/hint red. */
+  /** Error message — turns the border/hint red and marks the control invalid. */
   error?: string
   /** Leading icon node. */
   icon?: React.ReactNode
@@ -13,6 +13,8 @@ export interface InputProps extends Omit<React.InputHTMLAttributes<HTMLInputElem
   numeric?: boolean
   /** Trailing suffix node, e.g. a currency label. */
   suffix?: React.ReactNode
+  /** Trailing action node rendered inside the shell, e.g. a search clear button. */
+  action?: React.ReactNode
   /** Prominent (hero) variant: rests on white with a visible hairline border. */
   prominent?: boolean
   style?: React.CSSProperties
@@ -26,8 +28,12 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(function Inp
     icon = null,
     numeric = false,
     suffix = null,
+    action = null,
     prominent = false,
     id,
+    disabled = false,
+    inputMode,
+    spellCheck,
     style = {},
     ...rest
   },
@@ -36,6 +42,9 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(function Inp
   const [focus, setFocus] = React.useState(false)
   const generatedId = React.useId()
   const inputId = id || generatedId
+  // One description node, so a screen reader is never read both a stale hint and the error.
+  const message = error || hint
+  const messageId = `${inputId}-message`
 
   const showBorder = focus || !!error
   const borderColor = error ? 'var(--money-out-solid)' : 'var(--brand)'
@@ -51,29 +60,42 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(function Inp
             fontFamily: 'var(--font-ui)',
             fontSize: 'var(--text-sm)',
             fontWeight: 'var(--weight-semibold)',
-            color: 'var(--text-body)',
+            color: disabled ? 'var(--text-disabled)' : 'var(--text-body)',
           }}
         >
           {label}
         </label>
       )}
       <div
+        // The shell carries the focus ring and the sunken inset — both live in components.css,
+        // because a pseudo-class on a wrapper cannot be expressed inline. Never set boxShadow here.
+        className="yomeya-field"
+        data-prominent={prominent || undefined}
+        data-invalid={error ? true : undefined}
+        data-disabled={disabled || undefined}
         style={{
           display: 'flex',
           alignItems: 'center',
           gap: '10px',
           height: 'var(--control-md)',
           padding: '0 14px',
-          background: focus ? 'var(--surface-card)' : restBg,
-          border: `${showBorder ? '1.5px' : '1px'} solid ${showBorder ? borderColor : restBorder}`,
+          background: disabled ? 'var(--surface-sunken)' : focus ? 'var(--surface-card)' : restBg,
+          border: `${showBorder ? '1.5px' : '1px'} solid ${
+            disabled ? 'var(--border-subtle)' : showBorder ? borderColor : restBorder
+          }`,
           borderRadius: 'var(--radius-md)',
-          boxShadow: 'none',
-          transition: 'border-color var(--duration-fast), background var(--duration-fast)',
+          cursor: disabled ? 'not-allowed' : undefined,
         }}
       >
         {icon && (
           <span
-            style={{ display: 'inline-flex', width: 22, height: 22, color: 'var(--text-subtle)', flex: 'none' }}
+            style={{
+              display: 'inline-flex',
+              width: 22,
+              height: 22,
+              color: disabled ? 'var(--text-disabled)' : 'var(--text-subtle)',
+              flex: 'none',
+            }}
             aria-hidden="true"
           >
             {icon}
@@ -82,6 +104,13 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(function Inp
         <input
           ref={ref}
           id={inputId}
+          disabled={disabled}
+          // A numeric field says so, so the OS offers digits and the value is soft-validated.
+          inputMode={inputMode ?? (numeric ? 'decimal' : undefined)}
+          // Arabic names and item titles are not misspellings; the red squiggle is pure noise.
+          spellCheck={spellCheck ?? false}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={message ? messageId : undefined}
           onFocus={() => setFocus(true)}
           onBlur={() => setFocus(false)}
           style={{
@@ -93,30 +122,41 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(function Inp
             fontFamily: numeric ? 'var(--font-number)' : 'var(--font-ui)',
             fontSize: 'var(--text-md)',
             fontWeight: 'var(--weight-medium)',
-            color: 'var(--text-strong)',
+            color: disabled ? 'var(--text-disabled)' : 'var(--text-strong)',
             direction: numeric ? 'ltr' : 'rtl',
             textAlign: numeric ? 'left' : 'right',
             fontVariantNumeric: numeric ? 'tabular-nums lining-nums' : 'normal',
+            cursor: disabled ? 'not-allowed' : undefined,
           }}
           {...rest}
         />
         {suffix && (
           <span
-            style={{ fontFamily: 'var(--font-ui)', fontSize: 'var(--text-sm)', color: 'var(--text-subtle)', flex: 'none' }}
+            style={{
+              fontFamily: 'var(--font-ui)',
+              fontSize: 'var(--text-sm)',
+              color: 'var(--text-subtle)',
+              flex: 'none',
+            }}
           >
             {suffix}
           </span>
         )}
+        {action}
       </div>
-      {(hint || error) && (
+      {message && (
         <span
+          id={messageId}
+          // Polite, never an alert: a wrong price is recoverable, and this product nudges.
+          role={error ? 'status' : undefined}
           style={{
             fontFamily: 'var(--font-ui)',
-            fontSize: 'var(--text-xs)',
+            // The 16px floor holds for the one string the owner most needs to read.
+            fontSize: 'var(--text-sm)',
             color: error ? 'var(--money-out)' : 'var(--text-subtle)',
           }}
         >
-          {error || hint}
+          {message}
         </span>
       )}
     </div>

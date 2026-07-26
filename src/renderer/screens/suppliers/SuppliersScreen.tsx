@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { StatCard, LedgerCard, Button, EmptyState, Input, Toast } from '../../components'
+import { StatCard, LedgerCard, Button, EmptyState, SearchInput, Toast } from '../../components'
 import { t } from '../../i18n'
 import { trpc } from '../../lib/trpc'
 import { useSuppliersStore } from '../../stores/suppliers'
@@ -60,11 +60,11 @@ export function SuppliersScreen() {
         <Button variant="primary" onClick={() => setPurchaseOpen(true)}>
           {t('parties.newPurchase')}
         </Button>
-        <Input
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
+        <SearchInput
+          label={t('parties.searchSuppliers')}
           placeholder={t('parties.searchSuppliers')}
-          aria-label={t('parties.searchSuppliers')}
+          value={query}
+          onQueryChange={setQuery}
         />
         {/* Browse who I owe (the default ledger) or the full supplier list. Search overrides both. */}
         <div role="tablist" style={{ display: 'flex', gap: 8 }}>

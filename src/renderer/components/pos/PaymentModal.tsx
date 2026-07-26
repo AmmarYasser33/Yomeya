@@ -2,6 +2,7 @@ import * as React from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
 import { MoneyAmount } from '../data-display/MoneyAmount'
 import { Button } from '../buttons/Button'
+import { HeroAmountField } from '../forms/HeroAmountField'
 import { formatMoney, parseMoney, t } from '../../i18n'
 import { cn } from '../../lib/cn'
 
@@ -133,46 +134,16 @@ export function PaymentModal({
           </div>
 
           <div style={{ padding: '20px 24px', display: 'flex', flexDirection: 'column', gap: 16 }}>
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                height: 64,
-                padding: '0 18px',
-                background: 'var(--surface-raised)',
-                border: '1px solid var(--border-default)',
-                borderRadius: 'var(--radius-md)',
-                boxShadow: 'var(--shadow-inset)',
+            <HeroAmountField
+              autoFocus
+              label={t('components.paymentModal.received')}
+              value={received}
+              onChange={(e) => setReceived(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') confirm()
               }}
-            >
-              <span style={{ fontFamily: 'var(--font-ui)', color: 'var(--text-muted)' }}>
-                {t('components.paymentModal.received')}
-              </span>
-              <input
-                autoFocus
-                inputMode="decimal"
-                value={received}
-                onChange={(e) => setReceived(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') confirm()
-                }}
-                placeholder={formatMoney(total, { currency: false })}
-                style={{
-                  border: 'none',
-                  outline: 'none',
-                  background: 'transparent',
-                  textAlign: 'left',
-                  direction: 'ltr',
-                  width: 180,
-                  fontFamily: 'var(--font-number)',
-                  fontVariantNumeric: 'tabular-nums lining-nums',
-                  fontSize: 'var(--text-2xl)',
-                  fontWeight: 800,
-                  color: 'var(--text-strong)',
-                }}
-              />
-            </div>
+              placeholder={formatMoney(total, { currency: false })}
+            />
             <span
               style={{
                 fontFamily: 'var(--font-ui)',

@@ -45,7 +45,12 @@ export function LicensePanel() {
       {importing && (
         <div>
           <p>{t('license.reissueHint')}</p>
-          <Input placeholder={t('license.pasteLicense')} value={licenseFile} onChange={(e) => setLicenseFile(e.target.value)} />
+          <Input
+            label={t('license.pasteLicense')}
+            placeholder={t('license.pasteLicense')}
+            value={licenseFile}
+            onChange={(e) => setLicenseFile(e.target.value)}
+          />
           <Button variant="primary" onClick={submit}>{t('license.activate')}</Button>
           {error && <p role="alert">{error}</p>}
         </div>

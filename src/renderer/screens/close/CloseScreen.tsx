@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { StatCard, MoneyAmount, Button, Input, Badge, BackupPill } from '../../components'
+import { StatCard, MoneyAmount, Button, Input, HeroAmountField, Badge, BackupPill } from '../../components'
 import { parseMoney, t, formatDateTime } from '../../i18n'
 import { KEYMAP } from '../../../main/lib/keymap'
 import { makeTrpcClient } from '../../lib/trpc'
@@ -268,42 +268,15 @@ export function CloseScreen(): React.JSX.Element {
             {t('close.step2')}
           </div>
 
-          {/* Hero count input */}
-          <div style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            height: 86,
-            padding: '0 22px',
-            background: 'var(--surface-raised)',
-            border: '1px solid var(--border-default)',
-            borderRadius: 'var(--radius-md)',
-            boxShadow: 'var(--shadow-inset)',
-          }}>
-            <span style={{ fontFamily: 'var(--font-ui)', fontSize: 'var(--text-lg)', color: 'var(--text-muted)' }}>
-              {t('close.counted')}
-            </span>
-            <input
-              autoFocus
-              inputMode="decimal"
-              value={countedRaw}
-              onChange={(e) => setCountedRaw(e.target.value)}
-              placeholder="0.00"
-              style={{
-                border: 'none',
-                outline: 'none',
-                background: 'transparent',
-                direction: 'ltr',
-                textAlign: 'left',
-                width: 260,
-                fontFamily: 'var(--font-number)',
-                fontVariantNumeric: 'tabular-nums lining-nums',
-                fontSize: 52,
-                fontWeight: 800,
-                color: 'var(--text-strong)',
-              }}
-            />
-          </div>
+          {/* Hero count input — the largest figure in the product */}
+          <HeroAmountField
+            autoFocus
+            size="lg"
+            label={t('close.counted')}
+            value={countedRaw}
+            onChange={(e) => setCountedRaw(e.target.value)}
+            placeholder="0.00"
+          />
 
           {/* Diff callout */}
           <div style={{

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { StatCard, LedgerCard, Button, EmptyState, Input, Toast } from '../../components'
+import { StatCard, LedgerCard, Button, EmptyState, SearchInput, Toast } from '../../components'
 import { t } from '../../i18n'
 import { trpc } from '../../lib/trpc'
 import { useCustomersStore } from '../../stores/customers'
@@ -58,11 +58,11 @@ export function CustomersScreen() {
           tone="out"
           sub={t('parties.totalReceivableSub')}
         />
-        <Input
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
+        <SearchInput
+          label={t('parties.searchCustomers')}
           placeholder={t('parties.searchCustomers')}
-          aria-label={t('parties.searchCustomers')}
+          value={query}
+          onQueryChange={setQuery}
         />
         {/* Browse who owes money (the default ledger) or the full customer list. Search overrides both. */}
         <div role="tablist" style={{ display: 'flex', gap: 8 }}>

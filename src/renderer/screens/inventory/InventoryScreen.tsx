@@ -5,8 +5,8 @@ import {
   Badge,
   Button,
   EmptyState,
-  Input,
   MoneyAmount,
+  SearchInput,
   Toast,
   VariantPicker,
 } from '../../components'
@@ -143,10 +143,11 @@ export function InventoryScreen(): React.JSX.Element {
 
       {/* Toolbar */}
       <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-        <Input
-          value={filter}
-          onChange={(e) => setFilter(e.target.value)}
+        <SearchInput
+          label={t('inventory.searchPlaceholder')}
           placeholder={t('inventory.searchPlaceholder')}
+          value={filter}
+          onQueryChange={setFilter}
           style={{ flex: 1 }}
         />
         <Badge tone={lowCount > 0 ? 'warn' : 'success'} style={{ height: 34, display: 'inline-flex', alignItems: 'center' }}>

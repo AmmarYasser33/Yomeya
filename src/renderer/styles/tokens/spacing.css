@@ -33,6 +33,7 @@
   --control-md: 48px;   /* default input / button (≥44px target) */
   --control-lg: 56px;   /* primary payment actions               */
   --control-xl: 64px;   /* quick-grid tiles, F-key actions       */
+  --control-2xl: 104px; /* day-close counted cash (72px figure)  */
 
   /* ---------- Layout ---------- */
   --sidebar-width:  264px;  /* fixed RIGHT-side nav (RTL)          */

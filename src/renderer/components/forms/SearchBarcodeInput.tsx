@@ -1,5 +1,6 @@
 import * as React from 'react'
 import { Input } from './Input'
+import { SearchGlyph, BarcodeGlyph } from './glyphs'
 import { t } from '../../i18n'
 
 export interface SearchBarcodeInputProps {
@@ -29,47 +30,31 @@ export const SearchBarcodeInput = React.forwardRef<HTMLInputElement, SearchBarco
   ref,
 ) {
   return (
-    <div style={{ position: 'relative', ...style }}>
-      <Input
-        ref={ref}
-        icon={
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <circle cx="11" cy="11" r="7" />
-            <path d="m21 21-4.3-4.3" />
-          </svg>
-        }
-        value={value}
-        onChange={onChange}
-        prominent
-        placeholder={placeholder || t('components.searchBarcode.placeholder')}
-        onKeyDown={(e) => {
-          onKeyDown?.(e)
-          if (e.defaultPrevented) return
-          if (e.key === 'Enter' && onSubmit) onSubmit(e.currentTarget.value)
-        }}
-        style={{ width: '100%' }}
-        aria-label={t('components.searchBarcode.label')}
-        role="combobox"
-        aria-expanded={ariaExpanded}
-        aria-controls={ariaControls}
-        aria-autocomplete="list"
-      />
-      <span
-        aria-hidden="true"
-        style={{
-          position: 'absolute',
-          insetInlineEnd: '14px',
-          top: '50%',
-          transform: 'translateY(-50%)',
-          display: 'inline-flex',
-          color: 'var(--text-disabled)',
-          pointerEvents: 'none',
-        }}
-      >
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-          <path d="M3 5v14M7 5v14M11 5v14M15 5v14M19 5v14" />
-        </svg>
-      </span>
-    </div>
+    <Input
+      ref={ref}
+      icon={<SearchGlyph />}
+      // The scanner mark rides in the shell's trailing slot rather than absolutely positioned over
+      // it, so a long RTL item name can never run underneath the glyph.
+      action={
+        <span aria-hidden="true" style={{ display: 'inline-flex', color: 'var(--text-disabled)', flex: 'none' }}>
+          <BarcodeGlyph />
+        </span>
+      }
+      value={value}
+      onChange={onChange}
+      prominent
+      placeholder={placeholder || t('components.searchBarcode.placeholder')}
+      onKeyDown={(e) => {
+        onKeyDown?.(e)
+        if (e.defaultPrevented) return
+        if (e.key === 'Enter' && onSubmit) onSubmit(e.currentTarget.value)
+      }}
+      style={{ width: '100%', ...style }}
+      aria-label={t('components.searchBarcode.label')}
+      role="combobox"
+      aria-expanded={ariaExpanded}
+      aria-controls={ariaControls}
+      aria-autocomplete="list"
+    />
   )
 })

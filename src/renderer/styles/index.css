@@ -11,5 +11,10 @@
 @import "./tokens/elevation.css";
 @import "./tokens/base.css";
 
+/* Component rules that need pseudo-elements / pseudo-classes, so they
+   cannot live in an inline style. Must come after base.css — the field
+   shell narrows the bare :focus-visible rule declared there. */
+@import "./components.css";
+
 /* .yomeya-num is defined in typography.css and emitted as a CSS class.
    Tailwind v4 will pick it up because it's in the CSS layer. */
