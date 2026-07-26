@@ -163,10 +163,10 @@ it('reveals the reissued-license import field on transfer and activates the impo
   activate.mockClear() // isolate this test's call count from the shared mock used above
   render(<LicensePanel />)
   // the import field is hidden until the transfer action is invoked
-  expect(screen.queryByPlaceholderText('الصق كود الرخصة')).toBeNull()
+  expect(screen.queryByLabelText('الصق كود الرخصة')).toBeNull()
   fireEvent.click(screen.getByText('نقل الترخيص لجهاز جديد'))
   expect(screen.getByText('وصلتك رخصة جديدة؟ استوردها هنا')).toBeTruthy()
-  fireEvent.change(screen.getByPlaceholderText('الصق كود الرخصة'), { target: { value: '{"payload":{},"signatureB64":"x"}' } })
+  fireEvent.change(screen.getByLabelText('الصق كود الرخصة'), { target: { value: '{"payload":{},"signatureB64":"x"}' } })
   fireEvent.click(screen.getByText('فعّل'))
   await waitFor(() => expect(activate).toHaveBeenCalledOnce()) // wired to trpc.license.activate, not a no-op
 })
@@ -175,7 +175,7 @@ it('settings license activation invalidates license status/trialState (lifts rea
   activate.mockClear()
   render(<LicensePanel />)
   fireEvent.click(screen.getByText('نقل الترخيص لجهاز جديد'))
-  fireEvent.change(screen.getByPlaceholderText('الصق كود الرخصة'), { target: { value: '{"payload":{},"signatureB64":"x"}' } })
+  fireEvent.change(screen.getByLabelText('الصق كود الرخصة'), { target: { value: '{"payload":{},"signatureB64":"x"}' } })
   fireEvent.click(screen.getByText('فعّل'))
   await waitFor(() => expect(statusInvalidate).toHaveBeenCalled())
   expect(trialInvalidate).toHaveBeenCalled()

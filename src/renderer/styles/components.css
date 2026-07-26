@@ -55,6 +55,62 @@ textarea::placeholder {
   box-shadow: none;
 }
 
+/* A <select> in the shell gets the same treatment. Kept as its own rule
+   rather than folded into a `:is(input, select)` list, because the shared
+   selector must stay literally matchable by the field-system guard. */
+.yomeya-field:has(select:focus-visible) {
+  box-shadow: var(--ring-focus);
+}
+
+.yomeya-field[data-invalid='true']:has(select:focus-visible) {
+  box-shadow: var(--ring-danger);
+}
+
+.yomeya-field select:focus-visible {
+  box-shadow: none;
+}
+
+/* The OS dropdown stays native; only the closed control is ours, so it
+   matches every other 48px field instead of painting Chromium's chrome
+   on warm paper. The chevron lives in the shell's trailing slot. */
+.yomeya-select {
+  appearance: none;
+}
+
+/* An <option> list is painted by the OS, which defaults to a white
+   canvas — name the ink so it is never a system color on a warm app. */
+.yomeya-select option {
+  color: var(--text-strong);
+  background: var(--surface-card);
+}
+
+/* ---------- Segmented choice & toggle ----------
+   Both express a native radio/checkbox through a styled <label>, so the
+   ring belongs to the label the owner perceives as the control — the
+   hidden input is a 1px clipped box and its own ring would be invisible. */
+.yomeya-segment:has(input:focus-visible),
+.yomeya-toggle:has(input:focus-visible) {
+  box-shadow: var(--ring-focus);
+}
+
+.yomeya-segment input:focus-visible,
+.yomeya-toggle input:focus-visible {
+  box-shadow: none;
+}
+
+.yomeya-segment,
+.yomeya-toggle {
+  transition:
+    border-color var(--duration-fast) var(--ease-standard),
+    background var(--duration-fast) var(--ease-standard);
+}
+
+.yomeya-segment:not([data-selected]):not([data-disabled]):hover,
+.yomeya-toggle:not([data-disabled]):hover {
+  border-color: var(--border-default);
+  background: var(--brand-wash);
+}
+
 /* A `type=search` control must not paint a second, unlabelled clear
    button beside the labelled one. */
 input[type='search']::-webkit-search-cancel-button,

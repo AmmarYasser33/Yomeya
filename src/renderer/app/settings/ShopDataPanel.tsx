@@ -1,6 +1,6 @@
 import * as React from 'react'
 import { t } from '../../i18n'
-import { Button, Input } from '../../components'
+import { Button, Input, Toast } from '../../components'
 import { trpc } from '../../lib/trpc'
 import { registerSettingsPanel } from './registry'
 import { SettingsCard } from './SettingsCard'
@@ -28,6 +28,7 @@ export function ShopDataPanel(): React.JSX.Element {
   })
 
   const [form, setForm] = React.useState<ShopForm>(EMPTY)
+  const [saved, setSaved] = React.useState(false)
 
   React.useEffect(() => {
     const shop = shopQuery.data
@@ -45,34 +46,50 @@ export function ShopDataPanel(): React.JSX.Element {
     setForm((prev) => ({ ...prev, [key]: e.target.value }))
 
   const onSave = (): void => {
-    setShop.mutate({
-      name: form.name.trim(),
-      phone: trimmedOrUndefined(form.phone),
-      address: trimmedOrUndefined(form.address),
-      taxId: trimmedOrUndefined(form.taxId),
-      commercialReg: trimmedOrUndefined(form.commercialReg),
-    })
+    setShop.mutate(
+      {
+        name: form.name.trim(),
+        phone: trimmedOrUndefined(form.phone),
+        address: trimmedOrUndefined(form.address),
+        taxId: trimmedOrUndefined(form.taxId),
+        commercialReg: trimmedOrUndefined(form.commercialReg),
+      },
+      { onSuccess: () => setSaved(true) },
+    )
   }
 
   return (
     <SettingsCard title={t('settings.shop.title')}>
       <Input label={t('settings.shop.name')} value={form.name} onChange={update('name')} />
-      <Input label={t('settings.shop.phone')} value={form.phone} onChange={update('phone')} numeric />
       <Input label={t('settings.shop.address')} value={form.address} onChange={update('address')} />
-      <Input label={t('settings.shop.taxId')} value={form.taxId} onChange={update('taxId')} numeric />
-      <Input label={t('settings.shop.commercialReg')} value={form.commercialReg} onChange={update('commercialReg')} numeric />
+
+      {/* The three short reference numbers pair up rather than each taking a 700px row. */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 'var(--space-4)' }}>
+        <Input label={t('settings.shop.phone')} value={form.phone} onChange={update('phone')} numeric inputMode="numeric" />
+        <Input label={t('settings.shop.taxId')} value={form.taxId} onChange={update('taxId')} numeric inputMode="numeric" />
+        <Input
+          label={t('settings.shop.commercialReg')}
+          value={form.commercialReg}
+          onChange={update('commercialReg')}
+          numeric
+          inputMode="numeric"
+        />
+      </div>
+
       <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-4)' }}>
         <Button onClick={onSave} disabled={setShop.isPending || form.name.trim() === ''}>
           {t('common.save')}
         </Button>
-        {setShop.isSuccess && (
-          <span style={{ fontFamily: 'var(--font-ui)', fontSize: 'var(--text-sm)', color: 'var(--money-in)' }}>
-            {t('settings.shop.saved')}
-          </span>
-        )}
       </div>
+
+      {saved && <Toast tone="success" title={t('settings.shop.saved')} onClose={() => setSaved(false)} />}
     </SettingsCard>
   )
 }
 
-registerSettingsPanel({ key: 'shop', titleKey: 'settings.shop.title', Component: ShopDataPanel })
+registerSettingsPanel({
+  key: 'shop',
+  section: 'shop',
+  titleKey: 'settings.shop.title',
+  Component: ShopDataPanel,
+})

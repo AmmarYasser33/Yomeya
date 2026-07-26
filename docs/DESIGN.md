@@ -146,6 +146,33 @@ components:
     textColor: "{colors.ink-subtle}"
   input-message-error:
     textColor: "{colors.money-out}"
+  segment:
+    backgroundColor: "{colors.surface-card}"
+    textColor: "{colors.ink-body}"
+    rounded: "{rounded.md}"
+    padding: "0 16px"
+    height: "48px"
+  segment-selected:
+    backgroundColor: "{colors.brand-tint}"
+    textColor: "{colors.brand}"
+  toggle:
+    backgroundColor: "{colors.surface-raised}"
+    textColor: "{colors.ink-body}"
+    rounded: "{rounded.md}"
+    padding: "0 16px"
+    height: "48px"
+  toggle-track-on:
+    backgroundColor: "{colors.brand}"
+    rounded: "{rounded.full}"
+  toggle-track-off:
+    backgroundColor: "{colors.border-default}"
+    rounded: "{rounded.full}"
+  select:
+    backgroundColor: "{colors.surface-sunken}"
+    textColor: "{colors.ink-strong}"
+    rounded: "{rounded.md}"
+    padding: "0 14px"
+    height: "48px"
   hero-amount:
     backgroundColor: "{colors.surface-raised}"
     textColor: "{colors.ink-strong}"
@@ -275,7 +302,8 @@ Every screen root is a 24px-padded (`--space-6`) full-height box inside that fra
 
 - **Ledger + rail** (`1fr 380px`): a detail pane beside a fixed 380px list rail — customers, suppliers, expenses. The detail is the wide side; the rail holds the total, the search, the tabs, and the list.
 - **Rail + canvas** (`300px 1fr`): the sale screen — a 300px quick-grid rail, then the invoice table above the total panel.
-- **Canvas + report rail** (`minmax(0, 1fr) 300px`): reports. `minmax(0, …)` rather than `1fr` so a wide table scrolls inside its pane instead of forcing the grid open.
+- **Canvas + section rail** (`minmax(0, 1fr) 300px`): reports **and settings**. `minmax(0, …)` rather than `1fr` so a wide table scrolls inside its pane instead of forcing the grid open. The 300px rail lists the screen's named views (six reports; six settings sections) and exactly one opens at a time in the wide pane — the owner clicks once instead of scrolling a stack.
+  - **Settings is the one screen with no root padding of its own.** Its vertical budget at the 768px floor is 640px after the top bar and `main`'s 32px inset; a second 24px inset spent 48px of that and pushed the sixth rail section under the fold. Its rail subtitles are likewise written to fit **one line** at 300px for the same reason.
 - **Stat rows**: `1fr 1fr 1fr` (or `repeat(auto-fit, minmax(240px, 1fr))` on the day summary) for equal-weight figure cards, and explicit column tracks for dense ledger tables (`140px 1fr 150px 150px 170px 80px` on the drawer).
 
 **Spacing** is an 8px grid with 4px half-steps: 4 / 8 / 12 / 16 / 20 / 24 / 32 / 40px (`--space-1` … `--space-8`). 12px and 16px carry most inter-element gaps; 24px is the card and screen padding.
@@ -311,7 +339,7 @@ The window floor is **1366×768** (`--min-viewport-w`, enforced as Electron's `m
 
 **The Calm-Motion, Obvious-Focus Rule.** Motion is 120–260ms (`--duration-fast`/`base`/`slow`) on `--ease-standard`, fades and small slides only — no bounce, no spring, no infinite loops, no shrink-scale; press is a 1px nudge down. All durations collapse to 0ms under `prefers-reduced-motion`. Because the product is keyboard-first, focus is always unmistakable: a 3px indigo ring, box-shadow based, never removed.
 
-**The Ring-On-The-Control Rule.** A focus ring belongs to the thing the owner perceives as the control, which is not always the element that takes focus. A composed field focuses a borderless inner `<input>` sitting inside a 48px shell, so the ring goes on the **shell** (`.yomeya-field:has(input:focus-visible)`) and the inner element's own ring is suppressed — otherwise it draws a halo around the text line, *inside* the control. The corollary is mechanical: **the stylesheet owns a shell's `box-shadow`**, because an inline value beats every rule and silently kills the ring.
+**The Ring-On-The-Control Rule.** A focus ring belongs to the thing the owner perceives as the control, which is not always the element that takes focus. A composed field focuses a borderless inner `<input>` sitting inside a 48px shell, so the ring goes on the **shell** (`.yomeya-field:has(input:focus-visible)`) and the inner element's own ring is suppressed — otherwise it draws a halo around the text line, *inside* the control. The same holds wherever a native control is expressed through a styled label: a choice control's radio or checkbox is a 1px clipped box, so the ring goes on `.yomeya-segment` / `.yomeya-toggle` and the input's own is suppressed — on the hidden box it would be invisible. The corollary is mechanical: **the stylesheet owns a shell's `box-shadow`**, because an inline value beats every rule and silently kills the ring.
 
 ## Shapes
 
@@ -322,7 +350,7 @@ Soft-cornered rectangles, and almost nothing else. The form language is a bound 
 - **10px (`md`)** — the default control: every button variant and size, every field shell, the total panel, quick-grid tiles, mode tabs.
 - **14px (`lg`)** — containers: cards, modals, settings panels, the gate card.
 - **6px (`sm`)** — inner chrome that sits *within* a control or container: F-key badges, dropdown result rows, the inline price cell, quick-amount chips.
-- **999px (`full`)** — status pills and avatars only.
+- **999px (`full`)** — status pills, avatars, and the switch track + knob (see The Pills-Are-Status-Only Rule).
 - **4px (`xs`) and 20px (`xl`)** — declared and currently unused. They are headroom at the two ends of the scale, not options to reach for: a new radius should be a deliberate system decision, not a local one.
 
 In the shipped app the distribution is decisive — 10px on 41 surfaces, 14px on 31, 6px on 10, 999px on 10, and the other two on none. Two radii carry the product.
@@ -335,7 +363,7 @@ In the shipped app the distribution is decisive — 10px on 41 surfaces, 14px on
 
 **The Two-Corner Rule.** Controls are 10px, containers are 14px. Those two values cover nearly the whole app; a third radius invented locally is drift, not design.
 
-**The Pills-Are-Status-Only Rule.** `--radius-full` (999px) belongs to status pills and avatars — things that report state or identity. A button, card, input, or container is never pill-shaped, however small it is.
+**The Pills-Are-Status-Only Rule.** `--radius-full` (999px) belongs to status pills and avatars — things that report state or identity — plus **one deliberate exception: the `Toggle`'s track and knob.** A capsule is the switch's universal form; a 10px-cornered switch would read as a mis-drawn button, and the switch reports state, which is what this radius has always meant. That exception is the whole list. A button, card, input, or container is never pill-shaped, however small it is.
 
 ## Components
 
@@ -365,6 +393,14 @@ Every text, numeric, search, and hero field in the app wraps its control in the 
 - **Never `type="number"`** — its spinners let a mouse wheel silently edit a quantity while the owner is only scrolling. Constrain in the change handler instead.
 - **Disabled:** sunken fill, `border-subtle`, disabled ink on both label and value, no inset, `not-allowed`.
 - **Accessible name is mandatory.** A placeholder is not a label: it vanishes the moment he types. Every field carries a visible `label` or an `aria-label`.
+
+### Choice controls (SegmentedChoice / Toggle / Select)
+
+A raw `<input type="radio">`, `<input type="checkbox">`, or `<select>` paints cold Chromium chrome at the UA's ~13px on warm paper, at a target far under the 48px floor — so the three of them are **components, never native controls in a screen**. Each keeps the browser's semantics (group name, arrow keys, checked state, the OS dropdown) and replaces only the surface:
+
+- **SegmentedChoice** — a two-or-three-way pick as native radios inside 48px labelled segments; the question is a real `<legend>` (the group's accessible name), the hint is wired with `aria-describedby`. Selected = `brand-tint` fill + 1.5px `brand` border + bold brand label; the others are white with a hairline. Equal-width segments, 8px apart.
+- **Toggle** — one boolean as a 48px labelled row (`surface-raised`, hairline) with a 46×26 capsule track: `brand` when on, `border-default` when off, a 20px white knob carrying `--shadow-xs`. The knob travels on `inset-inline-start`, so it parks on the **right** (the RTL reading start) when off and moves left when on — a physical `left` would silently give the Latin direction. The label text is always visible; the hint sits **outside** the `<label>`, or it would be swallowed into the control's accessible name.
+- **Select** — a native `<select>` in the shared 48px field shell with `appearance: none` and a chevron in the trailing slot, so the closed control matches every other field while the open list stays the OS dropdown the owner already knows. Its `<option>` ink is named explicitly (the OS would paint a system color on a warm app). While nothing is chosen the empty option names itself; when the field is **disabled** the reason lives in the hint, because disabled ink on the sunken fill is deliberately faint and that is the one line the owner must read.
 
 ### Search + Barcode (signature)
 
@@ -436,7 +472,9 @@ A fixed **264px right-side** sidebar (RTL) on the ink-indigo brand surface, with
 - **GateShell:** the full-viewport "gate" frame on the ink-indigo brand surface — a translucent-white wordmark chip («يومية») above a centered white card (`surface-card`, `--radius-lg`, `--shadow-lg`, 24px padding). The one alpha-on-brand exception (no token exists for translucent white on the brand surface). Shared by the **FirstRunWizard** (4-step onboarding, with a muted/brand step indicator and an amber `role="status"` "اكتب اسم المحل الأول" nudge — never red) and the **ActivationScreen**.
 - **ActivationScreen** (three states on GateShell): *trial* — a day-count `Badge` (brand > 5 days, amber ≤ 5, red ≤ 1) + a full-width primary «فعّل البرنامج»; *activation* — the device code in a sunken LTR read-only field beside a locally-generated **QR** (bwip-js `data:` SVG, CSP-safe), a WhatsApp send CTA, and a paste-or-**import-file** license entry; verify failure is an **amber `role="status"`** callout, never red (a mistyped code is recoverable). *clock-rollback* — one sentence + «افحص تاني», `role="alertdialog"`, deliberately sparse.
 - **HelpOverlay:** the F1 quick-help modal (built from tokens like the Payment Modal) — a bundled ≤60s video for the current screen, or an EmptyState with a WhatsApp CTA when no clip ships yet. Dismisses on Esc (shared hook) + close button + backdrop; labelled via `aria-labelledby`.
-- **SettingsCard:** every settings panel (shop, PIN, backup, printer, license, updater, tools) renders in one shared card treatment — `surface-card`, `border-default`, `--radius-lg`, 24px padding, 20px column gap, a bold title `<h2>` + optional header aside (e.g. the backup status pill).
+- **SettingsCard:** every settings panel (shop, PIN, backup, printer, license, updater, tools) renders in one shared card treatment — `surface-card`, `border-default`, `--radius-lg`, `--shadow-sm`, 24px padding, 20px column gap, a bold title `<h3>` + optional header aside (the backup status pill, the license/update state badge). It fills the section pane, capped at 720px. The title is an `h3` because the screen's two `h2`s are the rail heading and — on other screens — the screen title; the single page `h1` is always the top-bar question.
+- **Settings screen:** a **safety strip** above the `minmax(0, 1fr) 300px` grid answers the screen's one question («بياناتي في أمان؟») before the owner clicks anything — the `BackupPill`, a license `Badge` (success activated / brand-to-red by trial days) and an update `Badge` (**brand, not amber**: a new version is information, not a warning). Each chip is a button that opens the section owning it, so the colour is an errand rather than decoration. Panels self-register into one of six sections and the pane is keyed on the active section, so a half-typed PIN or an open restore preview never bleeds into the next errand.
+- **Destructive doors:** the one settings action that can lose today's work — restoring a backup — is kept off the benign row (its own block under a hairline, with the cost stated beside it) and behind a 520px modal that requires an explicit pick, shows the snapshot's manifest, and only then offers a **red** confirm. Taking a copy and replacing the book must never sit side by side as equals.
 - **Overlay scrim:** all modal backdrops use the one `overlay-scrim` token (`rgba(28,22,12,0.42)`, warm near-black) — never a raw color.
 
 ## Do's and Don'ts
@@ -462,6 +500,7 @@ A fixed **264px right-side** sidebar (RTL) on the ink-indigo brand surface, with
 - **Don't** use cold blue-gray neutrals or gray-on-gray — neutrals are warm browned grays; everything meets WCAG AA at 16px.
 - **Don't** ship icon-only controls — every icon pairs with an Arabic label, everywhere, no exceptions.
 - **Don't** use `type="number"` for a quantity, or leave a field without a label because it has a placeholder.
+- **Don't** put a raw `<input type="radio">`, `<input type="checkbox">`, or `<select>` in a screen — reach for `SegmentedChoice` / `Toggle` / `Select`, which keep the native semantics and drop the cold sub-floor chrome.
 - **Don't** put a focus ring on whichever element happens to take focus — it belongs on the control the owner perceives (see The Ring-On-The-Control Rule).
 - **Don't** centre a modal with logical `inset-inline-start` — under `dir="rtl"` it resolves to `right` and will not compose with `translate(-50%, -50%)`. Use physical `left: 50%`.
 - **Don't** let any accounting jargon reach the screen — never `مدين`/`دائن`/`قيد`/`تكلفة البضاعة المباعة`/`مسحوبات المالك`/`فروق نقدية`; use the shop-language dictionary in PRODUCT.md.

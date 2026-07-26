@@ -1,20 +1,29 @@
 import * as React from 'react'
 import { t } from '../../i18n'
-import { Button, Input } from '../../components'
+import { Button, Input, Toast } from '../../components'
 import { trpc } from '../../lib/trpc'
-import { revokeMainSession } from '../../lib/session'
+import { lockBooks, revokeMainSession } from '../../lib/session'
 import { useAppStore } from '../../stores/root'
 import { registerSettingsPanel } from './registry'
 import { SettingsCard } from './SettingsCard'
 
 export function PinPanel(): React.JSX.Element {
   const setBooksLocked = useAppStore((s) => s.setBooksLocked)
+  const utils = trpc.useUtils()
+  const hasPin = trpc.settings.hasPin.useQuery()
+  const [pinValue, setPinValue] = React.useState('')
+  const [saved, setSaved] = React.useState(false)
   // Setting or changing a PIN re-locks the books: revoke any live session on Main (a PIN change
   // while unlocked would otherwise leave the old token valid) and flag the books locked.
   const setPin = trpc.settings.setPin.useMutation({
-    onSuccess: () => { setPinValue(''); setBooksLocked(true); void revokeMainSession() },
+    onSuccess: () => {
+      setPinValue('')
+      setSaved(true)
+      setBooksLocked(true)
+      void utils.settings.hasPin.invalidate()
+      void revokeMainSession()
+    },
   })
-  const [pinValue, setPinValue] = React.useState('')
 
   const canSave = /^\d{4}$/.test(pinValue) && !setPin.isPending
 
@@ -39,14 +48,39 @@ export function PinPanel(): React.JSX.Element {
         <Button onClick={onSave} disabled={!canSave}>
           {t('settings.pin.set')}
         </Button>
-        {setPin.isSuccess && (
-          <span style={{ fontFamily: 'var(--font-ui)', fontSize: 'var(--text-sm)', color: 'var(--money-in)' }}>
-            {t('settings.pin.saved')}
-          </span>
-        )}
       </div>
+
+      {/* Locking on demand, but only once a PIN exists: `settings.unlock` rejects while nothing is
+          stored, so offering this on a PIN-less shop would strand the owner on a screen no PIN opens. */}
+      {hasPin.data?.hasPin && (
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 'var(--space-4)',
+            flexWrap: 'wrap',
+            paddingTop: 'var(--space-5)',
+            borderTop: '1px solid var(--border-subtle)',
+          }}
+        >
+          <span style={{ fontFamily: 'var(--font-ui)', fontSize: 'var(--text-sm)', color: 'var(--text-subtle)', maxWidth: '42ch' }}>
+            {t('settings.lockBooks.hint')}
+          </span>
+          <Button variant="secondary" onClick={() => { void lockBooks() }}>
+            {t('settings.lockBooks.title')}
+          </Button>
+        </div>
+      )}
+
+      {saved && <Toast tone="success" title={t('settings.pin.saved')} onClose={() => setSaved(false)} />}
     </SettingsCard>
   )
 }
 
-registerSettingsPanel({ key: 'pin', titleKey: 'settings.pin.title', Component: PinPanel })
+registerSettingsPanel({
+  key: 'pin',
+  section: 'security',
+  titleKey: 'settings.pin.title',
+  Component: PinPanel,
+})

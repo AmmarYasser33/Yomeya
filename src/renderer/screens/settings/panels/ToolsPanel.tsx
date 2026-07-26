@@ -63,4 +63,9 @@ export function ToolsPanel(): React.JSX.Element {
   )
 }
 
-registerSettingsPanel({ key: 'tools', titleKey: 'settings.tools.title', Component: ToolsPanel })
+registerSettingsPanel({
+  key: 'tools',
+  section: 'tools',
+  titleKey: 'settings.tools.title',
+  Component: ToolsPanel,
+})

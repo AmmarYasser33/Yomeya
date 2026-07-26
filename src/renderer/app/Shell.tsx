@@ -7,7 +7,8 @@ import { TopBar } from './TopBar'
 import { LockScreen } from './LockScreen'
 import { useAppStore } from '../stores/root'
 import { useOnboardingStore } from '../stores/onboarding'
-import { settingsPanels } from './settings'
+import './settings'
+import { SettingsScreen } from '../screens/settings/SettingsScreen'
 import { SaleScreen } from '../screens/sale/SaleScreen'
 import { InventoryScreen } from '../screens/inventory/InventoryScreen'
 import { CustomersScreen } from '../screens/customers/CustomersScreen'
@@ -63,16 +64,6 @@ function SaleReadOnlyBanner({ message }: { message: string }): React.JSX.Element
   )
 }
 
-function SettingsRoute(): React.JSX.Element {
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-6)' }}>
-      {settingsPanels.map(({ key, Component }) => (
-        <Component key={key} />
-      ))}
-    </div>
-  )
-}
-
 // Every nav route maps to its screen here. The Record<NavKey, …> type makes this table
 // exhaustive — NavKey is derived from NAV_ITEMS, so adding a nav entry without a screen is a
 // compile error. A route can never silently fall through to a "coming soon" placeholder.
@@ -85,7 +76,7 @@ export const ROUTES: Record<NavKey, React.ComponentType> = {
   drawer: DrawerScreen,
   close: CloseScreen,
   reports: ReportsScreen,
-  settings: SettingsRoute,
+  settings: SettingsScreen,
 }
 
 function RouteContent(): React.JSX.Element {

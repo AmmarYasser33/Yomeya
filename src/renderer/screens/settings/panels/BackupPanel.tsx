@@ -1,9 +1,10 @@
 import * as React from 'react'
-import { t, formatDateTime } from '../../../i18n'
-import { Button } from '../../../components'
+import { t } from '../../../i18n'
+import { Button, Toast } from '../../../components'
 import { trpc } from '../../../lib/trpc'
 import { registerSettingsPanel } from '../../../app/settings/registry'
 import { SettingsCard } from '../../../app/settings/SettingsCard'
+import { RestoreModal } from './RestoreModal'
 
 type PillStatus = 'ok' | 'syncing' | 'stale'
 
@@ -34,215 +35,150 @@ function StatusPill({ status }: { status: PillStatus }): React.JSX.Element {
   )
 }
 
-type BackupManifest = {
-  schemaVersion: number
-  lastInvoiceNo: number
-  invoiceCount: number
-  lastCloseDate: string | null
-  createdAt: number
+/** One destination: what it is and when it last held a copy — name/detail start, state end. */
+function DestinationRow({
+  name,
+  detail,
+  state,
+  last = false,
+}: {
+  name: string
+  detail: string
+  state?: React.ReactNode
+  last?: boolean
+}): React.JSX.Element {
+  return (
+    <div
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: 'var(--space-4)',
+        padding: 'var(--space-3) 0',
+        borderBottom: last ? 'none' : '1px solid var(--border-subtle)',
+      }}
+    >
+      <span style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
+        <span style={{ fontFamily: 'var(--font-ui)', fontSize: 'var(--text-md)', color: 'var(--text-body)' }}>
+          {name}
+        </span>
+        <span style={{ fontFamily: 'var(--font-ui)', fontSize: 'var(--text-sm)', color: 'var(--text-subtle)' }}>
+          {detail}
+        </span>
+      </span>
+      {state && <span style={{ flex: 'none' }}>{state}</span>}
+    </div>
+  )
 }
-
-type RestoreStep = 'idle' | 'pick' | 'preview' | 'confirmed'
 
 export function BackupPanel(): React.JSX.Element {
   const statusQ = trpc.backup.status.useQuery(undefined, { refetchInterval: 60_000 })
   const listQ = trpc.backup.listSnapshots.useQuery()
 
+  const [toast, setToast] = React.useState<{ tone: 'success' | 'info'; msg: string } | null>(null)
+  const [restoreOpen, setRestoreOpen] = React.useState(false)
+
   const snapshotNow = trpc.backup.snapshotNow.useMutation({
     onSuccess: () => {
       void statusQ.refetch()
       void listQ.refetch()
-      setToast(t('backup.snapshotDone'))
+      setToast({ tone: 'success', msg: t('backup.snapshotDone') })
     },
   })
-
-  const restoreMut = trpc.backup.restore.useMutation()
   const drillMut = trpc.backup.drill.useMutation({
-    onSuccess: () => setToast(t('backup.drillDone')),
+    onSuccess: () => setToast({ tone: 'success', msg: t('backup.drillDone') }),
   })
-
-  const [restoreStep, setRestoreStep] = React.useState<RestoreStep>('idle')
-  const [selectedPath, setSelectedPath] = React.useState<string | null>(null)
-  const [previewManifest, setPreviewManifest] = React.useState<BackupManifest | null>(null)
-  const [toast, setToast] = React.useState<string | null>(null)
-
-  React.useEffect(() => {
-    if (!toast) return
-    const id = setTimeout(() => setToast(null), 3000)
-    return () => clearTimeout(id)
-  }, [toast])
-
-  const handleSnapshotNow = (): void => {
-    snapshotNow.mutate()
-  }
-
-  const handleRestorePick = (path: string): void => {
-    setSelectedPath(path)
-    restoreMut.mutate({ path }, {
-      onSuccess: (result) => {
-        if ('previewed' in result) {
-          setPreviewManifest(result.previewed as BackupManifest)
-          setRestoreStep('preview')
-        }
-      },
-    })
-  }
-
-  const handleRestoreConfirm = (): void => {
-    if (!selectedPath) return
-    restoreMut.mutate({ path: selectedPath, confirm: true }, {
-      onSuccess: () => {
-        setRestoreStep('confirmed')
-        setToast(t('backup.restored'))
-      },
-    })
-  }
-
-  const handleDrill = (): void => {
-    drillMut.mutate()
-  }
+  const restoreMut = trpc.backup.restore.useMutation()
 
   const st = statusQ.data
   const snapshots = listQ.data ?? []
+  const noSnapshots = snapshots.length === 0
 
-  const rowStyle: React.CSSProperties = {
-    display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-    gap: 8, padding: '10px 0', borderBottom: '1px solid var(--border-subtle)',
-    fontFamily: 'var(--font-ui)', fontSize: 'var(--text-sm)',
-  }
+  const lastLocal = st?.lastTime
+    ? (
+        <span className="yomeya-num" style={{ fontSize: 'var(--text-sm)', fontWeight: 'var(--weight-semibold)', color: 'var(--money-in)' }}>
+          {st.lastTime}
+        </span>
+      )
+    : (
+        <span style={{ fontFamily: 'var(--font-ui)', fontSize: 'var(--text-sm)', color: 'var(--text-muted)' }}>
+          {t('backup.noBackupYet')}
+        </span>
+      )
 
   return (
     <SettingsCard title={t('backup.title')} aside={st && <StatusPill status={st.pillStatus} />}>
-      {/* 3 info rows */}
       <div>
-        <div style={rowStyle}>
-          <span style={{ color: 'var(--text-body)' }}>{t('backup.destLocal')}</span>
-          <span style={{ color: 'var(--text-subtle)', fontSize: 'var(--text-xs)' }}>{t('backup.destLocalDetail')}</span>
-          {st?.lastTime
-            ? <span style={{ color: 'var(--money-in)', fontWeight: 'var(--weight-semibold)' }}>{st.lastTime}</span>
-            : <span style={{ color: 'var(--text-muted)' }}>{t('backup.noBackupYet')}</span>}
-        </div>
-        <div style={rowStyle}>
-          <span style={{ color: 'var(--text-body)' }}>{t('backup.destUsb')}</span>
-          <span style={{ color: 'var(--text-subtle)', fontSize: 'var(--text-xs)' }}>{t('backup.destUsbDetail')}</span>
-        </div>
-        <div style={{ ...rowStyle, borderBottom: 'none' }}>
-          <span style={{ color: 'var(--text-body)' }}>{t('backup.destDrive')}</span>
-          <span style={{ color: 'var(--text-subtle)', fontSize: 'var(--text-xs)' }}>{t('backup.destDriveDetail')}</span>
-          {st && st.pending > 0 && (
-            <span style={{ color: 'var(--warn)', fontSize: 'var(--text-xs)' }}>
-              {t('backup.pendingUploads')}: {st.pending}
+        <DestinationRow name={t('backup.destLocal')} detail={t('backup.destLocalDetail')} state={lastLocal} />
+        <DestinationRow name={t('backup.destUsb')} detail={t('backup.destUsbDetail')} />
+        <DestinationRow
+          name={t('backup.destDrive')}
+          detail={t('backup.destDriveDetail')}
+          last
+          state={st && st.pending > 0 && (
+            <span style={{ fontFamily: 'var(--font-ui)', fontSize: 'var(--text-sm)', color: 'var(--warn)' }}>
+              {t('backup.pendingUploads')}: <span className="yomeya-num">{st.pending}</span>
             </span>
           )}
-        </div>
+        />
       </div>
 
-      {/* actions */}
-      <div style={{ display: 'flex', gap: 'var(--space-3)', flexWrap: 'wrap' }}>
-        <Button onClick={handleSnapshotNow} disabled={snapshotNow.isPending}>
+      <div style={{ display: 'flex', gap: 'var(--space-3)', flexWrap: 'wrap', alignItems: 'center' }}>
+        <Button onClick={() => snapshotNow.mutate()} disabled={snapshotNow.isPending}>
           {t('backup.snapshotNow')}
         </Button>
-        <Button
-          variant="secondary"
-          onClick={() => setRestoreStep('pick')}
-          disabled={snapshots.length === 0}
-        >
-          {t('backup.restore')}
-        </Button>
-        <Button
-          variant="secondary"
-          onClick={handleDrill}
-          disabled={drillMut.isPending || snapshots.length === 0}
-        >
+        <Button variant="secondary" onClick={() => drillMut.mutate()} disabled={drillMut.isPending || noSnapshots}>
           {t('backup.restoreDrill')}
+        </Button>
+        {noSnapshots && (
+          <span style={{ fontFamily: 'var(--font-ui)', fontSize: 'var(--text-sm)', color: 'var(--text-subtle)' }}>
+            {t('backup.emptyHint')}
+          </span>
+        )}
+      </div>
+
+      {/* The destructive door, kept off the benign row: taking a copy and restoring one differ by
+          everything, and only one of them can lose today's work. */}
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 'var(--space-4)',
+          flexWrap: 'wrap',
+          paddingTop: 'var(--space-5)',
+          borderTop: '1px solid var(--border-subtle)',
+        }}
+      >
+        <span style={{ fontFamily: 'var(--font-ui)', fontSize: 'var(--text-sm)', color: 'var(--text-subtle)', maxWidth: '46ch' }}>
+          {t('backup.restoreCaution')}
+        </span>
+        <Button variant="secondary" onClick={() => setRestoreOpen(true)} disabled={noSnapshots}>
+          {t('backup.restoreOpen')}
         </Button>
       </div>
 
-      {/* pick snapshot */}
-      {restoreStep === 'pick' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
-          <p style={{ fontFamily: 'var(--font-ui)', fontSize: 'var(--text-sm)', color: 'var(--text-body)', margin: 0 }}>
-            {t('backup.pickSnapshot')}
-          </p>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 240, overflowY: 'auto' }}>
-            {snapshots.map((s) => (
-              <button
-                key={s.path}
-                onClick={() => handleRestorePick(s.path)}
-                style={{
-                  display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-                  padding: '8px 12px', border: '1px solid var(--border-default)',
-                  borderRadius: 'var(--radius-md)', background: 'var(--surface-sunken)',
-                  cursor: 'pointer', fontFamily: 'var(--font-ui)', fontSize: 'var(--text-sm)',
-                  color: 'var(--text-body)', textAlign: 'start',
-                }}
-              >
-                <span style={{ color: 'var(--text-subtle)', fontSize: 'var(--text-xs)', fontFamily: 'var(--font-number)' }}>
-                  {s.path.split(/[/\\]/).pop()}
-                </span>
-                <span style={{ color: 'var(--text-muted)', fontSize: 'var(--text-xs)' }}>
-                  {formatDateTime(s.manifest.createdAt)}
-                </span>
-              </button>
-            ))}
-          </div>
-          <Button variant="ghost" onClick={() => setRestoreStep('idle')}>{t('backup.preview.cancel')}</Button>
-        </div>
-      )}
+      <RestoreModal
+        open={restoreOpen}
+        snapshots={snapshots}
+        restore={restoreMut}
+        onClose={() => setRestoreOpen(false)}
+        onRestored={() => {
+          setRestoreOpen(false)
+          void statusQ.refetch()
+          void listQ.refetch()
+          setToast({ tone: 'success', msg: t('backup.restored') })
+        }}
+      />
 
-      {/* preview manifest */}
-      {restoreStep === 'preview' && previewManifest && (
-        <div style={{
-          display: 'flex', flexDirection: 'column', gap: 'var(--space-3)',
-          padding: 'var(--space-4)', background: 'var(--surface-sunken)',
-          borderRadius: 'var(--radius-md)', border: '1px solid var(--border-subtle)',
-        }}>
-          <p style={{ fontFamily: 'var(--font-ui)', fontSize: 'var(--text-sm)', fontWeight: 'var(--weight-bold)', color: 'var(--text-strong)', margin: 0 }}>
-            {t('backup.preview.title')}
-          </p>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, fontFamily: 'var(--font-ui)', fontSize: 'var(--text-sm)' }}>
-            <span>
-              <span style={{ color: 'var(--text-subtle)' }}>{t('backup.preview.invoiceCount')}: </span>
-              <span style={{ color: 'var(--text-body)', fontFamily: 'var(--font-number)' }}>{previewManifest.invoiceCount}</span>
-            </span>
-            <span>
-              <span style={{ color: 'var(--text-subtle)' }}>{t('backup.preview.lastClose')}: </span>
-              <span style={{ color: 'var(--text-body)' }}>{previewManifest.lastCloseDate ?? '—'}</span>
-            </span>
-            <span>
-              <span style={{ color: 'var(--text-subtle)' }}>{t('backup.preview.createdAt')}: </span>
-              <span style={{ color: 'var(--text-body)' }}>{formatDateTime(previewManifest.createdAt)}</span>
-            </span>
-          </div>
-          <p style={{ fontFamily: 'var(--font-ui)', fontSize: 'var(--text-xs)', color: 'var(--money-out)', margin: 0 }}>
-            {t('backup.preview.warning')}
-          </p>
-          <div style={{ display: 'flex', gap: 'var(--space-3)' }}>
-            <Button onClick={handleRestoreConfirm} disabled={restoreMut.isPending}>
-              {t('backup.preview.confirm')}
-            </Button>
-            <Button variant="ghost" onClick={() => { setRestoreStep('idle'); setPreviewManifest(null) }}>
-              {t('backup.preview.cancel')}
-            </Button>
-          </div>
-        </div>
-      )}
-
-      {/* confirmed */}
-      {restoreStep === 'confirmed' && (
-        <p style={{ fontFamily: 'var(--font-ui)', fontSize: 'var(--text-sm)', color: 'var(--money-in)', margin: 0 }}>
-          {t('backup.restored')}
-        </p>
-      )}
-
-      {/* toast */}
-      {toast && (
-        <p style={{ fontFamily: 'var(--font-ui)', fontSize: 'var(--text-sm)', color: 'var(--money-in)', margin: 0 }}>
-          {toast}
-        </p>
-      )}
+      {toast && <Toast tone={toast.tone} title={toast.msg} onClose={() => setToast(null)} />}
     </SettingsCard>
   )
 }
 
-registerSettingsPanel({ key: 'backup', titleKey: 'backup.title', Component: BackupPanel })
+registerSettingsPanel({
+  key: 'backup',
+  section: 'backup',
+  titleKey: 'backup.title',
+  Component: BackupPanel,
+})

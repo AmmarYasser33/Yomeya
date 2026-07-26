@@ -1,10 +1,17 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { t } from '../../../i18n'
-import { Button, Toast } from '../../../components'
+import { Button, SegmentedChoice, Select, Toast, Toggle } from '../../../components'
 import { trpc } from '../../../lib/trpc'
 import { usePrintingStore } from '../../../stores/printing'
 import { registerSettingsPanel } from '../../../app/settings/registry'
 import { SettingsCard } from '../../../app/settings/SettingsCard'
+
+type WidthValue = '80' | '58'
+
+const WIDTH_OPTIONS: { value: WidthValue; label: string }[] = [
+  { value: '80', label: t('printing.width80') },
+  { value: '58', label: t('printing.width58') },
+]
 
 export function PrinterPanel() {
   const { settings, setWidth, setDrawerKick, setPrinter, setAll } = usePrintingStore()
@@ -29,6 +36,12 @@ export function PrinterPanel() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [printerCfg.data])
 
+  const printerOptions = useMemo(
+    () => (printers.data?.printers ?? []).map((p) => ({ value: p, label: p })),
+    [printers.data],
+  )
+  const noPrinters = printerOptions.length === 0
+
   function persist(next: typeof settings) {
     savePrinterCfg.mutate(next, {
       onSuccess: () => {
@@ -38,7 +51,8 @@ export function PrinterPanel() {
     })
   }
 
-  function onWidthChange(w: 80 | 58) {
+  function onWidthChange(value: WidthValue) {
+    const w = value === '80' ? 80 : 58
     setWidth(w)
     persist({ ...settings, widthMm: w })
   }
@@ -53,40 +67,67 @@ export function PrinterPanel() {
     persist({ ...settings, printerName: name })
   }
 
+  // A failing test page must land as the "printer isn't answering" nudge, not an unhandled rejection.
   async function runTest() {
-    const out = await testPage.mutateAsync()
-    setToast(out.result.ok
-      ? { tone: 'success', msg: t('printing.testOk') }
-      : { tone: 'danger', msg: t('printing.failed') })
+    try {
+      const out = await testPage.mutateAsync()
+      setToast(out.result.ok
+        ? { tone: 'success', msg: t('printing.testOk') }
+        : { tone: 'danger', msg: t('printing.failed') })
+    } catch {
+      setToast({ tone: 'danger', msg: t('printing.failed') })
+    }
   }
 
   return (
     <SettingsCard title={t('printing.title')}>
-      <fieldset>
-        <label>
-          <input type="radio" name="width" checked={settings.widthMm === 80} onChange={() => onWidthChange(80)} />
-          {t('printing.width80')}
-        </label>
-        <label>
-          <input type="radio" name="width" checked={settings.widthMm === 58} onChange={() => onWidthChange(58)} />
-          {t('printing.width58')}
-        </label>
-      </fieldset>
-      <label>
-        <input type="checkbox" checked={settings.drawerKick} onChange={(e) => onDrawerKickChange(e.target.checked)} />
-        {t('printing.drawerKick')}
-      </label>
-      <label>
-        {t('printing.choosePrinter')}
-        <select value={settings.printerName ?? ''} onChange={(e) => onPrinterChange(e.target.value)}>
-          {(printers.data?.printers ?? []).map((p) => <option key={p} value={p}>{p}</option>)}
-        </select>
-      </label>
-      <Button variant="secondary" onClick={runTest}>{t('printing.testPage')}</Button>
+      <SegmentedChoice
+        legend={t('printing.widthLegend')}
+        name="receipt-width"
+        value={settings.widthMm === 58 ? '58' : '80'}
+        options={WIDTH_OPTIONS}
+        onChange={onWidthChange}
+        hint={t('printing.widthHint')}
+      />
+
+      <Toggle
+        label={t('printing.drawerKick')}
+        hint={t('printing.drawerKickHint')}
+        checked={settings.drawerKick}
+        onChange={onDrawerKickChange}
+      />
+
+      {/* With no printer attached the field is disabled, so the reason must live in the HINT: disabled
+          ink on the sunken fill is deliberately faint, and that is the one line the owner has to read. */}
+      <Select
+        label={t('printing.choosePrinter')}
+        value={settings.printerName ?? ''}
+        options={printerOptions}
+        onValueChange={onPrinterChange}
+        // A blank closed field says nothing: while no printer is chosen the empty option names itself.
+        placeholder={settings.printerName ? undefined : t('printing.noneChosen')}
+        hint={noPrinters ? t('printing.noPrinters') : t('printing.printerHint')}
+        disabled={noPrinters}
+      />
+
+      <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-4)', flexWrap: 'wrap' }}>
+        <Button variant="secondary" onClick={runTest} disabled={noPrinters || testPage.isPending}>
+          {t('printing.testPage')}
+        </Button>
+        <span style={{ fontFamily: 'var(--font-ui)', fontSize: 'var(--text-sm)', color: 'var(--text-subtle)' }}>
+          {t('printing.autoSaved')}
+        </span>
+      </div>
+
       {saved && <Toast tone="success" title={t('printing.saved')} onClose={() => setSaved(false)} />}
       {toast && <Toast tone={toast.tone} title={toast.msg} onClose={() => setToast(null)} />}
     </SettingsCard>
   )
 }
 
-registerSettingsPanel({ key: 'printer', titleKey: 'printing.title', Component: PrinterPanel })
+registerSettingsPanel({
+  key: 'printer',
+  section: 'printer',
+  titleKey: 'printing.title',
+  Component: PrinterPanel,
+})

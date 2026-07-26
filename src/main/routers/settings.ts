@@ -80,6 +80,14 @@ export const settingsRouter = router({
     writeSetting(ctx.db, 'printer', JSON.stringify(input))
   }),
 
+  // Public and boolean-only: every surface that offers "lock the books" must ask first, because
+  // `unlock` below rejects while nothing is stored — a lock offered on a PIN-less shop would put the
+  // owner on a screen no PIN can open. Returns whether a PIN exists, never the PIN or its hash.
+  hasPin: publicProcedure.query(({ ctx }): { hasPin: boolean } => {
+    const stored = readSetting(ctx.db, 'pin')
+    return { hasPin: stored !== null && stored !== '' }
+  }),
+
   unlock: publicProcedure.input(pinInput).mutation(({ ctx, input }): { token: string } => {
     const stored = readSetting(ctx.db, 'pin')
     if (isLockedOut() || stored === null || stored === '' || !verifyPin(input.pin, stored)) {

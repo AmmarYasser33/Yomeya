@@ -6,5 +6,5 @@ import '../../screens/settings/panels/LicensePanel'
 import '../../screens/settings/panels/UpdatePanel'
 import '../../screens/settings/panels/ToolsPanel'
 
-export { settingsPanels, registerSettingsPanel } from './registry'
-export type { SettingsPanel } from './registry'
+export { settingsPanels, registerSettingsPanel, panelsForSection, SETTINGS_SECTIONS } from './registry'
+export type { SettingsPanel, SettingsSectionKey } from './registry'

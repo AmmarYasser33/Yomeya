@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import type { NavKey } from '../app/nav'
+import type { SettingsSectionKey } from '../app/settings/registry'
 import type { RouterInputs } from '../lib/trpc'
 export { useSaleStore } from './sale'
 export { useInventoryStore } from './inventory'
@@ -32,7 +33,12 @@ export interface ReportsSlice {
   setPeriod: (p: ReportPeriod) => void
 }
 
-export const useAppStore = create<AppState & ReportsSlice>((set) => ({
+export interface SettingsSlice {
+  activeSettingsSection: SettingsSectionKey
+  setActiveSettingsSection: (s: SettingsSectionKey) => void
+}
+
+export const useAppStore = create<AppState & ReportsSlice & SettingsSlice>((set) => ({
   lockState: 'unlocked',
   booksLocked: false,
   route: 'sale',
@@ -47,4 +53,7 @@ export const useAppStore = create<AppState & ReportsSlice>((set) => ({
   period: { kind: 'month', month: new Date().toISOString().slice(0, 7) },
   setActiveReport: (r) => set({ activeReport: r }),
   setPeriod: (p) => set({ period: p }),
+  // The shop's own data is the first errand; the safety chips jump to their own sections.
+  activeSettingsSection: 'shop',
+  setActiveSettingsSection: (s) => set({ activeSettingsSection: s }),
 }))

@@ -41,6 +41,34 @@ export const dict = {
     settings: "بياناتي في أمان؟",
   },
   settings: {
+    sectionsHeading: "أقسام الإعدادات",
+    safety: {
+      groupLabel: "حالة أمان بياناتك",
+      licensed: "مفعّل",
+      trialEnded: "التجربة خلصت",
+      openSection: "افتح القسم",
+    },
+    // Each subtitle stays short enough for ONE line in the 300px rail — a second line pushes the
+    // sixth section under the fold at the 768px floor.
+    sections: {
+      shop: "المحل",
+      shopSub: "بياناته على الإيصال",
+      security: "الأمان",
+      securitySub: "الرقم السري بيحمي دفترك",
+      backup: "النسخ الاحتياطي",
+      backupSub: "نسخة من دفترك في 3 أماكن",
+      printer: "الطابعة",
+      printerSub: "مقاس الإيصال والدرج",
+      program: "البرنامج",
+      programSub: "الترخيص والتحديثات",
+      tools: "أدوات ومساعدة",
+      toolsSub: "ستيكرات ودليل مطبوع",
+    },
+    lockBooks: {
+      title: "اقفل الدفاتر دلوقتي",
+      hint: "البيع يكمّل عادي — بس الدفاتر هتطلب الرقم السري تاني",
+      done: "الدفاتر اتقفلت",
+    },
     shop: {
       title: "بيانات المحل",
       name: "اسم المحل",
@@ -359,6 +387,10 @@ export const dict = {
         "الاسترجاع بيستبدل البيانات الحالية — ارجع للورق الأحمر لو مش متأكد.",
     },
     restored: "اتسترجعت البيانات بنجاح",
+    emptyHint: "لسه مفيش نسخ — دوس «خد نسخة دلوقتي» وإحنا نحفظ دفترك",
+    restoreHeading: "استرجاع نسخة",
+    restoreCaution: "الاسترجاع بيشيل بيانات النهارده ويحط مكانها النسخة اللي تختارها",
+    restoreOpen: "اختار نسخة للاسترجاع",
     snapshotMissing: "النسخة مش موجودة",
     manifestMissing: "النسخة ناقصة بياناتها",
     restorePathInvalid: "مسار النسخة مش مسموح بيه",
@@ -622,6 +654,13 @@ export const dict = {
     invoiceNotFound: "الفاتورة مش موجودة",
     choosePrinter: "اختر الطابعة",
     saved: "اتسجلت إعدادات الطابعة",
+    widthLegend: "مقاس الإيصال",
+    widthHint: "على حسب الطابعة اللي عندك",
+    drawerKickHint: "الدرج يفتح لوحده أول ما الإيصال يطلع",
+    printerHint: "الطابعة اللي هتطلع عليها الإيصالات",
+    noPrinters: "مفيش طابعة متوصلة بالجهاز",
+    noneChosen: "مختارتش طابعة لسه",
+    autoSaved: "أي تغيير هنا بيتحفظ لوحده",
   },
   updater: {
     title: "التحديثات",
@@ -635,6 +674,7 @@ export const dict = {
     state_error: "مش قادرين نفحص دلوقتي",
     installAfterClose: "ركّب لما تقفل البرنامج",
     snapshotFirst: "هناخد نسخة احتياطية الأول",
+    newVersion: "الإصدار الجديد",
   },
   onboarding: {
     wizardTitle: "أهلًا بيك في يومية — 4 خطوات وتبدأ",

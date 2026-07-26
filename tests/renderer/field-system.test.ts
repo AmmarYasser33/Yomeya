@@ -87,9 +87,27 @@ it('uses no type="number" input anywhere (the mouse wheel silently edits the val
   expect(violations).toEqual([])
 })
 
+it('routes every choice control through the field components', () => {
+  // The loophole the text-field guard below deliberately left open, now closed: a raw radio,
+  // checkbox, or <select> paints cold Chromium chrome at the UA's ~13px on warm paper, at a target
+  // far under the 48px floor — which is exactly how PrinterPanel drifted. SegmentedChoice / Toggle /
+  // Select own those three, so the native semantics stay and the surface is the app's.
+  const violations: string[] = []
+  for (const path of sourceFiles(RENDERER_DIR)) {
+    const file = toPosix(relative(RENDERER_DIR, path))
+    if (file.startsWith('components/forms/')) continue // the choice components themselves
+    const src = readFileSync(path, 'utf8')
+    for (const match of src.matchAll(/<input\b([\s\S]{0,200}?)(?:\/>|>)/g)) {
+      if (/type=["'](?:checkbox|radio)["']/.test(match[1])) violations.push(file)
+    }
+    if (/<select[\s>]/.test(src)) violations.push(file)
+  }
+  expect([...new Set(violations)]).toEqual([])
+})
+
 it('routes every text-entry field through the field components', () => {
   // A bare <input> in a screen means a field built outside the contract — the exact drift that left
-  // ReturnModal at 44px with no labels. Checkboxes and radios are not text fields and are exempt.
+  // ReturnModal at 44px with no labels. Radios and checkboxes are covered by the guard above.
   const violations: string[] = []
   for (const path of sourceFiles(RENDERER_DIR)) {
     const file = toPosix(relative(RENDERER_DIR, path))

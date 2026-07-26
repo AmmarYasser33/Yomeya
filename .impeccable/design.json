@@ -1,46 +1,221 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-07-26T00:00:00.000Z",
+  "generatedAt": "2026-07-26T16:20:00.000Z",
   "title": "Design System: Yomeya «يومية»",
   "extensions": {
     "colorMeta": {
-      "brand": { "role": "primary", "displayName": "Ink Indigo", "canonical": "#2C376B", "tonalRamp": ["#232C57", "#2C376B", "#3A4684", "#4D5AA0", "#C3C8E2", "#E2E5F2", "#F0F2F9"] },
-      "money-in": { "role": "secondary", "displayName": "Money-In Green", "canonical": "#166A3F", "tonalRamp": ["#145032", "#166A3F", "#1C8049", "#2C9D5E", "#B8E0C5", "#DCF0E2", "#EEF8F0"] },
-      "money-out": { "role": "tertiary", "displayName": "Money-Out Red", "canonical": "#A82E22", "tonalRamp": ["#8A271D", "#A82E22", "#C0392B", "#D2503F", "#F1C7BF", "#F8DDD7", "#FDEEEB"] },
-      "warn": { "role": "tertiary", "displayName": "Warning Amber", "canonical": "#9C6209", "tonalRamp": ["#835107", "#9C6209", "#C17E12", "#E0A02E", "#F4DCA6", "#FAEDCB", "#FDF7E8"] },
-      "page": { "role": "neutral", "displayName": "Warm Paper", "canonical": "#F7F1E6", "tonalRamp": ["#D3C6AC", "#E4DAC6", "#EFE8D8", "#F7F1E6", "#FCFAF4", "#FFFFFF"] },
-      "ink-strong": { "role": "neutral", "displayName": "Warm Ink", "canonical": "#221E18", "tonalRamp": ["#221E18", "#463F35", "#6A6052", "#8C8170", "#B3A992", "#CFC6B2"] },
-      "ink-placeholder": { "role": "neutral", "displayName": "Placeholder Ink", "canonical": "#B3A992", "tonalRamp": ["#463F35", "#6A6052", "#8C8170", "#B3A992", "#CFC6B2", "#E4DAC6"] },
-      "overlay-scrim": { "role": "neutral", "displayName": "Warm Scrim", "canonical": "rgba(28,22,12,0.42)", "tonalRamp": ["rgba(28,22,12,0.85)", "rgba(28,22,12,0.65)", "rgba(28,22,12,0.42)", "rgba(28,22,12,0.24)", "rgba(28,22,12,0.12)"] }
+      "brand": {
+        "role": "primary",
+        "displayName": "Ink Indigo",
+        "canonical": "#2C376B",
+        "tonalRamp": [
+          "#232C57",
+          "#2C376B",
+          "#3A4684",
+          "#4D5AA0",
+          "#C3C8E2",
+          "#E2E5F2",
+          "#F0F2F9"
+        ]
+      },
+      "money-in": {
+        "role": "secondary",
+        "displayName": "Money-In Green",
+        "canonical": "#166A3F",
+        "tonalRamp": [
+          "#145032",
+          "#166A3F",
+          "#1C8049",
+          "#2C9D5E",
+          "#B8E0C5",
+          "#DCF0E2",
+          "#EEF8F0"
+        ]
+      },
+      "money-out": {
+        "role": "tertiary",
+        "displayName": "Money-Out Red",
+        "canonical": "#A82E22",
+        "tonalRamp": [
+          "#8A271D",
+          "#A82E22",
+          "#C0392B",
+          "#D2503F",
+          "#F1C7BF",
+          "#F8DDD7",
+          "#FDEEEB"
+        ]
+      },
+      "warn": {
+        "role": "tertiary",
+        "displayName": "Warning Amber",
+        "canonical": "#9C6209",
+        "tonalRamp": [
+          "#835107",
+          "#9C6209",
+          "#C17E12",
+          "#E0A02E",
+          "#F4DCA6",
+          "#FAEDCB",
+          "#FDF7E8"
+        ]
+      },
+      "page": {
+        "role": "neutral",
+        "displayName": "Warm Paper",
+        "canonical": "#F7F1E6",
+        "tonalRamp": [
+          "#D3C6AC",
+          "#E4DAC6",
+          "#EFE8D8",
+          "#F7F1E6",
+          "#FCFAF4",
+          "#FFFFFF"
+        ]
+      },
+      "ink-strong": {
+        "role": "neutral",
+        "displayName": "Warm Ink",
+        "canonical": "#221E18",
+        "tonalRamp": [
+          "#221E18",
+          "#463F35",
+          "#6A6052",
+          "#8C8170",
+          "#B3A992",
+          "#CFC6B2"
+        ]
+      },
+      "ink-placeholder": {
+        "role": "neutral",
+        "displayName": "Placeholder Ink",
+        "canonical": "#B3A992",
+        "tonalRamp": [
+          "#463F35",
+          "#6A6052",
+          "#8C8170",
+          "#B3A992",
+          "#CFC6B2",
+          "#E4DAC6"
+        ]
+      },
+      "overlay-scrim": {
+        "role": "neutral",
+        "displayName": "Warm Scrim",
+        "canonical": "rgba(28,22,12,0.42)",
+        "tonalRamp": [
+          "rgba(28,22,12,0.85)",
+          "rgba(28,22,12,0.65)",
+          "rgba(28,22,12,0.42)",
+          "rgba(28,22,12,0.24)",
+          "rgba(28,22,12,0.12)"
+        ]
+      }
     },
     "typographyMeta": {
-      "display-xl": { "displayName": "Display XL / Counted Cash", "purpose": "The day-close counted-cash figure (72px) — the largest figure in the product, above the invoice total. Always .yomeya-num." },
-      "display": { "displayName": "Display / Invoice Total", "purpose": "The running invoice total (56px), sized to read from two meters. Always .yomeya-num." },
-      "numeric": { "displayName": "Stat Numeric", "purpose": "Big report stat numbers; tabular lining figures, LTR." },
-      "headline": { "displayName": "Screen Title", "purpose": "Per-screen title (البيع، التقارير)." },
-      "title": { "displayName": "Section Title", "purpose": "Section titles within a screen (26px)." },
-      "body": { "displayName": "Body / Input", "purpose": "Default UI text and inputs; 16px floor, 18px default. Field hints and errors sit at the 16px floor, never below." },
-      "label": { "displayName": "Badge / Micro-label", "purpose": "Badges and micro-labels only; never body." }
+      "display-xl": {
+        "displayName": "Display XL / Counted Cash",
+        "purpose": "The day-close counted-cash figure (72px) — the largest figure in the product, above the invoice total. Always .yomeya-num."
+      },
+      "display": {
+        "displayName": "Display / Invoice Total",
+        "purpose": "The running invoice total (56px), sized to read from two meters. Always .yomeya-num."
+      },
+      "numeric": {
+        "displayName": "Stat Numeric",
+        "purpose": "Big report stat numbers; tabular lining figures, LTR."
+      },
+      "headline": {
+        "displayName": "Screen Title",
+        "purpose": "Per-screen title (البيع، التقارير)."
+      },
+      "title": {
+        "displayName": "Section Title",
+        "purpose": "Section titles within a screen (26px)."
+      },
+      "body": {
+        "displayName": "Body / Input",
+        "purpose": "Default UI text and inputs; 16px floor, 18px default. Field hints and errors sit at the 16px floor, never below."
+      },
+      "label": {
+        "displayName": "Badge / Micro-label",
+        "purpose": "Badges and micro-labels only; never body."
+      }
     },
     "shadows": [
-      { "name": "shadow-xs", "value": "0 1px 2px rgba(40,32,20,0.06)", "purpose": "Faintest warm lift." },
-      { "name": "shadow-sm", "value": "0 1px 3px rgba(40,32,20,0.08), 0 1px 2px rgba(40,32,20,0.05)", "purpose": "Default card." },
-      { "name": "shadow-md", "value": "0 4px 10px rgba(40,32,20,0.08), 0 1px 3px rgba(40,32,20,0.06)", "purpose": "Raised card." },
-      { "name": "shadow-lg", "value": "0 12px 28px rgba(40,32,20,0.12), 0 4px 8px rgba(40,32,20,0.06)", "purpose": "Floating panels — dropdowns, the gate card." },
-      { "name": "shadow-modal", "value": "0 24px 60px rgba(28,22,12,0.24), 0 8px 18px rgba(28,22,12,0.12)", "purpose": "Modals — deeper, darker ink tint." },
-      { "name": "shadow-inset", "value": "inset 0 1px 2px rgba(40,32,20,0.07)", "purpose": "Sunken field shells and both hero amount fields — the only inward depth in the system." },
-      { "name": "ring-focus", "value": "0 0 0 3px rgba(77,90,160,0.45)", "purpose": "Keyboard focus ring (indigo). A shadow, not an outline, so focus never shifts layout. Applied to the field SHELL, never the bare inner input." },
-      { "name": "ring-danger", "value": "0 0 0 3px rgba(192,57,43,0.35)", "purpose": "The same ring on an invalid field." }
+      {
+        "name": "shadow-xs",
+        "value": "0 1px 2px rgba(40,32,20,0.06)",
+        "purpose": "Faintest warm lift."
+      },
+      {
+        "name": "shadow-sm",
+        "value": "0 1px 3px rgba(40,32,20,0.08), 0 1px 2px rgba(40,32,20,0.05)",
+        "purpose": "Default card."
+      },
+      {
+        "name": "shadow-md",
+        "value": "0 4px 10px rgba(40,32,20,0.08), 0 1px 3px rgba(40,32,20,0.06)",
+        "purpose": "Raised card."
+      },
+      {
+        "name": "shadow-lg",
+        "value": "0 12px 28px rgba(40,32,20,0.12), 0 4px 8px rgba(40,32,20,0.06)",
+        "purpose": "Floating panels — dropdowns, the gate card."
+      },
+      {
+        "name": "shadow-modal",
+        "value": "0 24px 60px rgba(28,22,12,0.24), 0 8px 18px rgba(28,22,12,0.12)",
+        "purpose": "Modals — deeper, darker ink tint."
+      },
+      {
+        "name": "shadow-inset",
+        "value": "inset 0 1px 2px rgba(40,32,20,0.07)",
+        "purpose": "Sunken field shells and both hero amount fields — the only inward depth in the system."
+      },
+      {
+        "name": "ring-focus",
+        "value": "0 0 0 3px rgba(77,90,160,0.45)",
+        "purpose": "Keyboard focus ring (indigo). A shadow, not an outline, so focus never shifts layout. Applied to the field SHELL, never the bare inner input."
+      },
+      {
+        "name": "ring-danger",
+        "value": "0 0 0 3px rgba(192,57,43,0.35)",
+        "purpose": "The same ring on an invalid field."
+      }
     ],
     "motion": [
-      { "name": "ease-standard", "value": "cubic-bezier(0.2,0,0.2,1)", "purpose": "Default easing for state transitions." },
-      { "name": "ease-out", "value": "cubic-bezier(0,0,0.2,1)", "purpose": "Entrances." },
-      { "name": "duration-fast", "value": "120ms", "purpose": "Fast (0ms under prefers-reduced-motion)." },
-      { "name": "duration-base", "value": "180ms", "purpose": "Base (0ms under prefers-reduced-motion)." },
-      { "name": "duration-slow", "value": "260ms", "purpose": "Slow (0ms under prefers-reduced-motion)." }
+      {
+        "name": "ease-standard",
+        "value": "cubic-bezier(0.2,0,0.2,1)",
+        "purpose": "Default easing for state transitions."
+      },
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(0,0,0.2,1)",
+        "purpose": "Entrances."
+      },
+      {
+        "name": "duration-fast",
+        "value": "120ms",
+        "purpose": "Fast (0ms under prefers-reduced-motion)."
+      },
+      {
+        "name": "duration-base",
+        "value": "180ms",
+        "purpose": "Base (0ms under prefers-reduced-motion)."
+      },
+      {
+        "name": "duration-slow",
+        "value": "260ms",
+        "purpose": "Slow (0ms under prefers-reduced-motion)."
+      }
     ],
     "breakpoints": [
-      { "name": "min", "value": "1366px" }
+      {
+        "name": "min",
+        "value": "1366px"
+      }
     ]
   },
   "components": [
@@ -67,6 +242,30 @@
       "description": "The base field contract every text/numeric input inherits: a 48px shell on the sunken fill that owns the focus ring, a real label, and a 16px message that turns red and describes the control when it errors.",
       "html": "<div class=\"ds-field-group\" dir=\"rtl\"><label class=\"ds-field-label\" for=\"ds-f1\">اسم الصنف</label><div class=\"ds-field\"><input id=\"ds-f1\" class=\"ds-field-input\" placeholder=\"شاي العروسة 250جم\" /></div><span class=\"ds-field-msg\">الاسم اللي هيظهر في الفاتورة</span></div><div class=\"ds-field-group\" dir=\"rtl\" style=\"margin-top:18px\"><label class=\"ds-field-label\" for=\"ds-f2\">سعر البيع</label><div class=\"ds-field\" data-invalid=\"true\"><input id=\"ds-f2\" class=\"ds-field-input ds-field-num\" value=\"0.00\" aria-invalid=\"true\" aria-describedby=\"ds-f2-m\" /><span class=\"ds-field-suffix\">ج.م</span></div><span id=\"ds-f2-m\" class=\"ds-field-msg ds-field-msg-error\" role=\"status\">اكتب سعر أكبر من صفر</span></div>",
       "css": ".ds-field-group { display:flex; flex-direction:column; gap:6px; } .ds-field-label { font-family:'Cairo','Segoe UI',system-ui,sans-serif; font-size:16px; font-weight:600; color:#463F35; } .ds-field { display:flex; align-items:center; gap:10px; height:48px; padding:0 14px; background:#EFE8D8; border:1px solid transparent; border-radius:10px; box-shadow:inset 0 1px 2px rgba(40,32,20,0.07); transition:border-color 120ms cubic-bezier(0.2,0,0.2,1), background 120ms cubic-bezier(0.2,0,0.2,1); } .ds-field:focus-within { background:#FFFFFF; border:1.5px solid #2C376B; } .ds-field:has(input:focus-visible) { box-shadow:0 0 0 3px rgba(77,90,160,0.45); } .ds-field[data-invalid=\"true\"] { border:1.5px solid #C0392B; } .ds-field[data-invalid=\"true\"]:has(input:focus-visible) { box-shadow:0 0 0 3px rgba(192,57,43,0.35); } .ds-field input:focus-visible { box-shadow:none; } .ds-field-input { flex:1; min-width:0; border:none; outline:none; background:transparent; font-family:'Cairo','Segoe UI',system-ui,sans-serif; font-size:18px; font-weight:500; color:#221E18; direction:rtl; text-align:right; } .ds-field-input::placeholder { color:#B3A992; opacity:1; } .ds-field-num { font-family:'IBM Plex Sans Arabic',system-ui,sans-serif; font-variant-numeric:tabular-nums lining-nums; direction:ltr; text-align:left; } .ds-field-suffix { flex:none; font-family:'Cairo',system-ui,sans-serif; font-size:16px; color:#8C8170; } .ds-field-msg { font-family:'Cairo',system-ui,sans-serif; font-size:16px; color:#8C8170; } .ds-field-msg-error { color:#A82E22; }"
+    },
+    {
+      "name": "Segmented Choice",
+      "kind": "input",
+      "refersTo": "segment",
+      "description": "A two-or-three-way pick as native radios inside 48px labelled segments: the question is a real <legend>, the ring lands on the label the owner perceives, and the 1px clipped radio keeps the arrow keys and checked semantics.",
+      "html": "<fieldset class=\"ds-seg\" dir=\"rtl\" aria-describedby=\"ds-seg-m\"><legend class=\"ds-seg-legend\">مقاس الإيصال</legend><div class=\"ds-seg-row\"><label class=\"ds-segment\" data-selected=\"true\"><input type=\"radio\" name=\"w\" checked class=\"ds-vh\" />إيصال 80 مم</label><label class=\"ds-segment\"><input type=\"radio\" name=\"w\" class=\"ds-vh\" />إيصال 58 مم</label></div><span id=\"ds-seg-m\" class=\"ds-seg-msg\">على حسب الطابعة اللي عندك</span></fieldset>",
+      "css": ".ds-seg { border:none; margin:0; padding:0; min-inline-size:0; } .ds-seg-legend { padding:0; margin-bottom:6px; font-family:'Cairo',system-ui,sans-serif; font-size:16px; font-weight:600; color:#463F35; } .ds-seg-row { display:flex; gap:8px; } .ds-segment { position:relative; flex:1; display:inline-flex; align-items:center; justify-content:center; height:48px; padding-inline:16px; border:1px solid #D3C6AC; border-radius:10px; background:#FFFFFF; font-family:'Cairo',system-ui,sans-serif; font-size:18px; font-weight:500; color:#463F35; cursor:pointer; white-space:nowrap; transition:border-color 120ms cubic-bezier(0.2,0,0.2,1), background 120ms cubic-bezier(0.2,0,0.2,1); } .ds-segment[data-selected=\"true\"] { border:1.5px solid #2C376B; background:#E2E5F2; font-weight:700; color:#2C376B; } .ds-segment:not([data-selected]):hover { background:#F0F2F9; } .ds-segment:has(input:focus-visible) { box-shadow:0 0 0 3px rgba(77,90,160,0.45); } .ds-segment input:focus-visible { box-shadow:none; } .ds-vh { position:absolute; width:1px; height:1px; margin:-1px; padding:0; border:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap; } .ds-seg-msg { display:block; margin-top:6px; font-family:'Cairo',system-ui,sans-serif; font-size:16px; color:#8C8170; }"
+    },
+    {
+      "name": "Toggle",
+      "kind": "input",
+      "refersTo": "toggle",
+      "description": "One boolean as a 48px labelled row with a capsule track - the single sanctioned non-status use of the 999px radius. The knob travels on inset-inline-start, so it parks on the right (the RTL reading start) when off; the hint sits outside the label or it would be swallowed into the accessible name.",
+      "html": "<div class=\"ds-tog-group\" dir=\"rtl\"><label class=\"ds-toggle\"><span>افتح الدرج بعد الطباعة</span><span class=\"ds-track\" aria-hidden=\"true\"><span class=\"ds-knob\"></span></span><input type=\"checkbox\" class=\"ds-vh\" aria-describedby=\"ds-tog-m\" /></label><span id=\"ds-tog-m\" class=\"ds-tog-msg\">الدرج يفتح لوحده أول ما الإيصال يطلع</span></div>",
+      "css": ".ds-tog-group { display:flex; flex-direction:column; gap:6px; } .ds-toggle { display:flex; align-items:center; justify-content:space-between; gap:16px; min-height:48px; padding-inline:16px; border:1px solid #E4DAC6; border-radius:10px; background:#FCFAF4; font-family:'Cairo',system-ui,sans-serif; font-size:18px; font-weight:500; color:#463F35; cursor:pointer; transition:border-color 120ms cubic-bezier(0.2,0,0.2,1), background 120ms cubic-bezier(0.2,0,0.2,1); } .ds-toggle:hover { border-color:#D3C6AC; background:#F0F2F9; } .ds-toggle:has(input:focus-visible) { box-shadow:0 0 0 3px rgba(77,90,160,0.45); } .ds-toggle input:focus-visible { box-shadow:none; } .ds-track { position:relative; flex:none; width:46px; height:26px; border-radius:999px; background:#D3C6AC; transition:background 120ms cubic-bezier(0.2,0,0.2,1); } .ds-toggle:has(input:checked) .ds-track { background:#2C376B; } .ds-knob { position:absolute; top:3px; inset-inline-start:3px; width:20px; height:20px; border-radius:999px; background:#FFFFFF; box-shadow:0 1px 2px rgba(40,32,20,0.06); transition:inset-inline-start 120ms cubic-bezier(0.2,0,0.2,1); } .ds-toggle:has(input:checked) .ds-knob { inset-inline-start:23px; } .ds-vh { position:absolute; width:1px; height:1px; margin:-1px; padding:0; border:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap; } .ds-tog-msg { font-family:'Cairo',system-ui,sans-serif; font-size:16px; color:#8C8170; }"
+    },
+    {
+      "name": "Select",
+      "kind": "input",
+      "refersTo": "select",
+      "description": "A native <select> in the shared 48px field shell with appearance:none and a chevron in the trailing slot - the closed control matches every other field while the open list stays the OS dropdown the owner already knows. Option ink is named explicitly so the OS never paints a system colour on warm paper.",
+      "html": "<div class=\"ds-field-group\" dir=\"rtl\"><label class=\"ds-field-label\" for=\"ds-s1\">اختر الطابعة</label><div class=\"ds-field\"><select id=\"ds-s1\" class=\"ds-select\"><option value=\"\">مختارتش طابعة لسه</option><option>XP-80C</option></select><span class=\"ds-chevron\" aria-hidden=\"true\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m6 9 6 6 6-6\"/></svg></span></div><span class=\"ds-field-msg\">الطابعة اللي هتطلع عليها الإيصالات</span></div>",
+      "css": ".ds-select { appearance:none; flex:1; min-width:0; border:none; outline:none; background:transparent; font-family:'Cairo',system-ui,sans-serif; font-size:18px; font-weight:500; color:#221E18; cursor:pointer; text-overflow:ellipsis; } .ds-select option { color:#221E18; background:#FFFFFF; } .ds-field:has(select:focus-visible) { box-shadow:0 0 0 3px rgba(77,90,160,0.45); } .ds-field select:focus-visible { box-shadow:none; } .ds-chevron { display:inline-flex; flex:none; color:#8C8170; }"
     },
     {
       "name": "Search Input",
@@ -138,18 +337,70 @@
       "Calm, quick motion (120–260ms), no bounce, collapses to 0 under reduced-motion."
     ],
     "rules": [
-      { "name": "The Three Meanings Rule", "body": "Color is meaning, so the owner reads the screen without thinking. GREEN = money in / success. RED = money out / overdue (>30 days) / destructive. AMBER = non-blocking warning. If a color is not carrying one of these three meanings, it does not appear. No decorative accent, ever.", "section": "colors" },
-      { "name": "The One Ink Rule", "body": "There is exactly one brand accent — ink indigo. It anchors the sidebar, headers, and primary non-money actions only. Money confirmations are green; destructive actions are red. The current invoice row is a light indigo wash plus a 3px leading accent border — a highlight, never a heavy fill.", "section": "colors" },
-      { "name": "The Warm Paper Rule", "body": "The page is warm off-white (#F7F1E6); cards are white; borders and sunken fills are warm paper tones; text is warm ink. Cold blue-gray slate/zinc neutrals and any gray-on-gray pairing below AA are forbidden. This extends to what the browser paints for you: a placeholder left at the UA default renders a cold gray on a warm fill, so --text-placeholder is set explicitly.", "section": "colors" },
-      { "name": "The Money-Is-the-Hero Rule", "body": "The figure the owner came to see is the largest thing on screen. Every money/quantity figure uses .yomeya-num: IBM Plex Sans Arabic, tabular-nums lining-nums, direction: ltr + unicode-bidi: isolate, formatted 1,234.50 ج.م with the suffix after the number. Columns of money always align; digits never reshape inside RTL.", "section": "typography" },
-      { "name": "The 16px Floor Rule", "body": "UI text never drops below 16px (--text-sm); default body is 18px. 13px (--text-2xs) is reserved for badges and micro-labels, and 14px (--text-xs) for dense table meta — both are forbidden as body, and both are forbidden for anything the owner must read to recover from a mistake (a field's hint or error sits at 16px). The audience is 40–60 in uneven light — there is no 'elegant' small gray text here.", "section": "typography" },
-      { "name": "The Fixed-Frame Rule", "body": "The rail and the top bar are always present, always the same size, and never collapse, hide, or become a hamburger. The owner's spatial memory of where things are is worth more than any adaptive layout.", "section": "layout" },
-      { "name": "The Internal-Scroll Rule", "body": "The page body never scrolls — panes do. Any scrolling region is a flex/grid child with minHeight: 0 and its own overflowY: auto, so the top bar, the rail, the action bar, and the total panel stay fixed while a list moves under them. At the 1366px floor the body must never scroll horizontally.", "section": "layout" },
-      { "name": "The Paper-Lifted Rule", "body": "A card = white surface + hairline border + --shadow-sm/--shadow-md. Shadow color always tints toward ink, never black. Blur, glass, and transparency are banned as decoration.", "section": "elevation" },
-      { "name": "The Calm-Motion, Obvious-Focus Rule", "body": "Motion is 120–260ms (--duration-fast/base/slow) on --ease-standard, fades and small slides only — no bounce, no spring, no infinite loops, no shrink-scale; press is a 1px nudge down. All durations collapse to 0ms under prefers-reduced-motion. Because the product is keyboard-first, focus is always unmistakable: a 3px indigo ring, box-shadow based, never removed.", "section": "elevation" },
-      { "name": "The Ring-On-The-Control Rule", "body": "A focus ring belongs to the thing the owner perceives as the control, which is not always the element that takes focus. A composed field focuses a borderless inner input sitting inside a 48px shell, so the ring goes on the shell (.yomeya-field:has(input:focus-visible)) and the inner element's own ring is suppressed — otherwise it draws a halo around the text line, inside the control. The corollary is mechanical: the stylesheet owns a shell's box-shadow, because an inline value beats every rule and silently kills the ring.", "section": "elevation" },
-      { "name": "The Two-Corner Rule", "body": "Controls are 10px, containers are 14px. Those two values cover nearly the whole app; a third radius invented locally is drift, not design.", "section": "shapes" },
-      { "name": "The Pills-Are-Status-Only Rule", "body": "--radius-full (999px) belongs to status pills and avatars — things that report state or identity. A button, card, input, or container is never pill-shaped, however small it is.", "section": "shapes" }
+      {
+        "name": "The Three Meanings Rule",
+        "body": "Color is meaning, so the owner reads the screen without thinking. GREEN = money in / success. RED = money out / overdue (>30 days) / destructive. AMBER = non-blocking warning. If a color is not carrying one of these three meanings, it does not appear. No decorative accent, ever.",
+        "section": "colors"
+      },
+      {
+        "name": "The One Ink Rule",
+        "body": "There is exactly one brand accent — ink indigo. It anchors the sidebar, headers, and primary non-money actions only. Money confirmations are green; destructive actions are red. The current invoice row is a light indigo wash plus a 3px leading accent border — a highlight, never a heavy fill.",
+        "section": "colors"
+      },
+      {
+        "name": "The Warm Paper Rule",
+        "body": "The page is warm off-white (#F7F1E6); cards are white; borders and sunken fills are warm paper tones; text is warm ink. Cold blue-gray slate/zinc neutrals and any gray-on-gray pairing below AA are forbidden. This extends to what the browser paints for you: a placeholder left at the UA default renders a cold gray on a warm fill, so --text-placeholder is set explicitly.",
+        "section": "colors"
+      },
+      {
+        "name": "The Money-Is-the-Hero Rule",
+        "body": "The figure the owner came to see is the largest thing on screen. Every money/quantity figure uses .yomeya-num: IBM Plex Sans Arabic, tabular-nums lining-nums, direction: ltr + unicode-bidi: isolate, formatted 1,234.50 ج.م with the suffix after the number. Columns of money always align; digits never reshape inside RTL.",
+        "section": "typography"
+      },
+      {
+        "name": "The 16px Floor Rule",
+        "body": "UI text never drops below 16px (--text-sm); default body is 18px. 13px (--text-2xs) is reserved for badges and micro-labels, and 14px (--text-xs) for dense table meta — both are forbidden as body, and both are forbidden for anything the owner must read to recover from a mistake (a field's hint or error sits at 16px). The audience is 40–60 in uneven light — there is no 'elegant' small gray text here.",
+        "section": "typography"
+      },
+      {
+        "name": "The Fixed-Frame Rule",
+        "body": "The rail and the top bar are always present, always the same size, and never collapse, hide, or become a hamburger. The owner's spatial memory of where things are is worth more than any adaptive layout.",
+        "section": "layout"
+      },
+      {
+        "name": "The Internal-Scroll Rule",
+        "body": "The page body never scrolls — panes do. Any scrolling region is a flex/grid child with minHeight: 0 and its own overflowY: auto, so the top bar, the rail, the action bar, and the total panel stay fixed while a list moves under them. At the 1366px floor the body must never scroll horizontally.",
+        "section": "layout"
+      },
+      {
+        "name": "The Paper-Lifted Rule",
+        "body": "A card = white surface + hairline border + --shadow-sm/--shadow-md. Shadow color always tints toward ink, never black. Blur, glass, and transparency are banned as decoration.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Calm-Motion, Obvious-Focus Rule",
+        "body": "Motion is 120–260ms (--duration-fast/base/slow) on --ease-standard, fades and small slides only — no bounce, no spring, no infinite loops, no shrink-scale; press is a 1px nudge down. All durations collapse to 0ms under prefers-reduced-motion. Because the product is keyboard-first, focus is always unmistakable: a 3px indigo ring, box-shadow based, never removed.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Ring-On-The-Control Rule",
+        "body": "A focus ring belongs to the thing the owner perceives as the control, which is not always the element that takes focus. A composed field focuses a borderless inner input sitting inside a 48px shell, so the ring goes on the shell (.yomeya-field:has(input:focus-visible)) and the inner element's own ring is suppressed — otherwise it draws a halo around the text line, inside the control. The corollary is mechanical: the stylesheet owns a shell's box-shadow, because an inline value beats every rule and silently kills the ring. The same holds wherever a native control is expressed through a styled label: the ring goes on .yomeya-segment / .yomeya-toggle, because on the 1px clipped input it would be invisible.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Two-Corner Rule",
+        "body": "Controls are 10px, containers are 14px. Those two values cover nearly the whole app; a third radius invented locally is drift, not design.",
+        "section": "shapes"
+      },
+      {
+        "name": "The Pills-Are-Status-Only Rule",
+        "body": "--radius-full (999px) belongs to status pills and avatars — things that report state or identity. A button, card, input, or container is never pill-shaped, however small it is. The one exception is the Toggle's track and knob: a capsule is the switch's universal form, and a switch reports state - which is what this radius has always meant.",
+        "section": "shapes"
+      },
+      {
+        "name": "The Choice-Controls-Are-Components Rule",
+        "body": "A raw radio, checkbox, or <select> in a screen paints cold Chromium chrome at the UA's ~13px on warm paper, at a target far under the 48px floor. SegmentedChoice / Toggle / Select keep the native semantics - group name, arrow keys, checked state, the OS dropdown - and replace only the surface. A source guard bans the native three outside components/forms."
+      }
     ],
     "dos": [
       "Do make the figure the owner came for the biggest thing on screen — running invoice total at 56px, day-close counted figure at 72px.",
@@ -177,7 +428,8 @@
       "Don't use bounce, spring, parallax, or infinite-loop animation; motion is 120–260ms fades/small slides only, standard ease, collapsing to 0ms under prefers-reduced-motion; press is a 1px nudge down, never a shrink-scale.",
       "Don't make containers pill-shaped: --radius-full (999px) is for status pills and avatars only; cards/controls use 10px or 14px.",
       "Don't use emoji anywhere except the ✅/↻/⚠️ in the backup status pill; never in buttons, titles, or marketing copy.",
-      "Don't use any font-family other than Cairo (UI) or IBM Plex Sans Arabic (numbers/data), and never go below the 16px UI floor (13px is badge/micro-label only, 14px table meta only)."
+      "Don't use any font-family other than Cairo (UI) or IBM Plex Sans Arabic (numbers/data), and never go below the 16px UI floor (13px is badge/micro-label only, 14px table meta only).",
+      "Don't put a raw radio, checkbox, or <select> in a screen - reach for SegmentedChoice / Toggle / Select, which keep the native semantics and drop the cold sub-floor chrome."
     ]
   }
 }
