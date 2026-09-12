@@ -14,7 +14,7 @@ Deliberately **not** in this build:
 | Not included | Consequence for the tester |
 | --- | --- |
 | Google Drive backup | Copies are local + USB only. The cloud row is not shown at all. |
-| Update feed | None is published, so «تحقق من التحديثات» in settings reports an error. That is expected. You ship new versions by hand (below). |
+| Update feed | None is published, so the app never polls and never offers an update. Settings reads «البرنامج محدّث», which is the calm state, not an error. You ship new versions by hand (below). |
 | Code signing | Windows SmartScreen warns on install. See *Installing*, below. |
 
 ## Building the installer
