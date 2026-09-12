@@ -266,7 +266,7 @@ wiring site (Plan 4's updater rollback adapts the same engine — never forks it
 
 | Procedure | Input (zod) | Output | Errors |
 | --- | --- | --- | --- |
-| `status()` `*` | — | `{ lastOk: number\|null; pillStatus: 'ok'\|'syncing'\|'stale'; lastTime: string\|null; pending: number }` | — |
+| `status()` `*` | — | `{ lastOk: number\|null; pillStatus: 'ok'\|'stale'; lastTime: string\|null }` | — |
 | `snapshotNow()` `*` | — | `{ local: string; usb: string\|null }` | — |
 | `listSnapshots()` `*` | — | `{ path: string; manifest: BackupManifest }[]` | — |
 | `restore({path,confirm?})` `*` | `{ path: string; confirm?: boolean }` | `{ previewed: BackupManifest }` (no `confirm`) \| `{ restored: true }` (`confirm: true` → closes the live handle, destructive swap) | `backup.restorePathInvalid` (path must resolve INSIDE the managed backup root), `backup.snapshotMissing`, `backup.manifestMissing` |

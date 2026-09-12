@@ -5,7 +5,7 @@ import { it, expect, vi, beforeEach } from 'vitest'
 // Restore overwrites the live book, so it is the one settings action kept off the benign row and put
 // behind a deliberate pick. With nothing to restore it must be unreachable, not merely quiet.
 
-const statusData = vi.hoisted(() => ({ data: { pillStatus: 'ok', lastTime: '10:42م', pending: 0 } as unknown, refetch: vi.fn() }))
+const statusData = vi.hoisted(() => ({ data: { pillStatus: 'ok', lastTime: '10:42م' } as unknown, refetch: vi.fn() }))
 const listData = vi.hoisted(() => ({ data: [] as unknown[], refetch: vi.fn() }))
 const snapshotMutate = vi.hoisted(() => vi.fn())
 const drillMutate = vi.hoisted(() => vi.fn())
@@ -35,7 +35,7 @@ function button(name: string): HTMLButtonElement {
 }
 
 beforeEach(() => {
-  statusData.data = { pillStatus: 'ok', lastTime: '10:42م', pending: 0 }
+  statusData.data = { pillStatus: 'ok', lastTime: '10:42م' }
   listData.data = []
   snapshotMutate.mockClear()
   drillMutate.mockClear()
@@ -64,25 +64,24 @@ it('states the cost of restoring next to the action', () => {
   expect(screen.getByText(t('backup.restoreCaution'))).toBeTruthy()
 })
 
-it('lists all three destinations with the last local copy time', () => {
+it('lists both destinations with the last local copy time', () => {
   render(<BackupPanel />)
   expect(screen.getByText(t('backup.destLocal'))).toBeTruthy()
   expect(screen.getByText(t('backup.destUsb'))).toBeTruthy()
-  expect(screen.getByText(t('backup.destDrive'))).toBeTruthy()
   expect(screen.getByText('10:42م')).toBeTruthy()
 })
 
-it('says so plainly when no copy has been taken yet', () => {
-  statusData.data = { pillStatus: 'stale', lastTime: null, pending: 0 }
+it('names no destination the app cannot actually write to', () => {
+  // The cloud row promised an off-device copy that never happens without credentials the shop does
+  // not have. A destination the owner can rely on is the only kind worth listing.
   render(<BackupPanel />)
-  expect(screen.getByText(t('backup.noBackupYet'))).toBeTruthy()
+  expect(screen.queryByText(/Google Drive/)).toBeNull()
 })
 
-it('flags pending Drive uploads in amber, never as an error', () => {
-  statusData.data = { pillStatus: 'syncing', lastTime: '10:42م', pending: 3 }
+it('says so plainly when no copy has been taken yet', () => {
+  statusData.data = { pillStatus: 'stale', lastTime: null }
   render(<BackupPanel />)
-  expect(screen.getByText('3')).toBeTruthy()
-  expect(screen.queryByRole('alert')).toBeNull()
+  expect(screen.getByText(t('backup.noBackupYet'))).toBeTruthy()
 })
 
 it('takes a copy on demand', () => {

@@ -6,7 +6,6 @@ import { router, protectedProcedure } from '../../trpc/trpc'
 import { appError } from '../../trpc/errors'
 import { readManifest, restoreSnapshot, type BackupManifest } from './snapshot'
 import { fanOut, detectUsb as defaultDetectUsb } from './destinations'
-import { backupQueue } from '../../db/schema'
 import { now, formatDateTime } from '../../lib/time'
 
 let CONFIG: { root: string; livePath: string; detectUsb: () => Promise<string | null> } = {
@@ -43,17 +42,14 @@ function listLocal(): { path: string; manifest: BackupManifest }[] {
 }
 
 export const backupRouter = router({
-  status: protectedProcedure.query(({ ctx }) => {
+  status: protectedProcedure.query(() => {
     const snaps = listLocal()
     const last = snaps[0]?.manifest.createdAt ?? null
-    // Count pending Drive uploads that pre-date the latest local snapshot — these are
-    // uploads from prior backup cycles that haven't synced yet (network was offline).
-    // A pending row created together with the latest snapshot is not "behind" yet.
-    const pending = ctx.db.select().from(backupQueue).all()
-      .filter((q: any) => q.status === 'pending' && (last === null || q.createdAt < last)).length
-    let pillStatus: 'ok' | 'syncing' | 'stale' = 'stale'
-    if (last && now() - last < 26 * 3600 * 1000) pillStatus = pending > 0 ? 'syncing' : 'ok'
-    return { lastOk: last, pillStatus, lastTime: last ? formatDateTime(last) : null, pending }
+    // Both destinations are local, so a copy is either recent enough to be calm or old enough to
+    // nudge — there is no in-flight state to report while no off-device upload is offered.
+    const fresh = last !== null && now() - last < 26 * 3600 * 1000
+    const pillStatus: 'ok' | 'stale' = fresh ? 'ok' : 'stale'
+    return { lastOk: last, pillStatus, lastTime: last ? formatDateTime(last) : null }
   }),
 
   snapshotNow: protectedProcedure.mutation(async ({ ctx }) => {

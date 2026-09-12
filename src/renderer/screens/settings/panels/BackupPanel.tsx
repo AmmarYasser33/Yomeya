@@ -6,17 +6,15 @@ import { registerSettingsPanel } from '../../../app/settings/registry'
 import { SettingsCard } from '../../../app/settings/SettingsCard'
 import { RestoreModal } from './RestoreModal'
 
-type PillStatus = 'ok' | 'syncing' | 'stale'
+type PillStatus = 'ok' | 'stale'
 
 const PILL_STYLE: Record<PillStatus, { bg: string; fg: string; border: string }> = {
   ok: { bg: 'var(--money-in-wash)', fg: 'var(--money-in)', border: 'var(--money-in-border)' },
-  syncing: { bg: 'var(--warn-wash)', fg: 'var(--warn)', border: 'var(--warn-border)' },
   stale: { bg: 'var(--money-out-wash)', fg: 'var(--money-out)', border: 'var(--money-out-border)' },
 }
 
 const PILL_LABEL: Record<PillStatus, string> = {
   ok: t('backup.status.ok'),
-  syncing: t('backup.status.syncing'),
   stale: t('backup.status.stale'),
 }
 
@@ -110,17 +108,7 @@ export function BackupPanel(): React.JSX.Element {
     <SettingsCard title={t('backup.title')} aside={st && <StatusPill status={st.pillStatus} />}>
       <div>
         <DestinationRow name={t('backup.destLocal')} detail={t('backup.destLocalDetail')} state={lastLocal} />
-        <DestinationRow name={t('backup.destUsb')} detail={t('backup.destUsbDetail')} />
-        <DestinationRow
-          name={t('backup.destDrive')}
-          detail={t('backup.destDriveDetail')}
-          last
-          state={st && st.pending > 0 && (
-            <span style={{ fontFamily: 'var(--font-ui)', fontSize: 'var(--text-sm)', color: 'var(--warn)' }}>
-              {t('backup.pendingUploads')}: <span className="yomeya-num">{st.pending}</span>
-            </span>
-          )}
-        />
+        <DestinationRow name={t('backup.destUsb')} detail={t('backup.destUsbDetail')} last />
       </div>
 
       <div style={{ display: 'flex', gap: 'var(--space-3)', flexWrap: 'wrap', alignItems: 'center' }}>

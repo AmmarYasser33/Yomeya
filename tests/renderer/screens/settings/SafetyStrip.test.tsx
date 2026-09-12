@@ -4,7 +4,7 @@ import { it, expect, vi, beforeEach } from 'vitest'
 
 // The strip answers the screen's one question — «بياناتي في أمان؟» — before the owner clicks anything.
 
-const backupData = vi.hoisted(() => ({ data: { pillStatus: 'ok', lastTime: '10:42م', pending: 0 } as unknown }))
+const backupData = vi.hoisted(() => ({ data: { pillStatus: 'ok', lastTime: '10:42م' } as unknown }))
 const licenseData = vi.hoisted(() => ({ data: { activated: true, mode: 'active' } as unknown }))
 const trialData = vi.hoisted(() => ({ data: { daysLeft: 14 } as unknown }))
 const updaterData = vi.hoisted(() => ({ data: { state: 'idle' } as unknown }))
@@ -24,7 +24,7 @@ import { SafetyStrip } from '../../../../src/renderer/screens/settings/SafetyStr
 import { t } from '../../../../src/renderer/i18n'
 
 beforeEach(() => {
-  backupData.data = { pillStatus: 'ok', lastTime: '10:42م', pending: 0 }
+  backupData.data = { pillStatus: 'ok', lastTime: '10:42م' }
   licenseData.data = { activated: true, mode: 'active' }
   trialData.data = { daysLeft: 14 }
   updaterData.data = { state: 'idle' }

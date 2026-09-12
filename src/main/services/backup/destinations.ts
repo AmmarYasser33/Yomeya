@@ -3,10 +3,8 @@ import { copyFileSync, mkdirSync, readdirSync, rmSync, statSync, existsSync } fr
 import { join, basename } from 'path'
 import { execSync } from 'child_process'
 import { takeSnapshot } from './snapshot'
-import { backupQueue } from '../../db/schema'
-import { now } from '../../lib/time'
 
-export interface FanOutResult { local: string; usb: string | null; queuedDriveId: number }
+export interface FanOutResult { local: string; usb: string | null }
 
 export function enforceRetention(dir: string, keep: number): void {
   if (!existsSync(dir)) return
@@ -34,12 +32,7 @@ export function fanOut(db: any, opts: { localDir: string; usbDir?: string; snaps
     enforceRetention(opts.usbDir, 30)
     usb = usbPath
   }
-
-  const row = db.insert(backupQueue).values({
-    snapshotPath: localPath, dest: 'drive', status: 'pending', attempts: 0, createdAt: now(),
-  }).returning({ id: backupQueue.id }).get()
-
-  return { local: localPath, usb, queuedDriveId: row.id }
+  return { local: localPath, usb }
 }
 
 export async function detectUsb(run?: () => string): Promise<string | null> {

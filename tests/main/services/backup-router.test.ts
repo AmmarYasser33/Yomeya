@@ -7,6 +7,7 @@ import { openDb, runMigrations } from '../../../src/main/db/client'
 import { seed } from '../../../src/main/db/seed'
 import { createCaller } from '../../../src/main/trpc/router'
 import * as backup from '../../../src/main/services/backup'
+import { backupQueue } from '../../../src/main/db/schema'
 
 let dir: string
 let db: ReturnType<typeof openDb>
@@ -81,4 +82,17 @@ it('restore rejects a managed snapshot whose manifest is missing (clean error, n
   await expect(caller.backup.restore({ path: orphan, confirm: true })).rejects.toThrow()
   expect((db as any).$client.open).toBe(true)
   expect(existsSync(join(dir, 'live.db.pre-restore.bak'))).toBe(false)
+})
+
+it('an upload row left by an older build never turns the pill amber', async () => {
+  // Before the cloud destination was hidden, every snapshot enqueued an upload row that nothing ever
+  // drained, and status() counted any row older than the newest snapshot as "behind" — so from the
+  // second backup onward the shop-wide pill sat on its amber uploading state permanently.
+  db.insert(backupQueue).values({
+    snapshotPath: join(dir, 'local', 'stale.db'), dest: 'drive', status: 'pending', attempts: 0, createdAt: 1_000,
+  }).run()
+  await caller.backup.snapshotNow()
+  const st = await caller.backup.status()
+  expect(st.pillStatus).toBe('ok')
+  expect('pending' in st).toBe(false)
 })

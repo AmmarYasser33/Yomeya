@@ -19,13 +19,15 @@ afterEach(() => {
   rmSync(dir, { recursive: true, force: true })
 })
 
-it('fans out to local + USB and queues a drive row', () => {
+it('fans out to local + USB and queues nothing', () => {
   const localDir = join(dir, 'local'); const usbDir = join(dir, 'usb')
   const res = fanOut(db, { localDir, usbDir, snapshotName: 'snap.db' })
   expect(existsSync(res.local)).toBe(true)
   expect(res.usb && existsSync(res.usb)).toBe(true)
-  expect(db.select().from(backupQueue).all()).toHaveLength(1)
-  expect(res.queuedDriveId).toBeGreaterThan(0)
+  // The cloud destination is not offered, so a snapshot must not leave an upload row behind — an
+  // un-drained queue is what pinned the backup pill to its amber uploading state forever.
+  expect(db.select().from(backupQueue).all()).toHaveLength(0)
+  expect('queuedDriveId' in res).toBe(false)
 })
 
 it('enforces retention by deleting the oldest pairs', () => {

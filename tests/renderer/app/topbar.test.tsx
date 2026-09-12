@@ -4,7 +4,7 @@ import { it, expect, vi, beforeEach } from 'vitest'
 
 const hooks = vi.hoisted(() => ({
   drawer: vi.fn((_input?: unknown, _opts?: { enabled?: boolean }) => ({ data: { piastres: 123450 } })),
-  backup: vi.fn((_input?: unknown, _opts?: { enabled?: boolean }) => ({ data: { pillStatus: 'syncing', lastTime: '٣ مساءً', lastOk: 1, pending: 1 } })),
+  backup: vi.fn((_input?: unknown, _opts?: { enabled?: boolean }) => ({ data: { pillStatus: 'stale', lastTime: '٣ مساءً', lastOk: 1 } })),
 }))
 
 vi.mock('../../../src/renderer/lib/trpc', () => ({
@@ -28,8 +28,9 @@ it('shows the live drawer balance and the real backup status when the books are 
   render(<TopBar />)
   // 123450 piastres -> 1,234.50
   expect(screen.getByText('1,234.50')).toBeTruthy()
-  // backup pill reflects the fetched status, not a hardcoded "ok"
-  expect(screen.getByText('بيتحفظ:')).toBeTruthy()
+  // The pill must render the FETCHED status. 'stale' is the one value that cannot come from the
+  // component's own `?? 'ok'` fallback, so seeing it proves the query drives the pill.
+  expect(screen.getByText('محتاج نسخة:')).toBeTruthy()
 })
 
 it('disables the protected queries and hides the books figures while the books are locked', () => {
