@@ -56,7 +56,7 @@ export const dict = {
       security: "الأمان",
       securitySub: "الرقم السري بيحمي دفترك",
       backup: "النسخ الاحتياطي",
-      backupSub: "نسخة من دفترك في 3 أماكن",
+      backupSub: "نسخة على الجهاز وعلى الفلاشة",
       printer: "الطابعة",
       printerSub: "مقاس الإيصال والدرج",
       program: "البرنامج",

@@ -14,7 +14,7 @@ Deliberately **not** in this build:
 | Not included | Consequence for the tester |
 | --- | --- |
 | Google Drive backup | Copies are local + USB only. The cloud row is not shown at all. |
-| Update feed | The app never finds an update. You ship new versions by hand (below). |
+| Update feed | None is published, so «تحقق من التحديثات» in settings reports an error. That is expected. You ship new versions by hand (below). |
 | Code signing | Windows SmartScreen warns on install. See *Installing*, below. |
 
 ## Building the installer
@@ -85,14 +85,28 @@ issued — it mints a *different* pair, and licences signed with the old key sto
    (One line — deliberately not wrapped, so it pastes into PowerShell, Command Prompt or Git Bash
    unchanged.)
 
-   It prints one line of JSON. **Do not use `npm run license:sign ... > licence.json`** — npm prefixes
-   its own banner to the file, the JSON no longer parses, and the tester sees «ملف الرخصة تالف» with
-   nothing to explain it. Copy the printed line into a file yourself, or redirect the `node` command.
-3. The tester returns to **الإعدادات ← البرنامج ← الترخيص**, taps **«استورد ملف»** and picks the file
-   (or pastes the line into the licence field), then taps **«فعّل»**. Selling resumes immediately.
+   It prints one line of JSON. Two ways to capture it go wrong, and both end with the tester being
+   told «ملف الرخصة تالف» and no way to work out why:
 
-A licence is bound to one device. If a tester changes machines they use **«نقل الترخيص لجهاز جديد»**
-to release it, then send you the new device's fingerprint.
+   - **`npm run license:sign ... > licence.json`** — npm prefixes its own banner, so the file is no
+     longer JSON. Always call `node` directly, as above.
+   - **`> licence.json` in PowerShell** — PowerShell writes UTF-16, and the app reads the file as
+     UTF-8. In PowerShell use `| Out-File -Encoding ascii licence.json` instead. A plain `>` is fine
+     in Command Prompt and Git Bash.
+
+   Safest of all: select the printed line and paste it straight into the WhatsApp reply. The tester
+   can paste it into the licence field without a file at all.
+3. The tester returns to **الإعدادات ← البرنامج ← الترخيص** and taps **«نقل الترخيص لجهاز جديد»**.
+   **This step is not optional and the label is misleading** — it reads "transfer the licence to a new
+   device", but it is the only thing that reveals the licence field, **«استورد ملف»** and **«فعّل»**.
+   Nothing on the panel is labelled "enter a licence". Warn the tester, or they will not find it.
+   They then pick the file (or paste the line), tap **«فعّل»**, and selling resumes immediately.
+
+A licence is bound to one device: it carries that machine's fingerprint, and the app refuses it
+anywhere else with «الرخصة مربوطة بجهاز تاني». If a tester changes machines, send you the new
+device's fingerprint and mint a second licence. **«نقل الترخيص لجهاز جديد» does not release or
+revoke anything** — the old machine keeps working until you stop honouring it. There is no
+deactivation in this release.
 
 Use `--expires <unix-ms>` instead of `never` for a time-limited licence. Note the app has no UI for a
 licence expiry date: an expired licence reads as an ended trial, so prefer `never` for real customers.

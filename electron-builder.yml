@@ -16,6 +16,11 @@ files:
   - '!tests'
   - '!docs'
   - '!scripts'
+  - '!e2e'
+  # The list above is negation-only, so anything not named here ships. Without these the installer
+  # carried the whole working tree to shop owners: internal notes, agent ledgers and tooling config.
+  - '!{.claude,.agents,.superpowers,.impeccable,.playwright-mcp,.vscode}'
+  - '!{CLAUDE.md,skills-lock.json,.oxlintrc.json,vitest.config.ts,drizzle.config.ts}'
 
 win:
   executableName: Yomeya
@@ -31,6 +36,11 @@ win:
 # plain files until the toolchain packages asar for Electron 42. When re-enabling asar, also restore
 # the native-binary unpack:  asarUnpack: ['**/node_modules/better-sqlite3/**']
 asar: false
+
+# No update feed ships in this release. Without this key electron-builder INFERS a GitHub provider
+# from the git remote and writes an app-update.yml, so the installed app would quietly poll the
+# source repository every six hours and could pull a release meant for no one.
+publish: null
 
 # electron-builder must not re-run @electron/rebuild at pack time (no C++ toolchain here); the native
 # better-sqlite3 binary is already Electron-ABI via scripts/rebuild-native.mjs.
