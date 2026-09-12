@@ -52,3 +52,9 @@ it('maps a bare drive letter to a root path', async () => {
   // Get-Volume's DriveLetter yields just "E" — it must become "E:\\"
   expect(await detectUsb(() => 'E')).toBe('E:\\')
 })
+
+it('treats an unprobeable USB port as no stick, so the local copy still happens', async () => {
+  // The probe shells out. A machine without PowerShell on PATH must still get its local copy.
+  expect(await detectUsb(() => { throw new Error('powershell missing') })).toBeNull()
+  expect(await detectUsb(() => Promise.reject(new Error('probe timed out')))).toBeNull()
+})

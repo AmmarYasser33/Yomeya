@@ -19,6 +19,8 @@ import { PENDING_UPDATE_SNAPSHOT_KEY } from './services/updater'
 import { __setOnboardingDeps } from './routers/onboarding'
 import { __setSystemDeps } from './routers/system'
 import { takeSnapshot, restoreSnapshot } from './services/backup/snapshot'
+import { __setBackupConfig, backupNow } from './services/backup'
+import { __setCloseBackup } from './routers/close'
 import { upsertAppMeta } from './db/client'
 
 const log = createLogger('app')
@@ -50,6 +52,13 @@ app.whenReady().then(async () => {
   }
 
   const userData = app.getPath('userData')
+
+  // ---- Backup ----
+  // The engine's defaults only happened to match this machine's layout; point it at the real
+  // user-data folder so a packaged install and a --user-data-dir run each keep their own copies.
+  // Wiring the close ritual here is what turns backup from a button into something that happens.
+  __setBackupConfig({ root: join(userData, 'backups'), livePath: dbPath })
+  __setCloseBackup(backupNow)
 
   // ---- License ----
   const fingerprint = deriveFingerprint({

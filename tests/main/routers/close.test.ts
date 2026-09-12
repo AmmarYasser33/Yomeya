@@ -1,18 +1,34 @@
 // tests/main/routers/close.test.ts
-import { it, expect, beforeEach, vi } from 'vitest'
+import { it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { mkdtempSync, rmSync, existsSync, readdirSync } from 'fs'
+import { tmpdir } from 'os'
+import { join } from 'path'
 import { openDb, runMigrations } from '../../../src/main/db/client'
 import { seed } from '../../../src/main/db/seed'
 import { createCaller } from '../../../src/main/trpc/router'
 import { cashMovements, appMeta, invoices, invoiceLines, items } from '../../../src/main/db/schema'
-import { sessionSummary } from '../../../src/main/routers/close'
+import { sessionSummary, __setCloseBackup } from '../../../src/main/routers/close'
+import * as backup from '../../../src/main/services/backup'
 import { isNotNull, eq } from 'drizzle-orm'
 
 let db: ReturnType<typeof openDb>
 let caller: ReturnType<typeof createCaller>
+let tmp: string
 beforeEach(async () => {
+  // Point the backup engine at a throwaway root: a close that takes a real copy must never write
+  // into the developer's own backup folder.
+  tmp = mkdtempSync(join(tmpdir(), 'yomeya-close-'))
+  backup.__setBackupConfig({ root: tmp, livePath: join(tmp, 'live.db'), detectUsb: async () => null })
   db = openDb(':memory:'); runMigrations(db); seed(db); caller = createCaller({ db, token: null })
   await caller.cash.deposit({ amount: 50000 })
 })
+afterEach(() => {
+  __setCloseBackup(null)
+  try { rmSync(tmp, { recursive: true, force: true }) } catch { /* the snapshot handle may linger on Windows */ }
+})
+
+const localSnapshots = (): string[] =>
+  existsSync(join(tmp, 'local')) ? readdirSync(join(tmp, 'local')).filter((f) => f.endsWith('.db')) : []
 
 it('computes the expected drawer for an open day', async () => {
   const exp = await caller.close.getExpected()
@@ -121,4 +137,34 @@ it('two closes the same day: the 2nd session excludes the between-closes sale th
   } finally {
     vi.useRealTimers()
   }
+})
+
+// --- the close ritual takes the copy -----------------------------------------------------------
+// Backups were a button nobody presses, so the one moment the owner is guaranteed to be at the
+// machine and done for the session is the moment to take the copy.
+
+it('the close takes a local copy and reports when it was taken', async () => {
+  __setCloseBackup(backup.backupNow)
+  const res = await caller.close.closeDay({ counted: 50000 })
+  expect(res.backup.ok).toBe(true)
+  expect(res.backup.at).toBe(res.dayClose.createdAt)
+  expect(localSnapshots()).toHaveLength(1)
+  expect((await caller.backup.status()).pillStatus).toBe('ok')
+})
+
+it('a backup that fails never costs the owner the close', async () => {
+  // The money is already committed when the copy is attempted. A full disk or a yanked USB stick
+  // must cost the owner a copy, never the day's books.
+  __setCloseBackup(async () => { throw new Error('disk full') })
+  const res = await caller.close.closeDay({ counted: 50000, note: 'مطابق' })
+  expect(res.dayClose.counted).toBe(50000)
+  expect((await caller.close.lastClose())!.counted).toBe(50000)
+  expect(res.backup.ok).toBe(false)
+  expect(res.backup.at).toBeNull()
+})
+
+it('closes cleanly when no backup is wired', async () => {
+  const res = await caller.close.closeDay({ counted: 50000 })
+  expect(res.backup).toEqual({ ok: false, at: null })
+  expect(localSnapshots()).toHaveLength(0)
 })

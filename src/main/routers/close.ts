@@ -6,6 +6,10 @@ import { cashMovements, dayCloses, appMeta, invoices, invoiceLines } from '../db
 import { signedAmount, expected as expectedFn, closeDiff, drawerBalance } from '../lib/cash-core'
 import { assertWritable } from '../services/license'
 import { now, businessDate } from '../lib/time'
+import { createLogger } from '../lib/logger'
+import type { Ctx } from '../trpc/context'
+
+const log = createLogger('close')
 
 export interface DayClose {
   id: number; businessDate: string; opening: number; expected: number
@@ -15,6 +19,14 @@ export interface DayClose {
 export interface SessionSummary {
   sales: number; invoiceCount: number; grossProfit: number; newCredit: number; expenses: number
 }
+
+export interface CloseBackupResult { ok: boolean; at: number | null }
+
+// A backup nobody presses is not a backup. The close is the one moment the owner is reliably at the
+// machine and finished for the session, so it is where the copy gets taken. Wired once at boot and
+// left unwired everywhere else, so a close outside the running app writes no files.
+let CLOSE_BACKUP: ((db: Ctx['db']) => Promise<unknown>) | null = null
+export function __setCloseBackup(fn: ((db: Ctx['db']) => Promise<unknown>) | null): void { CLOSE_BACKUP = fn }
 
 const BRANCH = 1 // single-branch in Phase 1; close math is scoped to this branch
 
@@ -73,7 +85,7 @@ export const closeRouter = router({
   }),
 
   closeDay: protectedProcedure.input(z.object({ counted: z.number().int().nonnegative(), note: z.string().optional() }))
-    .mutation(({ ctx, input }): { dayClose: DayClose; summary: SessionSummary } => {
+    .mutation(async ({ ctx, input }): Promise<{ dayClose: DayClose; summary: SessionSummary; backup: CloseBackupResult }> => {
       assertWritable(ctx.db)
       const ts = now()
       const { id, summary } = ctx.db.transaction((tx: any) => {
@@ -109,9 +121,23 @@ export const closeRouter = router({
         return { id: close.id, summary }
       })
       const r = ctx.db.select().from(dayCloses).where(eq(dayCloses.id, id)).get()!
+
+      // The money is already committed. A copy that fails is worth a log line and a quiet pill —
+      // never the owner's close.
+      let backup: CloseBackupResult = { ok: false, at: null }
+      if (CLOSE_BACKUP) {
+        try {
+          await CLOSE_BACKUP(ctx.db)
+          backup = { ok: true, at: ts }
+        } catch (e) {
+          log.error('post-close backup failed', e)
+        }
+      }
+
       return {
         dayClose: { id: r.id, businessDate: r.businessDate, opening: r.opening, expected: r.expected, counted: r.counted, diff: r.diff, note: r.note, createdAt: r.createdAt },
         summary,
+        backup,
       }
     }),
 })

@@ -211,7 +211,7 @@ Owner: Plan 1.
 | Procedure | Input (zod) | Output | Errors |
 | --- | --- | --- | --- |
 | `getExpected()` `*` | — | `{ opening: number; expected: number; breakdown: { in: number; out: number } }` | — |
-| `closeDay({counted,note?})` `*` | `{ counted: number≥0; note?: string }` | `{ dayClose: DayClose }` (a non-zero diff writes a `close_adjustment` movement; note required when present; a repeat close the same calendar day is allowed and opens at the prior counted — sessions, not one-per-day) | — |
+| `closeDay({counted,note?})` `*` | `{ counted: number≥0; note?: string }` | `{ dayClose: DayClose; summary: SessionSummary; backup: { ok: boolean; at: number\|null } }` (the close also takes a backup to every local destination — a failed copy is reported in `backup`, never raised; a non-zero diff writes a `close_adjustment` movement; note required when present; a repeat close the same calendar day is allowed and opens at the prior counted — sessions, not one-per-day) | — |
 | `lastClose()` `*` | — | `DayClose \| null` | — |
 
 ```ts

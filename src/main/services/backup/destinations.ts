@@ -1,7 +1,7 @@
 // src/main/services/backup/destinations.ts
 import { copyFileSync, mkdirSync, readdirSync, rmSync, statSync, existsSync } from 'fs'
 import { join, basename } from 'path'
-import { execSync } from 'child_process'
+import { execFile } from 'child_process'
 import { takeSnapshot } from './snapshot'
 
 export interface FanOutResult { local: string; usb: string | null }
@@ -35,10 +35,20 @@ export function fanOut(db: any, opts: { localDir: string; usbDir?: string; snaps
   return { local: localPath, usb }
 }
 
-export async function detectUsb(run?: () => string): Promise<string | null> {
-  const runner = run ?? (() =>
-    execSync('powershell -NoProfile -Command "(Get-Volume | Where-Object DriveType -eq Removable | Select-Object -First 1).DriveLetter"').toString())
-  const out = runner().trim()
+// The default probe starts a PowerShell process. Behind a button that cost was invisible; the close
+// ritual runs it every session, so it must not block Main while the owner waits on the close.
+export async function detectUsb(run?: () => string | Promise<string>): Promise<string | null> {
+  const runner = run ?? (() => new Promise<string>((resolve, reject) => {
+    execFile(
+      'powershell',
+      ['-NoProfile', '-Command', '(Get-Volume | Where-Object DriveType -eq Removable | Select-Object -First 1).DriveLetter'],
+      (err, stdout) => (err ? reject(err) : resolve(stdout)),
+    )
+  }))
+  // A stick that cannot be probed is treated as absent. The probe is a convenience; letting it throw
+  // would cost the owner the local copy too, which is the one that always has to happen.
+  let out: string
+  try { out = (await runner()).trim() } catch { return null }
   if (!out) return null
   const m = out.match(/^([A-Za-z])/)
   return m ? `${m[1]}:\\` : null

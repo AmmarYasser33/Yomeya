@@ -5,7 +5,8 @@ import { readdirSync, existsSync } from 'fs'
 import { router, protectedProcedure } from '../../trpc/trpc'
 import { appError } from '../../trpc/errors'
 import { readManifest, restoreSnapshot, type BackupManifest } from './snapshot'
-import { fanOut, detectUsb as defaultDetectUsb } from './destinations'
+import { fanOut, detectUsb as defaultDetectUsb, type FanOutResult } from './destinations'
+import type { Ctx } from '../../trpc/context'
 import { now, formatDateTime } from '../../lib/time'
 
 let CONFIG: { root: string; livePath: string; detectUsb: () => Promise<string | null> } = {
@@ -41,6 +42,17 @@ function listLocal(): { path: string; manifest: BackupManifest }[] {
     .sort((a, b) => b.manifest.createdAt - a.manifest.createdAt)
 }
 
+// One copy to every destination the shop actually has: the local folder, plus a USB stick when one
+// is in. Exported so the close ritual takes exactly the copy the settings button takes.
+export async function backupNow(db: Ctx['db']): Promise<FanOutResult> {
+  const usbRoot = await CONFIG.detectUsb()
+  return fanOut(db, {
+    localDir: join(CONFIG.root, 'local'),
+    usbDir: usbRoot ? join(usbRoot, 'Yomeya Backups') : undefined,
+    snapshotName: snapshotName(),
+  })
+}
+
 export const backupRouter = router({
   status: protectedProcedure.query(() => {
     const snaps = listLocal()
@@ -52,15 +64,7 @@ export const backupRouter = router({
     return { lastOk: last, pillStatus, lastTime: last ? formatDateTime(last) : null }
   }),
 
-  snapshotNow: protectedProcedure.mutation(async ({ ctx }) => {
-    const usbRoot = await CONFIG.detectUsb()
-    const res = fanOut(ctx.db, {
-      localDir: join(CONFIG.root, 'local'),
-      usbDir: usbRoot ? join(usbRoot, 'Yomeya Backups') : undefined,
-      snapshotName: snapshotName(),
-    })
-    return { local: res.local, usb: res.usb }
-  }),
+  snapshotNow: protectedProcedure.mutation(({ ctx }) => backupNow(ctx.db)),
 
   listSnapshots: protectedProcedure.query(() => listLocal()),
 
