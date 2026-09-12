@@ -35,13 +35,17 @@ export function fanOut(db: any, opts: { localDir: string; usbDir?: string; snaps
   return { local: localPath, usb }
 }
 
-// The default probe starts a PowerShell process. Behind a button that cost was invisible; the close
-// ritual runs it every session, so it must not block Main while the owner waits on the close.
+// Starting PowerShell costs well over a second on a healthy machine and far more on a tired shop PC.
+// Behind a button that was invisible; the close ritual runs it every session, so it is async and
+// bounded — past the deadline the owner gets their close and their local copy rather than a spinner.
+const USB_PROBE_TIMEOUT_MS = 4000
+
 export async function detectUsb(run?: () => string | Promise<string>): Promise<string | null> {
   const runner = run ?? (() => new Promise<string>((resolve, reject) => {
     execFile(
       'powershell',
       ['-NoProfile', '-Command', '(Get-Volume | Where-Object DriveType -eq Removable | Select-Object -First 1).DriveLetter'],
+      { timeout: USB_PROBE_TIMEOUT_MS, windowsHide: true },
       (err, stdout) => (err ? reject(err) : resolve(stdout)),
     )
   }))
