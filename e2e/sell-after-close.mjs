@@ -66,11 +66,21 @@ try {
 //    summary must count only the between-closes sale (the sold-after-close one), not the first sale.
 let secondCloseOpening = null
 let secondCloseSales = null
+let closeBackup = null
 try {
-  const { dayClose, summary } = await ipc('close.closeDay', 'mutation', { counted: 8000 })
+  const { dayClose, summary, backup } = await ipc('close.closeDay', 'mutation', { counted: 8000 })
   secondCloseOpening = dayClose.opening
   secondCloseSales = summary.sales
+  closeBackup = backup
 } catch (e) { errors.push(`[second-close] ${String(e)}`) }
+
+// 4b. The close must have taken a real copy. Only the built app exercises the boot wiring that
+//     points the backup engine at this run's user-data dir and hands the close its backup function,
+//     so no unit test can prove this — and a close that silently copies nothing looks identical.
+let backupStatus = null
+try {
+  backupStatus = await ipc('backup.status', 'query', undefined)
+} catch (e) { errors.push(`[backup-status] ${String(e)}`) }
 
 // 5. Reload → no banner, pay enabled.
 await win.reload()
@@ -90,6 +100,12 @@ console.log('Sell-after-close, end-to-end:')
 check('a sale after the day is closed succeeds', soldAfterClose)
 check('a second close opens at the prior counted (4000)', secondCloseOpening === 4000, `opening=${secondCloseOpening}`)
 check('the second session summary counts only the between-closes sale (4000)', secondCloseSales === 4000, `sales=${secondCloseSales}`)
+check('the close reports the copy it took', closeBackup?.ok === true, `backup=${JSON.stringify(closeBackup)}`)
+check(
+  'the copy is on disk and the pill is calm',
+  backupStatus?.pillStatus === 'ok' && typeof backupStatus?.lastOk === 'number',
+  `status=${JSON.stringify(backupStatus)}`,
+)
 check('no day-closed banner after reload', bannerGone)
 check('pay button is enabled', payEnabled)
 
