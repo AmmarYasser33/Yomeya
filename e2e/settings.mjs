@@ -146,8 +146,10 @@ await win.screenshot({ path: 'e2e/__shots__/settings-program.png' })
 await rail.getByText(CARD_BACKUP, { exact: true }).click()
 const restoreBtn = win.getByRole('button', { name: RESTORE_OPEN })
 await restoreBtn.waitFor({ state: 'visible', timeout: 10000 })
-// A booted app already holds a snapshot, so the empty-list disabling is asserted in jsdom
-// (BackupPanel.test.tsx) where the list can be forced empty. Recorded here only as context.
+// This run has its own user-data dir and the backup root now hangs off it, so a freshly booted
+// profile holds no snapshot until a close or the button makes one. The empty-list disabling is
+// asserted in jsdom (BackupPanel.test.tsx) where the list can be forced empty; logged here only
+// as context.
 const snapshotsAtFirstPaint = !(await restoreBtn.isDisabled())
 
 await win.getByRole('button', { name: SNAPSHOT_NOW }).click()

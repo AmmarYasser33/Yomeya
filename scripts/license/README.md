@@ -20,10 +20,11 @@ which invalidates every licence already issued and needs a new installer on ever
 
 ## Per-customer provisioning
 
-1. Get the customer's full 64-character device fingerprint. The activation screen's WhatsApp button
-   sends it to you already — it is the «الرقم الكامل» line of the prefilled message. The "copy device
-   ID" action in Settings copies the same value. **Do not use the short dashed code shown on screen**;
-   that is a display form of the fingerprint, not the fingerprint itself.
+1. Get the customer's full 64-character device fingerprint from **الإعدادات ← البرنامج ← الترخيص →
+   «انسخ رقم الجهاز»**, which copies exactly that value. (The activation gate has a WhatsApp button
+   that sends it too, but that gate only appears when the machine's clock was turned back, so the
+   settings panel is the route to tell a customer about.) **Do not use the short dashed code shown on
+   screen**; that is a display form of the fingerprint, not the fingerprint itself.
 2. Run:
    ```
    npm run license:sign -- --key <private-key-path> --fingerprint <fingerprint> --expires never

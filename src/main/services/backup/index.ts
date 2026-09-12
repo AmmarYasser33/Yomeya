@@ -16,10 +16,14 @@ let CONFIG: { root: string; livePath: string; detectUsb: () => Promise<string | 
 }
 export function __setBackupConfig(c: Partial<typeof CONFIG>): void { CONFIG = { ...CONFIG, ...c } }
 
+// Milliseconds are load-bearing: the snapshot refuses to overwrite an existing file, so two copies
+// inside one second collide and the second is lost — two closes in a row, or a close landing on the
+// same second as the button.
 function snapshotName(): string {
   const d = new Date()
   const pad = (n: number) => String(n).padStart(2, '0')
-  return `yomeya_${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}.db`
+  const stamp = `${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}${String(d.getMilliseconds()).padStart(3, '0')}`
+  return `yomeya_${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}_${stamp}.db`
 }
 // Restore overwrites the live DB, so the snapshot path must be one we manage. The IPC input is a
 // free string, so resolve it and require it to sit INSIDE CONFIG.root with a manifest beside it.

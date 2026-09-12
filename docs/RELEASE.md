@@ -58,21 +58,34 @@ installer you have already shipped. **Back this file up now** — a password man
 copy. If it is lost, no installed copy can ever be licensed again; the only remedy is a new key, a
 new installer, and a reinstall on every machine. Never commit it, and never send it to anyone.
 
+The file sits in your user profile with ordinary permissions; the tooling keeps it out of the repo
+but does not lock it down. To restrict it to your account:
+
+```
+icacls "%USERPROFILE%\.yomeya\signing\yomeya-license-private.pem" /inheritance:r /grant:r "%USERNAME%:(R)"
+```
+
+Never run `npm run license:keygen` again unless you intend to invalidate every licence already
+issued — it mints a *different* pair, and licences signed with the old key stop verifying.
+
 ## Licensing a tester who wants to keep the app
 
-1. The tester opens the activation screen and taps **«ابعت الكود على واتساب»**. The message they send
-   you already contains their full 64-character device fingerprint on the «الرقم الكامل» line. (If
-   they are already past the trial, the same code is in Settings → الترخيص → «انسخ رقم الجهاز».)
-2. Mint the licence against that fingerprint:
+1. The tester opens **الإعدادات ← البرنامج ← الترخيص** and taps **«انسخ رقم الجهاز»**, then pastes
+   into WhatsApp. That copies the full 64-character fingerprint, which is what you need — *not* the
+   short dashed code shown on screen, which is only a display form of it. This panel is the reliable
+   route: the full-screen activation gate only appears if the machine's clock was turned back.
+2. Mint the licence against that fingerprint. Call the script directly:
 
    ```
-   npm run license:sign -- --key "C:\Users\<you>\.yomeya\signing\yomeya-license-private.pem" \
+   node scripts/license/sign.mjs --key "C:\Users\<you>\.yomeya\signing\yomeya-license-private.pem" ^
      --fingerprint <the 64-character fingerprint> --expires never
    ```
 
-   It prints one line of JSON. Save it as `licence.json` and send it back.
-3. The tester opens the activation screen (or Settings → الترخيص), taps **«استورد ملف»**, picks the
-   file, and taps **«فعّل»**. Selling resumes immediately.
+   It prints one line of JSON. **Do not use `npm run license:sign ... > licence.json`** — npm prefixes
+   its own banner to the file, the JSON no longer parses, and the tester sees «ملف الرخصة تالف» with
+   nothing to explain it. Copy the printed line into a file yourself, or redirect the `node` command.
+3. The tester returns to **الإعدادات ← البرنامج ← الترخيص**, taps **«استورد ملف»** and picks the file
+   (or pastes the line into the licence field), then taps **«فعّل»**. Selling resumes immediately.
 
 A licence is bound to one device. If a tester changes machines they use **«نقل الترخيص لجهاز جديد»**
 to release it, then send you the new device's fingerprint.

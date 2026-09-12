@@ -168,3 +168,14 @@ it('closes cleanly when no backup is wired', async () => {
   expect(res.backup).toEqual({ ok: false, at: null })
   expect(localSnapshots()).toHaveLength(0)
 })
+
+it('two closes in a row each keep their own copy', async () => {
+  // Snapshot names were second-resolution, and the snapshot refuses to overwrite an existing file —
+  // so a second close inside the same second lost its copy without anyone noticing.
+  __setCloseBackup(backup.backupNow)
+  const first = await caller.close.closeDay({ counted: 50000 })
+  const second = await caller.close.closeDay({ counted: 50000 })
+  expect(first.backup.ok).toBe(true)
+  expect(second.backup.ok).toBe(true)
+  expect(localSnapshots()).toHaveLength(2)
+})
