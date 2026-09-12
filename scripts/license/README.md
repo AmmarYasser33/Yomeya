@@ -31,7 +31,9 @@ which invalidates every licence already issued and needs a new installer on ever
    ```
    Use `--expires <unix-ms>` instead of `never` for a time-limited license, and `--license-id <id>`
    to set a specific identifier (defaults to a timestamp-based id).
-3. Send the printed license string back to the customer to paste into the activation screen.
+3. Send the printed license string back to the customer. They open **الإعدادات ← البرنامج ← الترخيص**
+   and tap **«نقل الترخيص لجهاز جديد»** — despite the label, that is the only control that reveals the
+   licence field, «استورد ملف» and «فعّل». They paste (or import the file) and tap «فعّل».
 
 ## Custody
 

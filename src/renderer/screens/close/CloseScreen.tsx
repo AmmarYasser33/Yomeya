@@ -51,6 +51,10 @@ export function CloseScreen(): React.JSX.Element {
   const [summary, setSummary] = React.useState<SessionSummary | null>(null)
   const [backup, setBackup] = React.useState<CloseBackupResult>({ ok: false, at: null })
   const [busy, setBusy] = React.useState(false)
+  // The F9 handler closes over its own render's state, so `busy` is stale there. A ref is read live,
+  // which is what matters now the close takes a copy and stays in flight for seconds rather than
+  // milliseconds — long enough for a second F9 to seal an empty session on top of the real one.
+  const committingRef = React.useRef(false)
 
   const clientRef = React.useRef<ReturnType<typeof makeTrpcClient> | null>(null)
   if (clientRef.current === null) {
@@ -100,9 +104,10 @@ export function CloseScreen(): React.JSX.Element {
     : tone === 'in' ? t('close.match') : tone === 'out' ? t('close.short') : t('close.over')
 
   async function handleCommit() {
-    if (countedPiastres <= 0) return
+    if (countedPiastres <= 0 || committingRef.current) return
     const client = clientRef.current
     if (!client) return
+    committingRef.current = true
     setBusy(true)
     try {
       const result = await client.close.closeDay.mutate({
@@ -119,6 +124,7 @@ export function CloseScreen(): React.JSX.Element {
       setStep(2)
     } catch { /* surface to user if needed */ } finally {
       setBusy(false)
+      committingRef.current = false
     }
   }
 

@@ -58,3 +58,16 @@ it('treats an unprobeable USB port as no stick, so the local copy still happens'
   expect(await detectUsb(() => { throw new Error('powershell missing') })).toBeNull()
   expect(await detectUsb(() => Promise.reject(new Error('probe timed out')))).toBeNull()
 })
+
+it('a USB leg that fails still leaves the local copy and reports the stick as absent', () => {
+  // The local snapshot is written first. A stick pulled mid-copy, or a write-protected volume, used
+  // to throw out of fanOut — turning a backup that had already succeeded locally into a reported
+  // failure, and (at close time) a red pill over a perfectly good copy.
+  const localDir = join(dir, 'local')
+  // A FILE where the USB directory should be: mkdirSync then fails, exactly like an unwritable stick.
+  const blocked = join(dir, 'blocked')
+  writeFileSync(blocked, 'not a directory')
+  const res = fanOut(db, { localDir, usbDir: join(blocked, 'Yomeya Backups'), snapshotName: 'snap.db' })
+  expect(existsSync(res.local)).toBe(true)
+  expect(res.usb).toBeNull()
+})

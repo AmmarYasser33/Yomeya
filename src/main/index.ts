@@ -1,6 +1,6 @@
 import { app, BrowserWindow, dialog, shell } from 'electron'
 import { join } from 'path'
-import { readFileSync, statSync } from 'fs'
+import { readFileSync, statSync, existsSync } from 'fs'
 import { networkInterfaces } from 'os'
 import { machineIdSync } from 'node-machine-id'
 import * as bwipjs from 'bwip-js/node'
@@ -97,12 +97,17 @@ app.whenReady().then(async () => {
   tickLastSeen(db, Date.now())
 
   // ---- Updater (real-update path is external-ops-gated; next-launch rollback-safe migration is wired in boot.ts) ----
+  // electron-builder writes app-update.yml only when a publish target is configured. This release
+  // ships none, so there is nothing to poll — and polling anyway would reach the network on every
+  // boot of an app sold as offline, then report the failure as a warning.
+  const hasUpdateFeed = existsSync(join(process.resourcesPath, 'app-update.yml'))
   __setUpdaterDeps(buildUpdaterDeps(
     async () => ({ path: takeSnapshot(db, genPreUpdatePath(userData, Date.now())).path }),
     (p) => restoreSnapshot(dbPath, p),
     (p) => upsertAppMeta(db, PENDING_UPDATE_SNAPSHOT_KEY, p),
+    hasUpdateFeed,
   ))
-  const stopUpdates = appUpdater.startSchedule(6 * 60 * 60 * 1000)
+  const stopUpdates = hasUpdateFeed ? appUpdater.startSchedule(6 * 60 * 60 * 1000) : () => {}
   app.on('before-quit', () => stopUpdates())
 
   // ---- Onboarding ----

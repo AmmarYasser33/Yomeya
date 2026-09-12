@@ -96,3 +96,19 @@ it('an upload row left by an older build never turns the pill amber', async () =
   expect(st.pillStatus).toBe('ok')
   expect('pending' in st).toBe(false)
 })
+
+it('one unreadable snapshot does not hide the copies that are fine', () => {
+  // readManifest is an unguarded JSON.parse of a sidecar file. A close interrupted by the power
+  // going out can leave one truncated, and that single file used to take down the status pill, the
+  // snapshot list and the restore drill together — hiding every good copy the shop still had.
+  const local = join(dir, 'local')
+  mkdirSync(local, { recursive: true })
+  writeFileSync(join(local, 'torn.db'), 'db bytes')
+  writeFileSync(join(local, 'torn.db.manifest.json'), '{ this is not json')
+  return caller.backup.snapshotNow().then(async () => {
+    const snaps = await caller.backup.listSnapshots()
+    expect(snaps).toHaveLength(1)                       // the good one, not the torn one
+    expect((await caller.backup.status()).pillStatus).toBe('ok')
+    expect((await caller.backup.drill()).manifest.schemaVersion).toBe(1)
+  })
+})

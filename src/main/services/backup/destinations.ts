@@ -23,14 +23,21 @@ export function fanOut(db: any, opts: { localDir: string; usbDir?: string; snaps
   takeSnapshot(db, localPath)
   enforceRetention(opts.localDir, 60)
 
+  // The local copy has already landed. A stick pulled mid-write, a full or write-protected volume —
+  // none of that may turn a successful backup into a reported failure, so the USB leg fails on its
+  // own. The caller learns which destinations actually took a copy from the result.
   let usb: string | null = null
   if (opts.usbDir) {
-    mkdirSync(opts.usbDir, { recursive: true })
-    const usbPath = join(opts.usbDir, basename(localPath))
-    copyFileSync(localPath, usbPath)                       // copy the SNAPSHOT, never the live DB
-    copyFileSync(`${localPath}.manifest.json`, `${usbPath}.manifest.json`)
-    enforceRetention(opts.usbDir, 30)
-    usb = usbPath
+    try {
+      mkdirSync(opts.usbDir, { recursive: true })
+      const usbPath = join(opts.usbDir, basename(localPath))
+      copyFileSync(localPath, usbPath)                     // copy the SNAPSHOT, never the live DB
+      copyFileSync(`${localPath}.manifest.json`, `${usbPath}.manifest.json`)
+      enforceRetention(opts.usbDir, 30)
+      usb = usbPath
+    } catch {
+      usb = null
+    }
   }
   return { local: localPath, usb }
 }

@@ -41,9 +41,15 @@ function assertManagedSnapshot(p: string): void {
 function listLocal(): { path: string; manifest: BackupManifest }[] {
   const dir = join(CONFIG.root, 'local')
   if (!existsSync(dir)) return []
-  return readdirSync(dir).filter((f) => f.endsWith('.db'))
-    .map((f) => ({ path: join(dir, f), manifest: readManifest(join(dir, f)) }))
-    .sort((a, b) => b.manifest.createdAt - a.manifest.createdAt)
+  const found: { path: string; manifest: BackupManifest }[] = []
+  for (const f of readdirSync(dir).filter((f) => f.endsWith('.db'))) {
+    // A sidecar that is missing or half-written — the power going out mid-close is the case this
+    // shop is most likely to meet — must cost that one copy, not the whole panel. This list backs
+    // the status pill, the snapshot list and the restore drill, so a throw here would leave the
+    // owner unable to see or restore any of the copies that are perfectly good.
+    try { found.push({ path: join(dir, f), manifest: readManifest(join(dir, f)) }) } catch { /* unreadable */ }
+  }
+  return found.sort((a, b) => b.manifest.createdAt - a.manifest.createdAt)
 }
 
 // One copy to every destination the shop actually has: the local folder, plus a USB stick when one

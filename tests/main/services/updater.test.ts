@@ -1,5 +1,6 @@
 import { it, expect, vi } from 'vitest'
 import { createUpdater, runPostUpdateMigration, bootMigrate, type UpdaterDeps } from '../../../src/main/services/updater'
+import { buildUpdaterDeps } from '../../../src/main/routers/updater'
 import { openDb } from '../../../src/main/db/client'
 
 function deps(over: Partial<UpdaterDeps> = {}): UpdaterDeps {
@@ -158,4 +159,21 @@ it('bootMigrate: propagates when the snapshot restore itself throws (no swallow)
   })
   await expect(bootMigrate(db, d)).rejects.toThrow('restore failed')
   expect(d.clearPending).not.toHaveBeenCalled()
+})
+
+it('a build with no update feed reports no update, not a failure to look', async () => {
+  // This release ships no publish target, so electron-builder writes no app-update.yml. Calling
+  // through to electron-updater would throw on every boot and leave a permanent amber "we cannot
+  // check" chip on the safety strip — an alarm about nothing, on the screen that exists to reassure.
+  const deps = buildUpdaterDeps(
+    async () => ({ path: 'unused' }),
+    async () => {},
+    () => {},
+    false,
+  )
+  await expect(deps.electronCheck()).resolves.toBeNull()
+
+  // and the status the panel renders is idle, never error
+  const updater = createUpdater({ ...deps, electronCheck: deps.electronCheck })
+  expect(await updater.check()).toEqual({ state: 'idle' })
 })

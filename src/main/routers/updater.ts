@@ -19,9 +19,14 @@ export function buildUpdaterDeps(
   snapshotNow: () => Promise<{ path: string }>,
   restoreSnapshot: (path: string) => Promise<void>,
   persistPendingSnapshot: (path: string) => void,
+  hasFeed: boolean,
 ): UpdaterDeps {
   return {
     async electronCheck() {
+      // A build with no update feed has nothing to find, which is not the same as failing to look.
+      // Letting the check throw would leave a permanent amber "we cannot check" chip on the one
+      // screen whose whole job is to answer «بياناتي في أمان؟» — an alarm about nothing.
+      if (!hasFeed) return null
       const { autoUpdater } = await import('electron-updater')
       autoUpdater.autoDownload = false
       const r = await autoUpdater.checkForUpdates()
