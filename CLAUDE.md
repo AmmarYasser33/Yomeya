@@ -58,16 +58,16 @@ Stack: electron-vite · React + TypeScript · Tailwind (RTL) + shadcn/ui · Zust
 
 **Execution method (required).** The plans are written for `superpowers:subagent-driven-development` (recommended) or `superpowers:executing-plans` — one task at a time, **TDD** (write the test, watch it fail for the right reason, make it pass), with a **commit per task**.
 
-**Order.** Plan 00 (kernel) ran first and froze the cross-plan interfaces ([contracts/manifest.md](docs/superpowers/plans/contracts/manifest.md)); Plans 1–4 build against them. **Plans 00–4 are built and their plan files were removed once built** (the code is canonical; only `contracts/manifest.md` remains committed under `docs/superpowers/`). A follow-on **Plan 05 (ship-readiness)** is in flight on `yomeya-polish` — see the project-state paragraph above:
+**Order.** Plan 00 (kernel) ran first and froze the cross-plan interfaces ([contracts/manifest.md](docs/superpowers/plans/contracts/manifest.md)); Plans 1–4 build against them. **Plans 00–4 are built and their plan files were removed once built** (the code is canonical; only `contracts/manifest.md` remains committed under `docs/superpowers/`). A follow-on **Plan 05 (ship-readiness)** shipped as v1.0 and is merged — see the project-state paragraph above:
 
 | Plan | Status | Scope |
 | --- | --- | --- |
 | 00 — kernel | ✅ built | scaffold, full schema (16 tables), tRPC/i18n/design contracts, app shell |
-| 1 — foundation | ✅ built | cash sale + return, inventory, drawer + day-close, 3-destination backup, trial/read-only mode |
+| 1 — foundation | ✅ built | cash sale + return, inventory, drawer + day-close, local + USB backup (cloud deferred), trial/read-only mode |
 | 2 — books | ✅ built | customer book (credit/mixed + collection), supplier book + purchases (weighted-avg cost), expenses |
 | 3 — understanding | ✅ built | six read-only reports + CSV export, cross-checked against the Plan 2 invariant suite |
 | 4 — polish | ✅ built | thermal receipt printing, offline Ed25519 license, auto-update with rollback-safe migration, onboarding |
-| 05 — ship-readiness | 🚧 on `yomeya-polish` | A (packaging/NSIS) ✅ · B.1+B.3 (license key/signer + updater UI) ✅ / B.2 owner-blocked · D (7 v1.x features) ✅ · E (polish/a11y/hardening/docs) ✅ · C (Drive backup) **deferred — hidden in v1.0** · F (merge) ✅ |
+| 05 — ship-readiness | ✅ shipped (v1.0) | A (packaging/NSIS) ✅ · B.1+B.3 (license key/signer + updater UI) ✅ / B.2 owner-blocked · D (7 v1.x features) ✅ · E (polish/a11y/hardening/docs) ✅ · C (Drive backup) **deferred — hidden in v1.0** · F (merge) ✅ |
 
 **Commands** (the scaffold is in place; these run today):
 
