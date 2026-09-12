@@ -101,7 +101,7 @@ licence expiry date: an expired licence reads as an ended trial, so prefer `neve
 
 The app takes a copy **at every close**, plus whenever they press «خد نسخة دلوقتي»:
 
-- On the machine: `%APPDATA%\Yomeya\backups\local` (last 60 kept)
+- On the machine: `%APPDATA%\yomeya\backups\local` (last 60 kept)
 - On a USB stick, if one is plugged in: `Yomeya Backups` on the stick (last 30 kept)
 
 Tell testers to leave a dedicated stick in the machine. Restoring is Settings → النسخ الاحتياطي →
@@ -109,6 +109,9 @@ Tell testers to leave a dedicated stick in the machine. Restoring is Settings �
 
 ## Shipping a new version to testers
 
-There is no update feed, so send them a new `yomeya-1.0.0-setup.exe` (bump the version in
-`package.json` first) and have them run it over the existing install. Their data lives in
-`%APPDATA%\Yomeya` and is untouched by reinstalling. Have them take a backup first anyway.
+There is no update feed, so you send the installer yourself. Bump `version` in `package.json`, run
+`npm run dist` again, and send the file it produces — the name carries the version, so 1.0.1 builds
+as `yomeya-1.0.1-setup.exe`. Testers run it over the existing install.
+
+Their data lives in `%APPDATA%\yomeya` and reinstalling does not touch it. Have them take a backup
+first anyway — «خد نسخة دلوقتي» in settings, or just close the day.
