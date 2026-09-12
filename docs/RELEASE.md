@@ -61,6 +61,8 @@ new installer, and a reinstall on every machine. Never commit it, and never send
 The file sits in your user profile with ordinary permissions; the tooling keeps it out of the repo
 but does not lock it down. To restrict it to your account:
 
+In **Command Prompt**:
+
 ```
 icacls "%USERPROFILE%\.yomeya\signing\yomeya-license-private.pem" /inheritance:r /grant:r "%USERNAME%:(R)"
 ```
@@ -77,9 +79,11 @@ issued — it mints a *different* pair, and licences signed with the old key sto
 2. Mint the licence against that fingerprint. Call the script directly:
 
    ```
-   node scripts/license/sign.mjs --key "C:\Users\<you>\.yomeya\signing\yomeya-license-private.pem" ^
-     --fingerprint <the 64-character fingerprint> --expires never
+   node scripts/license/sign.mjs --key "C:\Users\<you>\.yomeya\signing\yomeya-license-private.pem" --fingerprint <the 64-character fingerprint> --expires never
    ```
+
+   (One line — deliberately not wrapped, so it pastes into PowerShell, Command Prompt or Git Bash
+   unchanged.)
 
    It prints one line of JSON. **Do not use `npm run license:sign ... > licence.json`** — npm prefixes
    its own banner to the file, the JSON no longer parses, and the tester sees «ملف الرخصة تالف» with
