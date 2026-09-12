@@ -1,6 +1,6 @@
 import { it, expect } from 'vitest'
 import { generateKeyPairSync } from 'node:crypto'
-import { signLicenseFile, parseExpires } from '../../../../scripts/license/sign.mjs'
+import { signLicenseFile, parseExpires, isFullFingerprint } from '../../../../scripts/license/sign.mjs'
 import { generateLicenseKeypair } from '../../../../scripts/license/keygen.mjs'
 import { verifyLicense } from '../../../../src/main/services/license/verify'
 
@@ -58,4 +58,15 @@ it('parseExpires parses a numeric unix-ms string', () => {
 
 it('parseExpires rejects a non-numeric, non-"never" value instead of silently minting a permanent license', () => {
   expect(() => parseExpires('nope')).toThrow()
+})
+
+it('isFullFingerprint accepts only what the app actually reports as a device fingerprint', () => {
+  // The verifier compares the fingerprint byte-for-byte, so a licence minted against anything else
+  // can never activate — and the owner only finds out after sending it to the shop.
+  expect(isFullFingerprint('a'.repeat(64))).toBe(true)
+  expect(isFullFingerprint('A1B2C3-D4E5F6-A7B8C9')).toBe(false)   // the short code shown on screen
+  expect(isFullFingerprint('A'.repeat(64))).toBe(false)           // uppercased paste
+  expect(isFullFingerprint('a'.repeat(63))).toBe(false)
+  expect(isFullFingerprint('')).toBe(false)
+  expect(isFullFingerprint(undefined)).toBe(false)
 })

@@ -18,6 +18,14 @@ export function signLicenseFile(privateKeyPem, { fingerprint, expiresAt, license
   return JSON.stringify({ payload, signatureB64 })
 }
 
+// A real fingerprint is sha256().digest('hex') — always exactly 64 lowercase hex characters. The
+// verifier compares it byte-for-byte, so anything else (most often the short dashed code shown
+// on-screen, or an uppercased paste) mints a licence that can never activate. Refuse it here rather
+// than after a round-trip with a shop owner who then cannot use their app.
+export function isFullFingerprint(raw) {
+  return typeof raw === 'string' && /^[0-9a-f]{64}$/.test(raw)
+}
+
 export function parseExpires(raw) {
   if (raw === 'never') return null
   const n = Number(raw)
@@ -51,11 +59,13 @@ function main() {
     process.exit(1)
   }
 
-  if (!/^[0-9a-f]{64}$/.test(args.fingerprint)) {
+  if (!isFullFingerprint(args.fingerprint)) {
     console.error(
-      'warning: --fingerprint does not look like the full 64-char device fingerprint ' +
-        '(not the short device code shown on-screen); double-check before sending this license out.',
+      `error: --fingerprint "${args.fingerprint}" is not a device fingerprint. Expected 64 lowercase ` +
+        'hex characters, as copied by "انسخ رقم الجهاز" in Settings. The short dashed code shown ' +
+        'on-screen is a display form and will mint a licence that can never activate.',
     )
+    process.exit(1)
   }
 
   let privateKeyPem

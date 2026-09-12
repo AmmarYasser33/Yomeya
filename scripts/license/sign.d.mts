@@ -4,3 +4,5 @@ export function signLicenseFile(
 ): string
 
 export function parseExpires(raw: string): number | null
+
+export function isFullFingerprint(raw: unknown): boolean
