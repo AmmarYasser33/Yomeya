@@ -22,6 +22,10 @@ The living docs sit beside it:
 2. **[docs/PRODUCT.md](docs/PRODUCT.md)** — *product & brand authority (impeccable)*: register, the «الحاج سامي» persona, product purpose + North Star metric, the Egyptian-Arabic voice **with the say/never-say jargon dictionary**, anti-references, design principles, accessibility. ("Who / why / how it talks.")
 3. **[docs/DESIGN.md](docs/DESIGN.md)** — *visual / API authority (impeccable)*: design-token frontmatter (colours, type, spacing, components) + the six-section spec (Overview, Colors, Typography, Elevation, Components, Do's & Don'ts). Maintained with the **impeccable** skill (`$impeccable`); machine-readable sidecar [.impeccable/design.json](.impeccable/design.json). Token values mirror `src/renderer/styles/tokens/` — the running app's CSS is the final word on a conflict.
 
+Alongside them, **[docs/RELEASE.md](docs/RELEASE.md)** is the *operator runbook*: building the
+installer, what a tester sees on an unsigned install, minting a licence against a device fingerprint,
+where the signing key lives, and what v1.0 deliberately omits. Not a spec — a procedure.
+
 The deeper build-era specs (`TECH.md` — architecture / 16-table data model / ت-decisions; `ACCOUNTING.md` — the hidden double-entry / audit bridge; the root `DESIGN.md`) and the `design/` prototype + `design-reference/` screenshots were **removed on 2026-06-28** when the code became canonical.
 
 ## Non-negotiable invariants

@@ -5,8 +5,10 @@ packaged app; they run from a checkout on the operator's own machine.
 
 ## Release key swap
 
-The verify key committed in `src/main/services/license/verify-key.ts` is a development placeholder.
-Before shipping a release, swap in a real key pair:
+**Already done for the current release** — `src/main/services/license/verify-key.ts` holds the release
+key, and its private half is at `C:\Users\<you>\.yomeya\signing\yomeya-license-private.pem`. A test
+guards against the placeholder ever coming back. The steps below are for minting a *new* key pair,
+which invalidates every licence already issued and needs a new installer on every machine:
 
 1. `npm run license:keygen -- --out <secure-path-outside-repo>`
 2. Move the printed private key file to a secure location **outside** the repository (a password
@@ -18,8 +20,10 @@ Before shipping a release, swap in a real key pair:
 
 ## Per-customer provisioning
 
-1. Get the customer's full 64-character device fingerprint (the app exposes it via the "copy device
-   ID" action).
+1. Get the customer's full 64-character device fingerprint. The activation screen's WhatsApp button
+   sends it to you already — it is the «الرقم الكامل» line of the prefilled message. The "copy device
+   ID" action in Settings copies the same value. **Do not use the short dashed code shown on screen**;
+   that is a display form of the fingerprint, not the fingerprint itself.
 2. Run:
    ```
    npm run license:sign -- --key <private-key-path> --fingerprint <fingerprint> --expires never
