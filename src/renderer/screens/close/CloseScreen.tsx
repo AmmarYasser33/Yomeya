@@ -3,7 +3,8 @@ import { StatCard, MoneyAmount, Button, Input, HeroAmountField, Badge, BackupPil
 import { parseMoney, t, formatDateTime } from '../../i18n'
 import { KEYMAP } from '../../../main/lib/keymap'
 import { makeTrpcClient } from '../../lib/trpc'
-import type { DayClose, SessionSummary } from '../../../main/routers/close'
+import { invalidateMoney, invalidateBackup } from '../../lib/queryClient'
+import type { DayClose, SessionSummary, CloseBackupResult } from '../../../main/routers/close'
 
 // ---------------------------------------------------------------------------
 // Pure helper — unit-tested in close.test.tsx
@@ -14,6 +15,14 @@ export function diffTone(diff: number): 'in' | 'out' | 'warn' {
   if (diff === 0) return 'in'   // مطابق — green
   if (diff < 0) return 'out'    // عجز — red
   return 'warn'                 // زيادة — amber (surplus is amber by design)
+}
+
+/** The close's own backup outcome as the pill shows it: a copy that happened is calm and stamped
+ *  with the moment it was taken; one that did not is the same nudge the top bar carries. */
+export function backupPillProps(backup: CloseBackupResult): { status: 'ok' | 'stale'; time: string | undefined } {
+  return backup.ok && backup.at !== null
+    ? { status: 'ok', time: formatDateTime(backup.at) }
+    : { status: 'stale', time: undefined }
 }
 
 /** "آخر تقفيلة: <time>" for the last close, or null when there is none yet. */
@@ -40,6 +49,7 @@ export function CloseScreen(): React.JSX.Element {
   const [reason, setReason] = React.useState('')
   const [lastClose, setLastClose] = React.useState<DayClose | null>(null)
   const [summary, setSummary] = React.useState<SessionSummary | null>(null)
+  const [backup, setBackup] = React.useState<CloseBackupResult>({ ok: false, at: null })
   const [busy, setBusy] = React.useState(false)
 
   const clientRef = React.useRef<ReturnType<typeof makeTrpcClient> | null>(null)
@@ -101,6 +111,11 @@ export function CloseScreen(): React.JSX.Element {
       })
       setLastClose(result.dayClose)
       setSummary(result.summary)
+      setBackup(result.backup)
+      // The close seals a session of movements and takes a copy, and both are read by screens that
+      // are already mounted — the top bar most of all.
+      invalidateMoney()
+      invalidateBackup()
       setStep(2)
     } catch { /* surface to user if needed */ } finally {
       setBusy(false)
@@ -113,6 +128,7 @@ export function CloseScreen(): React.JSX.Element {
     setReason('')
     setLastClose(null)
     setSummary(null)
+    setBackup({ ok: false, at: null })
     // Reload expected for the new day
     const client = clientRef.current
     if (!client) return
@@ -326,8 +342,7 @@ export function CloseScreen(): React.JSX.Element {
         <div style={{ width: 760, display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12 }}>
             <Badge tone="success" solid>{t('close.doneToday')}</Badge>
-            {/* BackupPill: backup router is not yet built (V1.4.3); using static placeholder status */}
-            <BackupPill status="ok" />
+            <BackupPill {...backupPillProps(backup)} />
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 12 }}>
             <StatCard

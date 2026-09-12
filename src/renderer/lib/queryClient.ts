@@ -15,3 +15,9 @@ export function invalidateMoney(): void {
   void queryClient.invalidateQueries({ queryKey: getQueryKey(trpc.cash.drawerBalance) })
   void queryClient.invalidateQueries({ queryKey: getQueryKey(trpc.cash.listMovements) })
 }
+
+// The backup pill is always on screen and polls only once a minute. The close takes a copy in Main,
+// so without this the owner finishes a close and keeps looking at the pre-close status.
+export function invalidateBackup(): void {
+  void queryClient.invalidateQueries({ queryKey: getQueryKey(trpc.backup.status) })
+}
