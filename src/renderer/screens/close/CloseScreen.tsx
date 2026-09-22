@@ -1,6 +1,6 @@
 import * as React from 'react'
 import { StatCard, MoneyAmount, Button, Input, HeroAmountField, Badge, BackupPill } from '../../components'
-import { parseMoney, t, formatDateTime } from '../../i18n'
+import { parseMoney, t, formatDateTime, type TKey } from '../../i18n'
 import { KEYMAP } from '../../../main/lib/keymap'
 import { makeTrpcClient } from '../../lib/trpc'
 import { invalidateMoney, invalidateBackup } from '../../lib/queryClient'
@@ -25,6 +25,15 @@ export function backupPillProps(backup: CloseBackupResult): { status: 'ok' | 'st
   return backup.ok && backup.at !== null
     ? { status: 'ok', time: formatDateTime(backup.at) }
     : { status: 'stale', time: undefined }
+}
+
+/** The line under the pill when the close's copy stayed on this PC. A copy on the same disk as the
+ *  books is lost with it, so the owner is told — as a nudge, since the books themselves are safe. */
+export function usbNudgeKey(backup: CloseBackupResult): TKey | null {
+  if (!backup.ok) return null
+  if (backup.usb === 'absent') return 'close.usbAbsent'
+  if (backup.usb === 'failed') return 'close.usbFailed'
+  return null
 }
 
 /** "آخر تقفيلة: <time>" for the last close, or null when there is none yet. */
@@ -153,6 +162,7 @@ export function CloseScreen(): React.JSX.Element {
     { n: 2, label: t('close.step2') },
     { n: 3, label: t('close.step3') },
   ]
+  const usbNudge = usbNudgeKey(backup)
 
   return (
     <div
@@ -352,6 +362,21 @@ export function CloseScreen(): React.JSX.Element {
             <Badge tone="success" solid>{t('close.doneToday')}</Badge>
             <BackupPill {...backupPillProps(backup)} />
           </div>
+          {usbNudge !== null && (
+            <p
+              role="status"
+              style={{
+                margin: 0,
+                textAlign: 'center',
+                fontFamily: 'var(--font-ui)',
+                fontSize: 'var(--text-sm)',
+                fontWeight: 'var(--weight-medium)',
+                color: 'var(--warn)',
+              }}
+            >
+              {t(usbNudge)}
+            </p>
+          )}
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 12 }}>
             <StatCard
               label={t('close.summaryExpected')}

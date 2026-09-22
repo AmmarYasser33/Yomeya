@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, act } from '@testing-library/react'
 import { it, expect, vi, beforeEach } from 'vitest'
 
 // Restore overwrites the live book, so it is the one settings action kept off the benign row and put
@@ -8,6 +8,7 @@ import { it, expect, vi, beforeEach } from 'vitest'
 const statusData = vi.hoisted(() => ({ data: { pillStatus: 'ok', lastTime: '10:42م' } as unknown, refetch: vi.fn() }))
 const listData = vi.hoisted(() => ({ data: [] as unknown[], refetch: vi.fn() }))
 const snapshotMutate = vi.hoisted(() => vi.fn())
+const snapshotOpts = vi.hoisted(() => ({ current: null as null | { onSuccess?: (r: unknown) => void } }))
 const drillMutate = vi.hoisted(() => vi.fn())
 
 vi.mock('../../../../src/renderer/lib/trpc', () => ({
@@ -15,14 +16,19 @@ vi.mock('../../../../src/renderer/lib/trpc', () => ({
     backup: {
       status: { useQuery: () => statusData },
       listSnapshots: { useQuery: () => listData },
-      snapshotNow: { useMutation: () => ({ mutate: snapshotMutate, isPending: false }) },
+      snapshotNow: {
+        useMutation: (opts: { onSuccess?: (r: unknown) => void }) => {
+          snapshotOpts.current = opts
+          return { mutate: snapshotMutate, isPending: false }
+        },
+      },
       drill: { useMutation: () => ({ mutate: drillMutate, isPending: false }) },
       restore: { useMutation: () => ({ mutateAsync: vi.fn(), isPending: false }) },
     },
   },
 }))
 
-import { BackupPanel } from '../../../../src/renderer/screens/settings/panels/BackupPanel'
+import { BackupPanel, snapshotToast } from '../../../../src/renderer/screens/settings/panels/BackupPanel'
 import { t } from '../../../../src/renderer/i18n'
 
 const SNAPSHOT = {
@@ -88,4 +94,27 @@ it('takes a copy on demand', () => {
   render(<BackupPanel />)
   fireEvent.click(button(t('backup.snapshotNow')))
   expect(snapshotMutate).toHaveBeenCalledOnce()
+})
+
+it('shows when a copy last reached a stick, and says so when none ever has', () => {
+  statusData.data = { pillStatus: 'ok', lastTime: '10:42م', lastUsb: 1, lastUsbTime: '9:15م' }
+  const { unmount } = render(<BackupPanel />)
+  expect(screen.getByText('9:15م')).toBeTruthy()
+  unmount()
+  statusData.data = { pillStatus: 'ok', lastTime: '10:42م', lastUsb: null, lastUsbTime: null }
+  render(<BackupPanel />)
+  expect(screen.getByText(t('backup.noUsbYet'))).toBeTruthy()
+})
+
+it('snapshotToast: only a copy that reached the stick is plain success', () => {
+  expect(snapshotToast({ state: 'copied', path: 'E:/x.db' })).toEqual({ tone: 'success', msg: t('backup.snapshotDone') })
+  expect(snapshotToast({ state: 'absent' })).toEqual({ tone: 'warn', msg: t('backup.snapshotLocalOnly') })
+  expect(snapshotToast({ state: 'failed' })).toEqual({ tone: 'warn', msg: t('backup.snapshotUsbFailed') })
+})
+
+it('«خد نسخة دلوقتي» with no stick in says the copy is on this PC only', () => {
+  render(<BackupPanel />)
+  act(() => { snapshotOpts.current?.onSuccess?.({ local: 'C:/l.db', usb: { state: 'absent' } }) })
+  expect(screen.getByText(t('backup.snapshotLocalOnly'))).toBeTruthy()
+  expect(screen.queryByText(t('backup.snapshotDone'))).toBeNull()
 })
