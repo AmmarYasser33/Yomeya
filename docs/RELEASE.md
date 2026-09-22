@@ -72,9 +72,11 @@ issued — it mints a *different* pair, and licences signed with the old key sto
 
 ## Licensing a tester who wants to keep the app
 
-1. The tester opens **الإعدادات ← البرنامج ← الترخيص** and taps **«انسخ رقم الجهاز»**, then pastes
-   into WhatsApp. That copies the full 64-character fingerprint, which is what you need — *not* the
-   short dashed code shown on screen, which is only a display form of it. This panel is the reliable
+1. The tester opens **الإعدادات ← البرنامج ← الترخيص** and taps **«ابعت الكود على واتساب»**. That
+   opens a WhatsApp chat to the support line (`201069262663`) with the request already written,
+   including the full 64-character fingerprint, which is what you need — *not* the short dashed code
+   shown on screen, which is only a display form of it. If WhatsApp will not open on that PC,
+   **«انسخ رقم الجهاز»** copies the same fingerprint to paste by hand. This panel is the reliable
    route: the full-screen activation gate only appears if the machine's clock was turned back.
 2. Mint the licence against that fingerprint. Call the script directly:
 
@@ -96,17 +98,15 @@ issued — it mints a *different* pair, and licences signed with the old key sto
 
    Safest of all: select the printed line and paste it straight into the WhatsApp reply. The tester
    can paste it into the licence field without a file at all.
-3. The tester returns to **الإعدادات ← البرنامج ← الترخيص** and taps **«نقل الترخيص لجهاز جديد»**.
-   **This step is not optional and the label is misleading** — it reads "transfer the licence to a new
-   device", but it is the only thing that reveals the licence field, **«استورد ملف»** and **«فعّل»**.
-   Nothing on the panel is labelled "enter a licence". Warn the tester, or they will not find it.
-   They then pick the file (or paste the line), tap **«فعّل»**, and selling resumes immediately.
+3. The tester returns to **الإعدادات ← البرنامج ← الترخيص** and taps **«فعّل البرنامج»**, which
+   opens the licence field, **«استورد ملف»** and **«فعّل»**. They pick the file (or paste the line),
+   tap **«فعّل»**, and selling resumes immediately. Once activated, the same button reads
+   **«استورد رخصة جديدة»**, for a replacement licence.
 
 A licence is bound to one device: it carries that machine's fingerprint, and the app refuses it
-anywhere else with «الرخصة مربوطة بجهاز تاني». If a tester changes machines, send you the new
-device's fingerprint and mint a second licence. **«نقل الترخيص لجهاز جديد» does not release or
-revoke anything** — the old machine keeps working until you stop honouring it. There is no
-deactivation in this release.
+anywhere else with «الرخصة مربوطة بجهاز تاني». If a tester changes machines, they send you the new
+device's fingerprint and you mint a second licence. There is no deactivation in this release: the old
+machine keeps working until you stop honouring it.
 
 Use `--expires <unix-ms>` instead of `never` for a time-limited licence. Note the app has no UI for a
 licence expiry date: an expired licence reads as an ended trial, so prefer `never` for real customers.

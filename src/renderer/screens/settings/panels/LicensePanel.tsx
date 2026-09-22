@@ -5,12 +5,14 @@ import { trpc } from '../../../lib/trpc'
 import { appErrorMessage } from '../../../lib/appError'
 import { registerSettingsPanel } from '../../../app/settings/registry'
 import { SettingsCard } from '../../../app/settings/SettingsCard'
+import { whatsappActivationText } from '../../activation/whatsappText'
 
 export function LicensePanel() {
   const utils = trpc.useUtils()
   const status = trpc.license.status.useQuery()
   const deviceCode = trpc.license.deviceCode.useQuery()
   const importLicense = trpc.license.importLicenseFile.useMutation()
+  const openWhatsapp = trpc.system.openWhatsapp.useMutation()
   const activate = trpc.license.activate.useMutation({
     onSuccess: () => { void utils.license.status.invalidate(); void utils.license.trialState.invalidate() },
   })
@@ -18,6 +20,7 @@ export function LicensePanel() {
   const [licenseFile, setLicenseFile] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
+  const activated = status.data?.activated === true
 
   async function copyDeviceId() {
     const fp = status.data?.fingerprint
@@ -28,8 +31,6 @@ export function LicensePanel() {
     } catch { /* clipboard denied — the code is on screen to read out loud anyway */ }
   }
 
-  // Transfer = import the reissued, re-bound license file (the external Keygen step rebinds it to
-  // this device's fingerprint). Concrete action wired to activate — not a no-op.
   async function submit() {
     setError(null)
     try { await activate.mutateAsync({ licenseFile }); setImporting(false) }
@@ -47,7 +48,7 @@ export function LicensePanel() {
   return (
     <SettingsCard
       title={t('license.title')}
-      aside={status.data?.activated
+      aside={activated
         ? <Badge tone="success" solid>{t('license.activated')}</Badge>
         : <Badge tone="warn">{t('license.trialTitle')}</Badge>}
     >
@@ -70,13 +71,25 @@ export function LicensePanel() {
           >
             {deviceCode.data?.code}
           </div>
+          {!activated && (
+            <Button
+              variant="secondary"
+              onClick={() => openWhatsapp.mutate({
+                text: whatsappActivationText(deviceCode.data?.code ?? '', status.data?.fingerprint ?? ''),
+              })}
+            >
+              {t('license.sendWhatsapp')}
+            </Button>
+          )}
           <Button variant="secondary" onClick={copyDeviceId}>{t('license.copyDeviceId')}</Button>
         </div>
       </div>
 
       {!importing && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)' }}>
-          <Button variant="secondary" onClick={() => setImporting(true)}>{t('license.transfer')}</Button>
+          <Button variant="secondary" onClick={() => setImporting(true)}>
+            {t(activated ? 'license.reimport' : 'license.activateCta')}
+          </Button>
         </div>
       )}
 
@@ -91,7 +104,7 @@ export function LicensePanel() {
           }}
         >
           <p style={{ fontFamily: 'var(--font-ui)', fontSize: 'var(--text-sm)', color: 'var(--text-muted)' }}>
-            {t('license.reissueHint')}
+            {t(activated ? 'license.reissueHint' : 'license.trialImportHint')}
           </p>
           <Input
             label={t('license.pasteLicense')}

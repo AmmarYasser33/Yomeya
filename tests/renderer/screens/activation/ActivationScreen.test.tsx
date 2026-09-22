@@ -159,13 +159,13 @@ it('shows a verify failure as an amber status callout, never a red alert', async
 
 import { LicensePanel } from '../../../../src/renderer/screens/settings/panels/LicensePanel'
 
-it('reveals the reissued-license import field on transfer and activates the imported file', async () => {
+it('during the trial, «فعّل البرنامج» reveals the licence field and activates what is pasted', async () => {
   activate.mockClear() // isolate this test's call count from the shared mock used above
   render(<LicensePanel />)
-  // the import field is hidden until the transfer action is invoked
+  // the import field is hidden until the owner asks to activate
   expect(screen.queryByLabelText('الصق كود الرخصة')).toBeNull()
-  fireEvent.click(screen.getByText('نقل الترخيص لجهاز جديد'))
-  expect(screen.getByText('وصلتك رخصة جديدة؟ استوردها هنا')).toBeTruthy()
+  fireEvent.click(screen.getByText('فعّل البرنامج'))
+  expect(screen.getByText('وصلتك الرخصة على واتساب؟ الصقها هنا أو استورد الملف')).toBeTruthy()
   fireEvent.change(screen.getByLabelText('الصق كود الرخصة'), { target: { value: '{"payload":{},"signatureB64":"x"}' } })
   fireEvent.click(screen.getByText('فعّل'))
   await waitFor(() => expect(activate).toHaveBeenCalledOnce()) // wired to trpc.license.activate, not a no-op
@@ -174,7 +174,7 @@ it('reveals the reissued-license import field on transfer and activates the impo
 it('settings license activation invalidates license status/trialState (lifts read-only)', async () => {
   activate.mockClear()
   render(<LicensePanel />)
-  fireEvent.click(screen.getByText('نقل الترخيص لجهاز جديد'))
+  fireEvent.click(screen.getByText('فعّل البرنامج'))
   fireEvent.change(screen.getByLabelText('الصق كود الرخصة'), { target: { value: '{"payload":{},"signatureB64":"x"}' } })
   fireEvent.click(screen.getByText('فعّل'))
   await waitFor(() => expect(statusInvalidate).toHaveBeenCalled())
@@ -187,4 +187,36 @@ it('settings panel copies the full 64-char fingerprint (not the short device cod
   fireEvent.click(screen.getByText('انسخ رقم الجهاز'))
   await waitFor(() => expect(writeText).toHaveBeenCalledWith(FULL_FP))
   expect(screen.getByText('اتنسخ')).toBeTruthy()
+})
+
+it('never labels the licence import as a transfer — no such action exists', () => {
+  // The old «نقل الترخيص لجهاز جديد» label was the only way to reach the licence field, and it
+  // promised a deactivation the app has never had.
+  const { unmount } = render(<LicensePanel />)
+  expect(screen.queryByText('نقل الترخيص لجهاز جديد')).toBeNull()
+  unmount()
+  statusData.data = { ...statusData.data, activated: true, mode: 'licensed' }
+  render(<LicensePanel />)
+  expect(screen.queryByText('نقل الترخيص لجهاز جديد')).toBeNull()
+})
+
+it('once activated, the panel offers a replacement licence and no WhatsApp request', () => {
+  statusData.data = { ...statusData.data, activated: true, mode: 'licensed' }
+  render(<LicensePanel />)
+  expect(screen.queryByText('فعّل البرنامج')).toBeNull()
+  expect(screen.queryByText('ابعت الكود على واتساب')).toBeNull()
+  fireEvent.click(screen.getByText('استورد رخصة جديدة'))
+  expect(screen.getByText('وصلتك رخصة جديدة؟ استوردها هنا')).toBeTruthy()
+})
+
+it('during the trial, the panel sends the full fingerprint over WhatsApp', () => {
+  // The tester used to copy the code and paste it into WhatsApp by hand; the licence is minted
+  // against the full 64-character fingerprint, never the short on-screen code.
+  statusData.data = { ...statusData.data, fingerprint: FULL_FP }
+  render(<LicensePanel />)
+  fireEvent.click(screen.getByText('ابعت الكود على واتساب'))
+  expect(openWhatsappSpy).toHaveBeenCalledOnce()
+  const arg = openWhatsappSpy.mock.calls[0][0] as { text: string }
+  expect(arg.text).toContain(FULL_FP)
+  expect(arg.text).toContain('ABCDEF-012345-6789AB')
 })

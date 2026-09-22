@@ -20,10 +20,11 @@ which invalidates every licence already issued and needs a new installer on ever
 
 ## Per-customer provisioning
 
-1. Get the customer's full 64-character device fingerprint from **الإعدادات ← البرنامج ← الترخيص →
-   «انسخ رقم الجهاز»**, which copies exactly that value. (The activation gate has a WhatsApp button
-   that sends it too, but that gate only appears when the machine's clock was turned back, so the
-   settings panel is the route to tell a customer about.) **Do not use the short dashed code shown on
+1. Get the customer's full 64-character device fingerprint. On **الإعدادات ← البرنامج ← الترخيص**,
+   **«ابعت الكود على واتساب»** sends it to the support line in a prefilled message, and
+   **«انسخ رقم الجهاز»** copies exactly that value to paste by hand. (The full-screen activation gate
+   has the same buttons, but it only appears when the machine's clock was turned back, so the settings
+   panel is the route to tell a customer about.) **Do not use the short dashed code shown on
    screen**; that is a display form of the fingerprint, not the fingerprint itself.
 2. Run:
    ```
@@ -32,8 +33,8 @@ which invalidates every licence already issued and needs a new installer on ever
    Use `--expires <unix-ms>` instead of `never` for a time-limited license, and `--license-id <id>`
    to set a specific identifier (defaults to a timestamp-based id).
 3. Send the printed license string back to the customer. They open **الإعدادات ← البرنامج ← الترخيص**
-   and tap **«نقل الترخيص لجهاز جديد»** — despite the label, that is the only control that reveals the
-   licence field, «استورد ملف» and «فعّل». They paste (or import the file) and tap «فعّل».
+   and tap **«فعّل البرنامج»**, which reveals the licence field, «استورد ملف» and «فعّل». They paste
+   (or import the file) and tap «فعّل».
 
 ## Custody
 

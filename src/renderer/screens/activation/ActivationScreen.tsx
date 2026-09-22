@@ -5,6 +5,7 @@ import { trpc } from '../../lib/trpc'
 import { useLicenseStore } from '../../stores/license'
 import { GateShell } from '../../app/GateShell'
 import { appErrorMessage } from '../../lib/appError'
+import { whatsappActivationText } from './whatsappText'
 
 function trialTone(daysLeft: number): 'brand' | 'warn' | 'danger' {
   if (daysLeft <= 1) return 'danger'
@@ -109,9 +110,7 @@ function ActivateCard() {
           variant="secondary"
           onClick={() =>
             openWhatsapp.mutate({
-              text: t('license.whatsappPrefill')
-                .replace('{code}', deviceCode.data?.code ?? '')
-                .replace('{fp}', status.data?.fingerprint ?? ''),
+              text: whatsappActivationText(deviceCode.data?.code ?? '', status.data?.fingerprint ?? ''),
             })
           }
         >
