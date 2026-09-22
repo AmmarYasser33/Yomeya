@@ -1,15 +1,13 @@
 // src/main/services/backup/index.ts  (router + config seam; see snapshot.ts/destinations.ts for the engine)
 import { z } from 'zod'
 import { join, resolve, relative, isAbsolute } from 'path'
-import { readdirSync, existsSync } from 'fs'
+import { readdirSync, existsSync, readFileSync, writeFileSync, mkdirSync } from 'fs'
 import { router, protectedProcedure } from '../../trpc/trpc'
 import { appError } from '../../trpc/errors'
 import { readManifest, restoreSnapshot, type BackupManifest } from './snapshot'
 import { fanOut, detectUsb as defaultDetectUsb, type FanOutResult } from './destinations'
 import type { Ctx } from '../../trpc/context'
 import { now, formatDateTime } from '../../lib/time'
-import { appMeta } from '../../db/schema'
-import { eq } from 'drizzle-orm'
 
 let CONFIG: { root: string; livePath: string; detectUsb: () => Promise<string | null> } = {
   root: join(process.env.APPDATA ?? process.cwd(), 'Yomeya', 'backups'),
@@ -54,12 +52,25 @@ function listLocal(): { path: string; manifest: BackupManifest }[] {
   return found.sort((a, b) => b.manifest.createdAt - a.manifest.createdAt)
 }
 
-const LAST_USB_KEY = 'backup_last_usb_at'
+// When a copy last landed on a stick. A stick is usually carried off, so this can only be known by
+// writing it down as it happens. It lives beside the backups, not in the books: restore swaps the
+// database, and no snapshot holds the stamp for its own copy — yet the stick still holds what it holds.
+const usbStampPath = (): string => join(CONFIG.root, 'last-usb-copy')
 
-function lastUsbCopy(db: Ctx['db']): number | null {
-  const row = db.select().from(appMeta).where(eq(appMeta.key, LAST_USB_KEY)).get()
-  const at = row ? Number(row.value) : NaN
-  return Number.isFinite(at) ? at : null
+function recordUsbCopy(at: number): void {
+  try {
+    mkdirSync(CONFIG.root, { recursive: true })
+    writeFileSync(usbStampPath(), String(at))
+  } catch { /* a lost stamp only under-reports; it must never cost the copy */ }
+}
+
+function lastUsbCopy(): number | null {
+  try {
+    const at = Number(readFileSync(usbStampPath(), 'utf8').trim())
+    return Number.isFinite(at) && at > 0 ? at : null
+  } catch {
+    return null
+  }
 }
 
 // One copy to every destination the shop actually has: the local folder, plus a USB stick when one
@@ -71,19 +82,13 @@ export async function backupNow(db: Ctx['db']): Promise<FanOutResult> {
     usbDir: usbRoot ? join(usbRoot, 'Yomeya Backups') : undefined,
     snapshotName: snapshotName(),
   })
-  // A stick is usually carried off, so when a copy last landed on one can only be known by writing
-  // it down as it happens.
-  if (res.usb.state === 'copied') {
-    const at = String(now())
-    db.insert(appMeta).values({ key: LAST_USB_KEY, value: at })
-      .onConflictDoUpdate({ target: appMeta.key, set: { value: at } }).run()
-  }
+  if (res.usb.state === 'copied') recordUsbCopy(now())
   return res
 }
 
 
 export const backupRouter = router({
-  status: protectedProcedure.query(({ ctx }) => {
+  status: protectedProcedure.query(() => {
     const snaps = listLocal()
     const last = snaps[0]?.manifest.createdAt ?? null
     // Both destinations are local, so a copy is either recent enough to be calm or old enough to
@@ -91,7 +96,7 @@ export const backupRouter = router({
     // judges the local copy alone; the stick's history is reported beside it, not folded into it.
     const fresh = last !== null && now() - last < 26 * 3600 * 1000
     const pillStatus: 'ok' | 'stale' = fresh ? 'ok' : 'stale'
-    const lastUsb = lastUsbCopy(ctx.db)
+    const lastUsb = lastUsbCopy()
     return {
       lastOk: last,
       pillStatus,

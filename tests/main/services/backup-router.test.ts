@@ -134,3 +134,25 @@ it('a copy taken with no stick in leaves the USB stamp alone', async () => {
   expect(st.lastUsbTime).toBeNull()
   expect(st.pillStatus).toBe('ok') // the pill still judges the local copy only
 })
+
+it('the stick time survives restoring a snapshot', async () => {
+  // The time was kept in the books, which restore replaces — and no snapshot holds the stamp for its
+  // own stick copy, since the stamp is written after the snapshot is taken. Restoring rolled the
+  // Settings USB row back, often to «لسه ما اتنسختش على فلاشة», while the stick still held the copy.
+  backup.__setBackupConfig({ detectUsb: async () => join(dir, 'stick') })
+  const { local } = await caller.backup.snapshotNow()
+  const stamped = (await caller.backup.status()).lastUsb
+  expect(typeof stamped).toBe('number')
+  await caller.backup.restore({ path: local, confirm: true })
+  db = openDb(join(dir, 'live.db'))
+  caller = createCaller({ db, token: null })
+  expect((await caller.backup.status()).lastUsb).toBe(stamped)
+})
+
+it('a stick that refused the copy records no stick time', async () => {
+  writeFileSync(join(dir, 'blocked'), 'not a directory')
+  backup.__setBackupConfig({ detectUsb: async () => join(dir, 'blocked') })
+  const res = await caller.backup.snapshotNow()
+  expect(res.usb).toEqual({ state: 'failed' })
+  expect((await caller.backup.status()).lastUsb).toBeNull()
+})
