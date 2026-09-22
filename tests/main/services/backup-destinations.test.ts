@@ -1,6 +1,6 @@
 // tests/main/services/backup-destinations.test.ts
 import { it, expect, beforeEach, afterEach } from 'vitest'
-import { mkdtempSync, rmSync, writeFileSync, readdirSync, existsSync } from 'fs'
+import { mkdtempSync, rmSync, writeFileSync, readdirSync, existsSync, mkdirSync, utimesSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
 import { openDb, runMigrations } from '../../../src/main/db/client'
@@ -79,4 +79,36 @@ it('a USB leg that fails still leaves the local copy and reports the stick as fa
   const res = fanOut(db, { localDir, usbDir: join(blocked, 'Yomeya Backups'), snapshotName: 'snap.db' })
   expect(existsSync(res.local)).toBe(true)
   expect(res.usb).toEqual({ state: 'failed' })
+})
+
+// A folder already at its keep-limit whose OLDEST entry cannot be deleted. A directory named like a
+// snapshot is the deterministic stand-in for a copy held open by antivirus: rmSync throws on both.
+function fullFolderWithStuckOldest(d: string, keep: number): void {
+  mkdirSync(d, { recursive: true })
+  for (let i = 0; i < keep; i++) writeFileSync(join(d, `s${String(i).padStart(3, '0')}.db`), 'x')
+  const stuck = join(d, 'aaa-stuck.db')
+  mkdirSync(stuck)
+  const old = new Date('2020-01-01T00:00:00Z')
+  utimesSync(stuck, old, old)
+}
+
+it('a stick whose oldest copy cannot be pruned still reports the copy that landed', () => {
+  // Pruning ran inside the same try as the copy, so a locked month-old file turned a copy that had
+  // fully landed into «الفلاشة ما خدتش النسخة» — and withheld the stick timestamp.
+  const usbDir = join(dir, 'usb')
+  fullFolderWithStuckOldest(usbDir, 30)
+  const res = fanOut(db, { localDir: join(dir, 'local'), usbDir, snapshotName: 'snap.db' })
+  expect(res.usb.state).toBe('copied')
+  expect(existsSync(join(usbDir, 'snap.db'))).toBe(true)
+  expect(existsSync(join(usbDir, 'snap.db.manifest.json'))).toBe(true)
+})
+
+it('a local folder whose oldest copy cannot be pruned still keeps and reports the new copy', () => {
+  // The same fault on the local side threw out of fanOut entirely: the close reported no copy at
+  // all and the pill went red over a snapshot sitting on disk.
+  const localDir = join(dir, 'local')
+  fullFolderWithStuckOldest(localDir, 60)
+  const res = fanOut(db, { localDir, snapshotName: 'snap.db' })
+  expect(existsSync(res.local)).toBe(true)
+  expect(res.usb).toEqual({ state: 'absent' })
 })

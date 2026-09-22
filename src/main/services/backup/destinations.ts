@@ -3,6 +3,9 @@ import { copyFileSync, mkdirSync, readdirSync, rmSync, statSync, existsSync } fr
 import { join, basename } from 'path'
 import { execFile } from 'child_process'
 import { takeSnapshot } from './snapshot'
+import { createLogger } from '../../lib/logger'
+
+const log = createLogger('backup')
 
 // Whether the off-device copy happened. "No stick in" and "the stick refused the copy" need
 // different words to the owner, and both differ from a copy that landed.
@@ -21,11 +24,17 @@ export function enforceRetention(dir: string, keep: number): void {
   }
 }
 
+// Pruning is housekeeping and says nothing about whether this copy landed. One old file held open —
+// antivirus scanning it is enough for rmSync to throw on Windows — must not report a copy as lost.
+function prune(dir: string, keep: number): void {
+  try { enforceRetention(dir, keep) } catch (e) { log.warn('backup retention failed', dir, e) }
+}
+
 export function fanOut(db: any, opts: { localDir: string; usbDir?: string; snapshotName: string }): FanOutResult {
   mkdirSync(opts.localDir, { recursive: true })
   const localPath = join(opts.localDir, opts.snapshotName)
   takeSnapshot(db, localPath)
-  enforceRetention(opts.localDir, 60)
+  prune(opts.localDir, 60)
 
   // The local copy has already landed. A stick pulled mid-write, a full or write-protected volume —
   // none of that may turn a successful backup into a reported failure, so the USB leg fails on its
@@ -37,11 +46,11 @@ export function fanOut(db: any, opts: { localDir: string; usbDir?: string; snaps
       const usbPath = join(opts.usbDir, basename(localPath))
       copyFileSync(localPath, usbPath)                     // copy the SNAPSHOT, never the live DB
       copyFileSync(`${localPath}.manifest.json`, `${usbPath}.manifest.json`)
-      enforceRetention(opts.usbDir, 30)
       usb = { state: 'copied', path: usbPath }
     } catch {
       usb = { state: 'failed' }
     }
+    if (usb.state === 'copied') prune(opts.usbDir, 30)
   }
   return { local: localPath, usb }
 }
