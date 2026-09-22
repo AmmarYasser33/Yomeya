@@ -10,7 +10,7 @@ const closeDay = vi.hoisted(() =>
   vi.fn(() => new Promise((resolve) => setTimeout(() => resolve({
     dayClose: { id: 1, businessDate: '2026-09-12', opening: 0, expected: 4000, counted: 4000, diff: 0, note: null, createdAt: 1 },
     summary: { sales: 4000, invoiceCount: 1, grossProfit: 1000, newCredit: 0, expenses: 0 },
-    backup: { ok: true, at: 1 },
+    backup: { ok: true, at: 1, usb: 'absent' },
   }), 40))),
 )
 
@@ -45,4 +45,28 @@ it('a second F9 while the close is still running cannot seal a second session', 
 
   await waitFor(() => expect(screen.getByText(t('close.doneToday'))).toBeTruthy())
   expect(closeDay).toHaveBeenCalledTimes(1)
+})
+
+it('a close whose copy stayed on this PC says so under the pill, politely', async () => {
+  render(<CloseScreen />)
+  fireEvent.click(await screen.findByRole('button', { name: t('close.goCount') }))
+  fireEvent.change(screen.getByLabelText(t('close.counted')), { target: { value: '40.00' } })
+  fireEvent.keyDown(window, { key: 'F9' })
+  const line = await screen.findByText(t('close.usbAbsent'))
+  expect(line.getAttribute('role')).toBe('status') // a nudge, never an alert
+})
+
+it('a close whose copy reached the stick adds no line', async () => {
+  closeDay.mockImplementationOnce(async () => ({
+    dayClose: { id: 2, businessDate: '2026-09-12', opening: 0, expected: 4000, counted: 4000, diff: 0, note: null, createdAt: 2 },
+    summary: { sales: 4000, invoiceCount: 1, grossProfit: 1000, newCredit: 0, expenses: 0 },
+    backup: { ok: true, at: 2, usb: 'copied' },
+  }))
+  render(<CloseScreen />)
+  fireEvent.click(await screen.findByRole('button', { name: t('close.goCount') }))
+  fireEvent.change(screen.getByLabelText(t('close.counted')), { target: { value: '40.00' } })
+  fireEvent.keyDown(window, { key: 'F9' })
+  await screen.findByText(t('close.doneToday'))
+  expect(screen.queryByText(t('close.usbAbsent'))).toBeNull()
+  expect(screen.queryByText(t('close.usbFailed'))).toBeNull()
 })

@@ -32,6 +32,15 @@ it('lockBooks with no PIN set opens PIN setup instead of a lock screen nothing c
   expect(s.activeSettingsSection).toBe('security')
 })
 
+it('lockBooks with no PIN clears a stale books-locked flag', async () => {
+  // Without a PIN nothing can be locked, so a leftover flag would only hide the top-bar figures and
+  // keep lock icons on the nav for the rest of the session.
+  useAppStore.setState({ booksLocked: true })
+  const { client } = lockClient(async () => ({ hasPin: false }))
+  await lockBooks(client)
+  expect(useAppStore.getState().booksLocked).toBe(false)
+})
+
 it('lockBooks still locks when it cannot tell whether a PIN exists', async () => {
   // Fail closed: refusing to lock could leave the books open while the owner believes them shut.
   const { mutate, client } = lockClient(async () => { throw new Error('bridge down') })

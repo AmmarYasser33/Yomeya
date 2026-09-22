@@ -36,6 +36,7 @@ export async function lockBooks(client: LockBooksClient | null = defaultClient()
   }
   const store = useAppStore.getState()
   if (hasPin === false) {
+    store.setBooksLocked(false) // nothing can lock without a PIN, so a leftover flag is stale
     store.setActiveSettingsSection('security')
     store.setRoute('settings')
     return
