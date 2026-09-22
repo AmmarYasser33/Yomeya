@@ -112,3 +112,25 @@ it('one unreadable snapshot does not hide the copies that are fine', () => {
     expect((await caller.backup.drill()).manifest.schemaVersion).toBe(1)
   })
 })
+
+it('status remembers when a copy last reached a stick, even after it is unplugged', async () => {
+  // A stick is usually pulled out and carried home, so the time a copy landed on it has to be
+  // recorded when it happens — it cannot be read back off a stick that is not there.
+  expect((await caller.backup.status()).lastUsb).toBeNull()
+  backup.__setBackupConfig({ detectUsb: async () => join(dir, 'stick') })
+  const res = await caller.backup.snapshotNow()
+  expect(res.usb.state).toBe('copied')
+  backup.__setBackupConfig({ detectUsb: async () => null })
+  const st = await caller.backup.status()
+  expect(typeof st.lastUsb).toBe('number')
+  expect(typeof st.lastUsbTime).toBe('string')
+})
+
+it('a copy taken with no stick in leaves the USB stamp alone', async () => {
+  const res = await caller.backup.snapshotNow()
+  expect(res.usb).toEqual({ state: 'absent' })
+  const st = await caller.backup.status()
+  expect(st.lastUsb).toBeNull()
+  expect(st.lastUsbTime).toBeNull()
+  expect(st.pillStatus).toBe('ok') // the pill still judges the local copy only
+})

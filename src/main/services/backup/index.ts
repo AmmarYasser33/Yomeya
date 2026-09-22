@@ -8,6 +8,8 @@ import { readManifest, restoreSnapshot, type BackupManifest } from './snapshot'
 import { fanOut, detectUsb as defaultDetectUsb, type FanOutResult } from './destinations'
 import type { Ctx } from '../../trpc/context'
 import { now, formatDateTime } from '../../lib/time'
+import { appMeta } from '../../db/schema'
+import { eq } from 'drizzle-orm'
 
 let CONFIG: { root: string; livePath: string; detectUsb: () => Promise<string | null> } = {
   root: join(process.env.APPDATA ?? process.cwd(), 'Yomeya', 'backups'),
@@ -52,26 +54,51 @@ function listLocal(): { path: string; manifest: BackupManifest }[] {
   return found.sort((a, b) => b.manifest.createdAt - a.manifest.createdAt)
 }
 
+const LAST_USB_KEY = 'backup_last_usb_at'
+
+function lastUsbCopy(db: Ctx['db']): number | null {
+  const row = db.select().from(appMeta).where(eq(appMeta.key, LAST_USB_KEY)).get()
+  const at = row ? Number(row.value) : NaN
+  return Number.isFinite(at) ? at : null
+}
+
 // One copy to every destination the shop actually has: the local folder, plus a USB stick when one
 // is in. Exported so the close ritual takes exactly the copy the settings button takes.
 export async function backupNow(db: Ctx['db']): Promise<FanOutResult> {
   const usbRoot = await CONFIG.detectUsb()
-  return fanOut(db, {
+  const res = fanOut(db, {
     localDir: join(CONFIG.root, 'local'),
     usbDir: usbRoot ? join(usbRoot, 'Yomeya Backups') : undefined,
     snapshotName: snapshotName(),
   })
+  // A stick is usually carried off, so when a copy last landed on one can only be known by writing
+  // it down as it happens.
+  if (res.usb.state === 'copied') {
+    const at = String(now())
+    db.insert(appMeta).values({ key: LAST_USB_KEY, value: at })
+      .onConflictDoUpdate({ target: appMeta.key, set: { value: at } }).run()
+  }
+  return res
 }
 
+
 export const backupRouter = router({
-  status: protectedProcedure.query(() => {
+  status: protectedProcedure.query(({ ctx }) => {
     const snaps = listLocal()
     const last = snaps[0]?.manifest.createdAt ?? null
     // Both destinations are local, so a copy is either recent enough to be calm or old enough to
-    // nudge — there is no in-flight state to report while no off-device upload is offered.
+    // nudge — there is no in-flight state to report while no off-device upload is offered. The pill
+    // judges the local copy alone; the stick's history is reported beside it, not folded into it.
     const fresh = last !== null && now() - last < 26 * 3600 * 1000
     const pillStatus: 'ok' | 'stale' = fresh ? 'ok' : 'stale'
-    return { lastOk: last, pillStatus, lastTime: last ? formatDateTime(last) : null }
+    const lastUsb = lastUsbCopy(ctx.db)
+    return {
+      lastOk: last,
+      pillStatus,
+      lastTime: last ? formatDateTime(last) : null,
+      lastUsb,
+      lastUsbTime: lastUsb !== null ? formatDateTime(lastUsb) : null,
+    }
   }),
 
   snapshotNow: protectedProcedure.mutation(({ ctx }) => backupNow(ctx.db)),

@@ -4,7 +4,11 @@ import { join, basename } from 'path'
 import { execFile } from 'child_process'
 import { takeSnapshot } from './snapshot'
 
-export interface FanOutResult { local: string; usb: string | null }
+// Whether the off-device copy happened. "No stick in" and "the stick refused the copy" need
+// different words to the owner, and both differ from a copy that landed.
+export type UsbOutcome = { state: 'copied'; path: string } | { state: 'absent' } | { state: 'failed' }
+export type UsbState = UsbOutcome['state']
+export interface FanOutResult { local: string; usb: UsbOutcome }
 
 export function enforceRetention(dir: string, keep: number): void {
   if (!existsSync(dir)) return
@@ -26,7 +30,7 @@ export function fanOut(db: any, opts: { localDir: string; usbDir?: string; snaps
   // The local copy has already landed. A stick pulled mid-write, a full or write-protected volume —
   // none of that may turn a successful backup into a reported failure, so the USB leg fails on its
   // own. The caller learns which destinations actually took a copy from the result.
-  let usb: string | null = null
+  let usb: UsbOutcome = { state: 'absent' }
   if (opts.usbDir) {
     try {
       mkdirSync(opts.usbDir, { recursive: true })
@@ -34,9 +38,9 @@ export function fanOut(db: any, opts: { localDir: string; usbDir?: string; snaps
       copyFileSync(localPath, usbPath)                     // copy the SNAPSHOT, never the live DB
       copyFileSync(`${localPath}.manifest.json`, `${usbPath}.manifest.json`)
       enforceRetention(opts.usbDir, 30)
-      usb = usbPath
+      usb = { state: 'copied', path: usbPath }
     } catch {
-      usb = null
+      usb = { state: 'failed' }
     }
   }
   return { local: localPath, usb }

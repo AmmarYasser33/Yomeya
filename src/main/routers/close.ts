@@ -8,6 +8,7 @@ import { assertWritable } from '../services/license'
 import { now, businessDate } from '../lib/time'
 import { createLogger } from '../lib/logger'
 import type { Ctx } from '../trpc/context'
+import type { FanOutResult, UsbState } from '../services/backup/destinations'
 
 const log = createLogger('close')
 
@@ -20,13 +21,14 @@ export interface SessionSummary {
   sales: number; invoiceCount: number; grossProfit: number; newCredit: number; expenses: number
 }
 
-export interface CloseBackupResult { ok: boolean; at: number | null }
+// `usb` says whether the off-device copy happened; null when no copy was taken at all.
+export interface CloseBackupResult { ok: boolean; at: number | null; usb: UsbState | null }
 
 // A backup nobody presses is not a backup. The close is the one moment the owner is reliably at the
 // machine and finished for the session, so it is where the copy gets taken. Wired once at boot and
 // left unwired everywhere else, so a close outside the running app writes no files.
-let CLOSE_BACKUP: ((db: Ctx['db']) => Promise<unknown>) | null = null
-export function __setCloseBackup(fn: ((db: Ctx['db']) => Promise<unknown>) | null): void { CLOSE_BACKUP = fn }
+let CLOSE_BACKUP: ((db: Ctx['db']) => Promise<FanOutResult>) | null = null
+export function __setCloseBackup(fn: ((db: Ctx['db']) => Promise<FanOutResult>) | null): void { CLOSE_BACKUP = fn }
 
 const BRANCH = 1 // single-branch in Phase 1; close math is scoped to this branch
 
@@ -124,11 +126,11 @@ export const closeRouter = router({
 
       // The money is already committed. A copy that fails is worth a log line and a quiet pill —
       // never the owner's close.
-      let backup: CloseBackupResult = { ok: false, at: null }
+      let backup: CloseBackupResult = { ok: false, at: null, usb: null }
       if (CLOSE_BACKUP) {
         try {
-          await CLOSE_BACKUP(ctx.db)
-          backup = { ok: true, at: ts }
+          const copy = await CLOSE_BACKUP(ctx.db)
+          backup = { ok: true, at: ts, usb: copy.usb.state }
         } catch (e) {
           log.error('post-close backup failed', e)
         }

@@ -161,11 +161,29 @@ it('a backup that fails never costs the owner the close', async () => {
   expect((await caller.close.lastClose())!.counted).toBe(50000)
   expect(res.backup.ok).toBe(false)
   expect(res.backup.at).toBeNull()
+  expect(res.backup.usb).toBeNull()
+})
+
+it('the close says when its copy never reached a stick', async () => {
+  // A local copy alone sits on the same disk as the books. The owner has to be told it is the only one.
+  __setCloseBackup(backup.backupNow)
+  const res = await caller.close.closeDay({ counted: 50000 })
+  expect(res.backup.ok).toBe(true)
+  expect(res.backup.usb).toBe('absent')
+})
+
+it('the close says when its copy did reach a stick', async () => {
+  backup.__setBackupConfig({ detectUsb: async () => join(tmp, 'stick') })
+  __setCloseBackup(backup.backupNow)
+  const res = await caller.close.closeDay({ counted: 50000 })
+  expect(res.backup.ok).toBe(true)
+  expect(res.backup.usb).toBe('copied')
+  expect((await caller.backup.status()).lastUsb).not.toBeNull()
 })
 
 it('closes cleanly when no backup is wired', async () => {
   const res = await caller.close.closeDay({ counted: 50000 })
-  expect(res.backup).toEqual({ ok: false, at: null })
+  expect(res.backup).toEqual({ ok: false, at: null, usb: null })
   expect(localSnapshots()).toHaveLength(0)
 })
 

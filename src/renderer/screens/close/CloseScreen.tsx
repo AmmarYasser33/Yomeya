@@ -17,6 +17,8 @@ export function diffTone(diff: number): 'in' | 'out' | 'warn' {
   return 'warn'                 // زيادة — amber (surplus is amber by design)
 }
 
+const NO_BACKUP: CloseBackupResult = { ok: false, at: null, usb: null }
+
 /** The close's own backup outcome as the pill shows it: a copy that happened is calm and stamped
  *  with the moment it was taken; one that did not is the same nudge the top bar carries. */
 export function backupPillProps(backup: CloseBackupResult): { status: 'ok' | 'stale'; time: string | undefined } {
@@ -49,7 +51,7 @@ export function CloseScreen(): React.JSX.Element {
   const [reason, setReason] = React.useState('')
   const [lastClose, setLastClose] = React.useState<DayClose | null>(null)
   const [summary, setSummary] = React.useState<SessionSummary | null>(null)
-  const [backup, setBackup] = React.useState<CloseBackupResult>({ ok: false, at: null })
+  const [backup, setBackup] = React.useState<CloseBackupResult>(NO_BACKUP)
   const [busy, setBusy] = React.useState(false)
   // The F9 handler closes over its own render's state, so `busy` is stale there. A ref is read live,
   // which is what matters now the close takes a copy and stays in flight for seconds rather than
@@ -134,7 +136,7 @@ export function CloseScreen(): React.JSX.Element {
     setReason('')
     setLastClose(null)
     setSummary(null)
-    setBackup({ ok: false, at: null })
+    setBackup(NO_BACKUP)
     // Reload expected for the new day
     const client = clientRef.current
     if (!client) return

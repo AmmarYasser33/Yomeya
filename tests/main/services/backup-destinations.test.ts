@@ -23,7 +23,8 @@ it('fans out to local + USB and queues nothing', () => {
   const localDir = join(dir, 'local'); const usbDir = join(dir, 'usb')
   const res = fanOut(db, { localDir, usbDir, snapshotName: 'snap.db' })
   expect(existsSync(res.local)).toBe(true)
-  expect(res.usb && existsSync(res.usb)).toBe(true)
+  expect(res.usb.state).toBe('copied')
+  expect(res.usb.state === 'copied' && existsSync(res.usb.path)).toBe(true)
   // The cloud destination is not offered, so a snapshot must not leave an upload row behind — an
   // un-drained queue is what pinned the backup pill to its amber uploading state forever.
   expect(db.select().from(backupQueue).all()).toHaveLength(0)
@@ -59,7 +60,15 @@ it('treats an unprobeable USB port as no stick, so the local copy still happens'
   expect(await detectUsb(() => Promise.reject(new Error('probe timed out')))).toBeNull()
 })
 
-it('a USB leg that fails still leaves the local copy and reports the stick as absent', () => {
+it('with no stick plugged in, the result says the USB copy is absent', () => {
+  // "No stick" and "the stick refused the copy" were both reported as null, so neither the close
+  // nor the settings panel could tell the owner that every copy sat on the same disk as the books.
+  const res = fanOut(db, { localDir: join(dir, 'local'), snapshotName: 'snap.db' })
+  expect(existsSync(res.local)).toBe(true)
+  expect(res.usb).toEqual({ state: 'absent' })
+})
+
+it('a USB leg that fails still leaves the local copy and reports the stick as failed', () => {
   // The local snapshot is written first. A stick pulled mid-copy, or a write-protected volume, used
   // to throw out of fanOut — turning a backup that had already succeeded locally into a reported
   // failure, and (at close time) a red pill over a perfectly good copy.
@@ -69,5 +78,5 @@ it('a USB leg that fails still leaves the local copy and reports the stick as ab
   writeFileSync(blocked, 'not a directory')
   const res = fanOut(db, { localDir, usbDir: join(blocked, 'Yomeya Backups'), snapshotName: 'snap.db' })
   expect(existsSync(res.local)).toBe(true)
-  expect(res.usb).toBeNull()
+  expect(res.usb).toEqual({ state: 'failed' })
 })

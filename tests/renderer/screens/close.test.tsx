@@ -21,6 +21,6 @@ it('backupPillProps: a copy that happened is calm and stamped, one that did not 
   // The close screen used to show a hardcoded green pill whatever happened, which is the one place
   // the owner would believe it.
   const at = Date.UTC(2026, 5, 30, 9, 0)
-  expect(backupPillProps({ ok: true, at })).toEqual({ status: 'ok', time: formatDateTime(at) })
-  expect(backupPillProps({ ok: false, at: null })).toEqual({ status: 'stale', time: undefined })
+  expect(backupPillProps({ ok: true, at, usb: 'copied' })).toEqual({ status: 'ok', time: formatDateTime(at) })
+  expect(backupPillProps({ ok: false, at: null, usb: null })).toEqual({ status: 'stale', time: undefined })
 })
