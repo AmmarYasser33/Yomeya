@@ -22,6 +22,17 @@ export async function unlockWithPin(
   }
 }
 
+// Whether Main holds a PIN at all; null when the question could not be asked.
+export async function pinConfigured(
+  client: { settings: { hasPin: { query: () => Promise<{ hasPin: boolean }> } } },
+): Promise<boolean | null> {
+  try {
+    return (await client.settings.hasPin.query()).hasPin
+  } catch {
+    return null
+  }
+}
+
 export function LockScreen(): React.JSX.Element {
   const unlock = useAppStore((s) => s.unlock)
   const [pin, setPin] = React.useState('')
@@ -55,6 +66,15 @@ export function LockScreen(): React.JSX.Element {
   React.useEffect(() => {
     if (pin.length === PIN_LENGTH) attempt(pin)
   }, [pin, attempt])
+
+  // No PIN stored means no PIN can open this screen, so it steps aside rather than trap the owner.
+  React.useEffect(() => {
+    const client = clientRef.current
+    if (!client) return
+    let live = true
+    void pinConfigured(client).then((configured) => { if (live && configured === false) unlock() })
+    return () => { live = false }
+  }, [unlock])
 
   return (
     <div

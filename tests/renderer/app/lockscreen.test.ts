@@ -17,3 +17,12 @@ it('returns false when settings.unlock rejects (wrong PIN or active lockout)', a
   const client = { settings: { unlock: { mutate } } }
   expect(await unlockWithPin(client, '0000')).toBe(false)
 })
+
+// Without a PIN there is nothing to type, so the lock screen must be able to tell and step aside.
+import { pinConfigured } from '../../../src/renderer/app/LockScreen'
+
+it('pinConfigured reports whether Main holds a PIN, and null when it cannot tell', async () => {
+  expect(await pinConfigured({ settings: { hasPin: { query: vi.fn().mockResolvedValue({ hasPin: false }) } } })).toBe(false)
+  expect(await pinConfigured({ settings: { hasPin: { query: vi.fn().mockResolvedValue({ hasPin: true }) } } })).toBe(true)
+  expect(await pinConfigured({ settings: { hasPin: { query: vi.fn().mockRejectedValue(new Error('x')) } } })).toBeNull()
+})
