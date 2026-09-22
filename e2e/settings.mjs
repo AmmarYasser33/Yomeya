@@ -8,6 +8,11 @@
 //   4. Restore is disabled with no snapshot, and once one exists it opens a modal that requires a
 //      deliberate pick + a red confirm (the confirm is NOT clicked: the preview is the assertion).
 //   5. No horizontal page scroll at the 1366×768 floor.
+//   6. During the trial the licence panel names its import «فعّل البرنامج» and offers WhatsApp — never the
+//      old «نقل الترخيص لجهاز جديد», which promised a transfer that does not exist. The copy toast and the
+//      USB row agree about whether a stick took the copy.
+//   7. On a shop with no PIN, the sidebar «اقفل الشاشة» opens PIN setup instead of a lock screen that no
+//      PIN can open.
 // Run after `npm run build` with the Electron-ABI binary (`npm run rebuild:electron`):
 //   node e2e/settings.mjs
 import { _electron as electron } from 'playwright'
@@ -33,6 +38,14 @@ const RESTORE_OPEN = 'اختار نسخة للاسترجاع'
 const RESTORE_CONFIRM = 'نفّذ الاسترجاع'
 const SAFETY_GROUP = 'حالة أمان بياناتك'
 const LOCK_BOOKS = 'اقفل الدفاتر دلوقتي'
+const ACTIVATE_CTA = 'فعّل البرنامج'
+const OLD_TRANSFER = 'نقل الترخيص لجهاز جديد'
+const SEND_WHATSAPP = 'ابعت الكود على واتساب'
+const SNAPSHOT_DONE = 'اتحفظت النسخة'
+const SNAPSHOT_LOCAL_ONLY = 'اتحفظت على الجهاز بس — مفيش فلاشة'
+const NO_USB_YET = 'لسه ما اتنسختش على فلاشة'
+const SIDEBAR_LOCK = 'اقفل الشاشة'
+const LOCK_TITLE = 'اكتب الرقم السري'
 
 const RING = 'rgba(77, 90, 160, 0.45) 0px 0px 0px 3px'
 const DANGER = 'rgb(192, 57, 43)' // --money-out-solid
@@ -138,6 +151,12 @@ const strip = win.getByRole('group', { name: SAFETY_GROUP })
 const stripChips = await strip.getByRole('button').count()
 await strip.getByRole('button').nth(1).click() // the license chip → «البرنامج»
 const programOpened = await win.getByText('كود الجهاز', { exact: true }).count()
+// The WhatsApp button is counted, never clicked: it hands a wa.me link to the OS browser.
+const licence = {
+  activate: await win.getByRole('button', { name: ACTIVATE_CTA, exact: true }).count(),
+  whatsapp: await win.getByRole('button', { name: SEND_WHATSAPP, exact: true }).count(),
+  transfer: await win.getByText(OLD_TRANSFER).count(),
+}
 await win.screenshot({ path: 'e2e/__shots__/settings-program.png' })
 
 // ---------------------------------------------------------------------------
@@ -158,6 +177,14 @@ await win.waitForFunction(
   RESTORE_OPEN,
   { timeout: 20000 },
 )
+// A stick may or may not be plugged into the machine running this, so the check is that the toast
+// and the USB row tell the same story, not which story it is.
+await win.getByText(SNAPSHOT_DONE).or(win.getByText(SNAPSHOT_LOCAL_ONLY)).first().waitFor({ state: 'visible', timeout: 10000 })
+const snapshotToast = {
+  localOnly: await win.getByText(SNAPSHOT_LOCAL_ONLY).count(),
+  done: await win.getByText(SNAPSHOT_DONE).count(),
+  noUsbRow: await win.getByText(NO_USB_YET).count(),
+}
 await restoreBtn.click()
 const dialog = win.getByRole('dialog')
 await dialog.waitFor({ state: 'visible', timeout: 10000 })
@@ -189,6 +216,19 @@ const overflow = await win.evaluate(() => {
   }
 })
 
+// ---------------------------------------------------------------------------
+// 7. The sidebar lock on a shop with no PIN
+// ---------------------------------------------------------------------------
+await win.locator('nav').getByText('البيع', { exact: true }).click()
+await win.locator('nav').getByRole('button', { name: SIDEBAR_LOCK }).click()
+await win.getByLabel('الرقم السري الجديد').waitFor({ state: 'visible', timeout: 10000 }).catch(() => {})
+const noPinLock = {
+  lockScreen: await win.getByText(LOCK_TITLE, { exact: true }).count(),
+  pinSetup: await win.getByLabel('الرقم السري الجديد').count(),
+  rail: await win.getByRole('navigation', { name: 'أقسام الإعدادات' }).count(),
+}
+await win.screenshot({ path: 'e2e/__shots__/settings-no-pin-lock.png' })
+
 await app.close()
 rmSync(userDataDir, { recursive: true, force: true })
 
@@ -206,6 +246,9 @@ console.log(`confirm before pick      : ${confirmBeforePick} (after pick: ${conf
 console.log(`dialog closed on Escape  : ${dialogClosed}`)
 console.log(`lock hidden without PIN  : ${lockHiddenWithoutPin}`)
 console.log(`page overflow            : ${JSON.stringify(overflow)}`)
+console.log(`licence panel            : ${JSON.stringify(licence)}`)
+console.log(`snapshot toast / USB row : ${JSON.stringify(snapshotToast)}`)
+console.log(`no-PIN sidebar lock      : ${JSON.stringify(noPinLock)}`)
 console.log(`errors (${errors.length}):`)
 for (const e of errors) console.log(`  - ${e}`)
 
@@ -235,6 +278,14 @@ if (!dialogClosed) fail('Escape did not dismiss the restore dialog')
 if (!lockHiddenWithoutPin) fail('the lock action showed with no PIN set — it would strand the owner')
 if (overflow.doc > 0 || overflow.body > 0) fail(`the page scrolls horizontally at 1366px: ${JSON.stringify(overflow)}`)
 if (overflow.mainY > 0) fail(`a section that fits still scrolls the page vertically by ${overflow.mainY}px`)
+if (licence.activate !== 1) fail(`the trial licence panel shows «${ACTIVATE_CTA}» ${licence.activate} times, not once`)
+if (licence.whatsapp !== 1) fail('the trial licence panel offers no WhatsApp request')
+if (licence.transfer !== 0) fail(`the licence panel still says «${OLD_TRANSFER}»`)
+if (snapshotToast.localOnly + snapshotToast.done !== 1) fail(`the copy toast is ambiguous: ${JSON.stringify(snapshotToast)}`)
+if (snapshotToast.localOnly === 1 && snapshotToast.noUsbRow !== 1) fail('a local-only copy, yet the USB row claims a stick copy')
+if (snapshotToast.done === 1 && snapshotToast.noUsbRow !== 0) fail('the stick took the copy, yet the USB row says it never has')
+if (noPinLock.lockScreen !== 0) fail('the sidebar lock showed a lock screen no PIN can open')
+if (noPinLock.pinSetup !== 1 || noPinLock.rail !== 1) fail(`the sidebar lock did not land on PIN setup: ${JSON.stringify(noPinLock)}`)
 if (errors.length > 0) fail('renderer reported errors')
 console.log('SETTINGS E2E PASS')
 process.exit(0)

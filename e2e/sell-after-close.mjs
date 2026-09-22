@@ -106,6 +106,18 @@ check(
   backupStatus?.pillStatus === 'ok' && typeof backupStatus?.lastOk === 'number',
   `status=${JSON.stringify(backupStatus)}`,
 )
+// A stick may or may not be plugged into the machine running this, so the check is that the close
+// named what happened and the stick's recorded time agrees with it — not which one it was.
+check(
+  'the close says whether the copy reached a stick',
+  closeBackup?.usb === 'copied' || closeBackup?.usb === 'absent',
+  `usb=${JSON.stringify(closeBackup?.usb)}`,
+)
+check(
+  'the stick time is recorded exactly when a stick took the copy',
+  (closeBackup?.usb === 'copied') === (typeof backupStatus?.lastUsb === 'number'),
+  `usb=${JSON.stringify(closeBackup?.usb)} lastUsb=${JSON.stringify(backupStatus?.lastUsb)}`,
+)
 check('no day-closed banner after reload', bannerGone)
 check('pay button is enabled', payEnabled)
 

@@ -24,7 +24,7 @@ npm run dist
 ```
 
 This flips the native binary to the Electron ABI, builds, and runs electron-builder. It produces
-`dist/yomeya-1.0.0-setup.exe`. Afterwards run `npm run rebuild:node` so the repo is back on the Node
+`dist/yomeya-<version>-setup.exe`, for example `dist/yomeya-1.0.1-setup.exe`. Afterwards run `npm run rebuild:node` so the repo is back on the Node
 ABI and the test suite runs.
 
 Before shipping, confirm the gate is green:
@@ -118,7 +118,11 @@ The app takes a copy **at every close**, plus whenever they press «خد نسخ�
 - On the machine: `%APPDATA%\yomeya\backups\local` (last 60 kept)
 - On a USB stick, if one is plugged in: `Yomeya Backups` on the stick (last 30 kept)
 
-Tell testers to leave a dedicated stick in the machine. Restoring is Settings → النسخ الاحتياطي →
+Tell testers to leave a dedicated stick in the machine. When a close's copy stays on the machine
+because no stick was in, or the stick refused it, the close screen says so in an amber line under
+the backup pill, and «خد نسخة دلوقتي» says so in its message. Settings → النسخ الاحتياطي shows when
+a stick last took a copy. The top-bar pill judges the copy on the machine only, so a shop that never
+uses a stick is not nagged on every screen. Restoring is Settings → النسخ الاحتياطي →
 «اختار نسخة للاسترجاع», which previews the copy before a red confirm.
 
 ## Shipping a new version to testers
@@ -127,5 +131,12 @@ There is no update feed, so you send the installer yourself. Bump `version` in `
 `npm run dist` again, and send the file it produces — the name carries the version, so 1.0.1 builds
 as `yomeya-1.0.1-setup.exe`. Testers run it over the existing install.
 
-Their data lives in `%APPDATA%\yomeya` and reinstalling does not touch it. Have them take a backup
-first anyway — «خد نسخة دلوقتي» in settings, or just close the day.
+Their data lives in `%APPDATA%\yomeya` and reinstalling does not touch it: the installer's `nsis`
+block in `electron-builder.yml` leaves `deleteAppDataOnUninstall` unset, so it stays false. Check it
+is still unset before every build — set to true, an upgrade would wipe every tester's books. Have
+them take a backup first anyway — «خد نسخة دلوقتي» in settings, or just close the day.
+
+Before sending a new version to anyone, install it once yourself over the previous version on a
+machine that holds real sales and closes. Confirm the books, `backups\local` and the trial days left
+all survive, and that the app boots straight to the sale screen. An upgrade over a populated install
+is the one path no automated test covers.
